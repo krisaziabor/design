@@ -13,11 +13,10 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
 import ActionSidebar from '@/app/components/ActionSidebar';
 
-import VideoViewer from '@/app/components/VideoViewer';
-
-import { urlForImage } from '@/sanity/lib/utils';
+import ElementMedia from '@/app/components/ElementMedia';
 
 import CommentSection from '@/app/components/CommentSection';
+import ConnectedProjectsEditor from '@/app/components/ConnectedProjectsEditor';
 
 import ElementThumbnail from '@/app/components/ElementThumbnail';
 
@@ -26,6 +25,7 @@ import cleanUrl from '@/app/components/cleanUrl';
 import handleSidebarSelect, { SidebarFilter } from '@/app/components/HandleSidebarSelect';
 
 import MobileDrawerMenu from '@/app/components/MobileDrawerMenu';
+import ArenaSimilaritySection from '@/app/components/ArenaSimilaritySection';
 
 // Create a no-CDN client for fresh fetches after mutations
 const clientNoCdn = createClient({
@@ -86,11 +86,25 @@ export default function ElementPageHandler() {
 
   const [filteredElements, setFilteredElements] = useState<any[]>([]);
   const [filteredLoading, setFilteredLoading] = useState(true);
+  const [filterLabel, setFilterLabel] = useState<string | null>(null);
+
+  // Fetch human-readable filter name for context (e.g. "Brand systems")
+  useEffect(() => {
+    if (!selectedFilter.id || selectedFilter.type === 'all') {
+      setFilterLabel(null);
+      return;
+    }
+    const type = selectedFilter.type === 'category' ? 'category' : selectedFilter.type === 'subcategory' ? 'subcategory' : 'project';
+    clientPublic
+      .fetch(`*[_type == "${type}" && _id == $id][0].name`, { id: selectedFilter.id })
+      .then((name: string | null) => setFilterLabel(name || null))
+      .catch(() => setFilterLabel(null));
+  }, [selectedFilter.id, selectedFilter.type]);
 
   const fetchElement = useCallback(async () => {
     setLoading(true);
     const data = await clientNoCdn.fetch(
-      '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, mainCategory, subCategories, thumbnail, dateAdded, colors, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
+      '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, mainCategory, subCategories, thumbnail, dateAdded, colors, caption, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
       { id }
     );
     setElement(data);
@@ -173,7 +187,7 @@ export default function ElementPageHandler() {
   const isMobile = useIsMobile();
 
   return (
-    <div className="min-h-screen flex flex-row bg-white dark:bg-black">
+    <div className="min-h-screen flex flex-row bg-off-white dark:bg-off-black">
       {/* Main Sidebar (desktop only) */}
       {!isMobile && (
         <div className="sticky top-0 h-screen z-10">
@@ -194,280 +208,65 @@ export default function ElementPageHandler() {
         )}
         {isMobile ? (
           <div className="w-full max-w-2xl mx-auto flex flex-col gap-6">
-            {/* 1. Prev/Next Navigation */}
+            {/* 1. Prev/Next Navigation + context */}
             {!filteredLoading && filteredElements.length > 0 && element && (
-              <div className="flex w-full justify-start mb-2 pt-2 pb-2">
+              <div className="flex w-full justify-end items-center gap-6 mb-2 pt-2 pb-2">
                 {(() => {
                   const currentIndex = filteredElements.findIndex((el) => el._id === id);
+                  const oneBased = currentIndex + 1;
+                  const total = filteredElements.length;
                   const prev = currentIndex > 0 ? filteredElements[currentIndex - 1] : null;
                   const next = currentIndex < filteredElements.length - 1 ? filteredElements[currentIndex + 1] : null;
-                  // Build query params for navigation
                   const params = [];
                   if (selectedFilter.type === 'category' && selectedFilter.id) params.push(`category=${selectedFilter.id}`);
                   if (selectedFilter.type === 'subcategory' && selectedFilter.id) params.push(`subcategory=${selectedFilter.id}`);
                   if (selectedFilter.type === 'project' && selectedFilter.id) params.push(`project=${selectedFilter.id}`);
                   const paramStr = params.length ? `?${params.join('&')}` : '';
                   return (
-                    <div className="flex gap-6">
+                    <>
                       {prev ? (
-                        <Link href={`/elements/${prev._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none">Prev</Link>
+                        <Link href={`/elements/${prev._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors duration-150 ease">Prev</Link>
                       ) : (
                         <span className="text-sm text-default-light dark:text-default-dark opacity-50 cursor-not-allowed select-none">Prev</span>
                       )}
+                      <span className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]" aria-live="polite">
+                        {filterLabel ? `${filterLabel} · ` : ''}{oneBased} of {total}
+                      </span>
                       {next ? (
-                        <Link href={`/elements/${next._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors">Next</Link>
+                        <Link href={`/elements/${next._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors duration-150 ease">Next</Link>
                       ) : (
                         <span className="text-sm text-default-light dark:text-default-dark opacity-50 cursor-not-allowed select-none">Next</span>
                       )}
-                    </div>
+                    </>
                   );
                 })()}
               </div>
             )}
             {/* 2. Element Display */}
             {loading ? (
-              <div className="text-center text-gray-700 font-[family-name:var(--font-albragrotesk)]">One moment...</div>
+              <div className="w-full flex flex-col items-center gap-4">
+                <div
+                  className="w-full max-w-2xl aspect-video min-h-[40vh] rounded bg-gray-100 dark:bg-gray-800 animate-pulse"
+                  aria-hidden
+                />
+                <div className="flex flex-col items-center gap-4 py-8 text-center">
+                  <div className="w-8 h-8 border-2 border-default-light dark:border-default-dark border-t-transparent dark:border-t-transparent rounded-full animate-spin" aria-hidden />
+                  <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">Loading…</p>
+                </div>
+              </div>
             ) : element ? (
-              <div className="w-full flex flex-col items-center text-black dark:text-white">
-                {/* Video display logic for mov/mp4/gif */}
-
-                {(() => {
-                  const videoTypes = ['mov', 'mp4'];
-
-                  const fileType = (element.fileType || '').toLowerCase();
-
-                  let fileUrl: string | undefined = undefined;
-
-                  if (
-                    element.file &&
-                    element.file.asset?._ref &&
-                    (videoTypes.includes(fileType) || fileType === 'gif')
-                  ) {
-                    const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
-
-                    const ext = fileType;
-
-                    fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-                  }
-
-                  // --- YOUTUBE EMBED LOGIC ---
-
-                  if (fileType === 'youtube' && element.url) {
-                    // Extract YouTube video ID from URL
-
-                    const match = element.url.match(
-                      /(?:youtube\.com\/.*[?&]v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/
-                    );
-
-                    const videoId = match ? match[1] : null;
-
-                    if (videoId) {
-                      const embedUrl = `https://www.youtube.com/embed/${videoId}`;
-
-                      return (
-                        <div className="w-full flex justify-center">
-                          <iframe
-                            width="800"
-                            height="450"
-                            src={embedUrl}
-                            title="YouTube video player"
-                            frameBorder="0"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                            allowFullScreen
-                            className="rounded max-w-full max-h-[70vh]"
-                          ></iframe>
-                        </div>
-                      );
-                    } else {
-                      return (
-                        <div className="mt-4 p-2 bg-yellow-100 text-yellow-800 rounded">
-                          Invalid YouTube URL: <code className="break-all">{element.url}</code>
-                        </div>
-                      );
-                    }
-                  }
-
-                  // --- END YOUTUBE EMBED LOGIC ---
-
-                  if (fileType === 'gif' && fileUrl) {
-                    return (
-                      <img
-                        src={fileUrl}
-                        alt={element.fileName || 'GIF'}
-                        className="max-w-full max-h-[70vh] rounded"
-                        style={{ display: 'block', margin: '0 auto' }}
-                      />
-                    );
-                  }
-
-                  if (fileUrl && videoTypes.includes(fileType)) {
-                    // Minimalist video viewer with play/pause and mute/unmute
-
-                    return <VideoViewer videoUrl={fileUrl} />;
-                  }
-
-                  // If fileUrl is set but not rendered, show the URL for debugging
-
-                  if (fileUrl) {
-                    return (
-                      <div className="mt-4 p-2 bg-yellow-100 text-yellow-800 rounded">
-                        Debug: File URL = <code className="break-all">{fileUrl ?? 'undefined'}</code>
-                      </div>
-                    );
-                  }
-
-                  // --- URL IMAGE LOGIC ---
-
-                  if (fileType === 'url' && element.file && element.file.asset?._ref) {
-                    const assetRef = element.file.asset._ref;
-
-                    if (assetRef.startsWith('image-')) {
-                      const imageUrl = urlForImage(element.file)?.width(1200).height(800).url();
-
-                      if (imageUrl) {
-                        return (
-                          <div>
-                            <img
-                              src={imageUrl}
-                              alt={element.fileName || 'URL Image'}
-                              className="mb-4"
-                            />
-                          </div>
-                        );
-                      }
-                    } else if (assetRef.startsWith('file-')) {
-                      const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                      const extMatch = assetRef.match(/-([a-z0-9]+)$/i);
-
-                      const ext = extMatch ? extMatch[1] : 'png';
-
-                      const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic'];
-
-                      if (imageExts.includes(ext.toLowerCase())) {
-                        const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-
-                        return (
-                          <div>
-                            <img src={fileUrl} alt={element.fileName || 'URL File'} className="mb-4" />
-                          </div>
-                        );
-                      }
-                    }
-                  }
-
-                  // --- END URL IMAGE LOGIC ---
-
-                  // --- SVG FILE LOGIC ---
-
-                  if (fileType === 'svg' && element.file && element.file.asset?._ref) {
-                    const assetRef = element.file.asset._ref;
-
-                    if (assetRef.startsWith('file-')) {
-                      const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.svg`;
-
-                      return (
-                        <div className="pt-8">
-                          <img src={fileUrl} alt={element.fileName || 'SVG File'} className="mb-4" />
-                        </div>
-                      );
-                    }
-                  }
-
-                  // --- END SVG FILE LOGIC ---
-
-                  // --- GENERIC IMAGE FILE LOGIC ---
-
-                  const genericImageTypes = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'heic', 'svg'];
-
-                  if (
-                    genericImageTypes.includes(fileType) &&
-                    element.file &&
-                    element.file.asset?._ref
-                  ) {
-                    const assetRef = element.file.asset._ref;
-
-                    if (assetRef.startsWith('file-')) {
-                      const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                      const extMatch = assetRef.match(/-([a-z0-9]+)$/i);
-
-                      const ext = extMatch ? extMatch[1] : fileType;
-
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-
-                      return (
-                        <div>
-                          <img
-                            src={fileUrl}
-                            alt={element.fileName || `${ext.toUpperCase()} File`}
-                            className="mb-4"
-                          />
-                        </div>
-                      );
-                    }
-                  }
-
-                  // --- END GENERIC IMAGE FILE LOGIC ---
-
-                  // --- PDF FILE LOGIC ---
-
-                  if (fileType === 'pdf' && element.file && element.file.asset?._ref) {
-                    const assetRef = element.file.asset._ref;
-
-                    if (assetRef.startsWith('file-')) {
-                      const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.pdf`;
-
-                      return (
-                        <div className="w-full flex justify-center">
-                          <iframe
-                            src={fileUrl}
-                            title={element.fileName || 'PDF File'}
-                            width="800"
-                            height="1000"
-                            style={{ width: '100%', maxWidth: 800, minHeight: 600 }}
-                            allowFullScreen
-                          />
-                        </div>
-                      );
-                    }
-                  }
-
-                  // --- END PDF FILE LOGIC ---
-
-                  return (
-                    <pre className="text-xs text-gray-500 bg-gray-100 p-2 rounded mb-2">
-                      {JSON.stringify(
-                        {
-                          file: element.file,
-
-                          assetRef: element.file?.asset?._ref,
-
-                          fileType,
-
-                          projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-
-                          dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
-                        },
-                        null,
-                        2
-                      )}
-                    </pre>
-                  );
-                })()}
+              <div className="w-full flex flex-col items-center text-black dark:text-white animate-content-enter">
+                <ElementMedia element={element} />
               </div>
             ) : (
-              <div className="text-center text-red-400">Element not found.</div>
+              <div className="flex flex-col items-center gap-4 py-12 text-center">
+                <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">This element could not be found.</p>
+                <Link href="/" className="text-sm text-selected-light dark:text-selected-dark hover:underline font-[family-name:var(--font-albragrotesk)]">Back to library</Link>
+              </div>
             )}
-            {/* 3. Colors, Link, Time */}
+            {/* 3. Link, Time */}
             {element && (
               <div className="w-full flex flex-col gap-2 mt-2">
-                {/* Colors */}
-                <ColorSwatchRow colors={element.colors} />
                 {/* Link */}
                 {element.url && (
                   <a
@@ -501,6 +300,12 @@ export default function ElementPageHandler() {
                     {element.file.asset.originalFilename}
                   </div>
                 )}
+                {/* Caption (optional, e.g. for videos) */}
+                {element.caption && (
+                  <div className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)]">
+                    {element.caption}
+                  </div>
+                )}
                 {/* Time */}
                 {element.dateAdded && (
                   <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
@@ -516,23 +321,17 @@ export default function ElementPageHandler() {
                 )}
               </div>
             )}
-            {/* 4. Connected Projects (with update button) */}
+            {/* 4. Connected Projects (with update button; same as desktop ActionSidebar) */}
             {element && (
               <div className="w-full flex flex-col gap-2 mt-2">
-                <div className="text-sm font-semibold text-selected-light dark:text-selected-dark mb-2 font-[family-name:var(--font-albragrotesk)]">Connected projects</div>
-                {Array.isArray(element.connectedProjects) && element.connectedProjects.length > 0 ? (
-                  <ul className="flex flex-col gap-1">
-                    {element.connectedProjects.map((proj: any, idx: number) => (
-                      <li key={proj._id || proj._ref || idx} className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)]">
-                        {proj.name || proj.title || 'Project'}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
-                    This element is not connected to any projects.
-                  </div>
-                )}
+                <ArenaSimilaritySection element={element} />
+              </div>
+            )}
+
+            {/* 4. Connected Projects (with update button; same as desktop ActionSidebar) */}
+            {element && (
+              <div className="w-full flex flex-col gap-2 mt-2">
+                <ConnectedProjectsEditor element={element} onUpdated={fetchElement} />
               </div>
             )}
             {/* 5. Comments (with add new comment button) */}
@@ -549,9 +348,9 @@ export default function ElementPageHandler() {
             {/* 6. Similar Elements */}
             {element && (
               <div className="w-full flex flex-col gap-2 mt-2">
-                <div className="mb-2 font-semibold text-sm text-selected-light dark:text-selected-dark">Similar elements</div>
+                <div className="section-title mb-2">Similar elements</div>
                 {similarLoading ? (
-                  <div className="text-gray-400">Loading...</div>
+                  <div className="text-default-light dark:text-default-dark text-sm font-[family-name:var(--font-albragrotesk)]">Loading…</div>
                 ) : similarElements.length > 0 ? (
                   <div className="grid grid-cols-2 gap-4">
                     {similarElements.map((el) => (
@@ -559,7 +358,7 @@ export default function ElementPageHandler() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-default-light dark:text-default-dark text-sm">This element does not share a source with any others.</div>
+                  <div className="text-default-light dark:text-default-dark text-sm font-[family-name:var(--font-albragrotesk)]">No others from this source.</div>
                 )}
               </div>
             )}
@@ -574,273 +373,60 @@ export default function ElementPageHandler() {
         ) : (
         // --- DESKTOP LAYOUT (unchanged) ---
         <>
-          {/* Prev/Next Navigation */}
+          {/* Prev/Next Navigation + context */}
           {!filteredLoading && filteredElements.length > 0 && element && (
-            <div className="w-full max-w-4xl flex justify-end mb-4">
+            <div className="w-full max-w-4xl flex justify-end items-center gap-6 mb-4">
               {(() => {
                 const currentIndex = filteredElements.findIndex((el) => el._id === id);
+                const oneBased = currentIndex + 1;
+                const total = filteredElements.length;
                 const prev = currentIndex > 0 ? filteredElements[currentIndex - 1] : null;
                 const next = currentIndex < filteredElements.length - 1 ? filteredElements[currentIndex + 1] : null;
-                // Build query params for navigation
                 const params = [];
                 if (selectedFilter.type === 'category' && selectedFilter.id) params.push(`category=${selectedFilter.id}`);
                 if (selectedFilter.type === 'subcategory' && selectedFilter.id) params.push(`subcategory=${selectedFilter.id}`);
                 if (selectedFilter.type === 'project' && selectedFilter.id) params.push(`project=${selectedFilter.id}`);
                 const paramStr = params.length ? `?${params.join('&')}` : '';
                 return (
-                  <div className="flex gap-6">
+                  <>
                     {prev ? (
-                      <Link href={`/elements/${prev._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none">Prev</Link>
+                      <Link href={`/elements/${prev._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors duration-150 ease">Prev</Link>
                     ) : (
                       <span className="text-sm text-default-light dark:text-default-dark opacity-50 cursor-not-allowed select-none">Prev</span>
                     )}
+                    <span className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]" aria-live="polite">
+                      {filterLabel ? `${filterLabel} · ` : ''}{oneBased} of {total}
+                    </span>
                     {next ? (
-                      <Link href={`/elements/${next._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors">Next</Link>
+                      <Link href={`/elements/${next._id}${paramStr}`} className="text-sm text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer select-none transition-colors duration-150 ease">Next</Link>
                     ) : (
                       <span className="text-sm text-default-light dark:text-default-dark opacity-50 cursor-not-allowed select-none">Next</span>
                     )}
-                  </div>
+                  </>
                 );
               })()}
             </div>
           )}
           {loading ? (
-            <div className="text-center text-gray-700 font-[family-name:var(--font-albragrotesk)]">One moment...</div>
+            <div className="w-full flex flex-col items-center gap-4">
+              <div
+                className="w-full max-w-4xl aspect-video min-h-[40vh] rounded bg-gray-100 dark:bg-gray-800 animate-pulse"
+                aria-hidden
+              />
+              <div className="flex flex-col items-center gap-4 py-8 text-center">
+                <div className="w-8 h-8 border-2 border-default-light dark:border-default-dark border-t-transparent dark:border-t-transparent rounded-full animate-spin" aria-hidden />
+                <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">Loading…</p>
+              </div>
+            </div>
           ) : element ? (
-            <div className="w-full max-w-4xl flex flex-col items-center text-black dark:text-white">
-              {/* Video display logic for mov/mp4/gif */}
-
-              {(() => {
-                const videoTypes = ['mov', 'mp4'];
-
-                const fileType = (element.fileType || '').toLowerCase();
-
-                let fileUrl: string | undefined = undefined;
-
-                if (
-                  element.file &&
-                  element.file.asset?._ref &&
-                  (videoTypes.includes(fileType) || fileType === 'gif')
-                ) {
-                  const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
-
-                  const ext = fileType;
-
-                  fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-                }
-
-                // --- YOUTUBE EMBED LOGIC ---
-
-                if (fileType === 'youtube' && element.url) {
-                  // Extract YouTube video ID from URL
-
-                  const match = element.url.match(
-                    /(?:youtube\.com\/.*[?&]v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/
-                  );
-
-                  const videoId = match ? match[1] : null;
-
-                  if (videoId) {
-                    const embedUrl = `https://www.youtube.com/embed/${videoId}`;
-
-                    return (
-                      <div className="w-full flex justify-center">
-                        <iframe
-                          width="800"
-                          height="450"
-                          src={embedUrl}
-                          title="YouTube video player"
-                          frameBorder="0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                          className="rounded max-w-full max-h-[70vh]"
-                        ></iframe>
-                      </div>
-                    );
-                  } else {
-                    return (
-                      <div className="mt-4 p-2 bg-yellow-100 text-yellow-800 rounded">
-                        Invalid YouTube URL: <code className="break-all">{element.url}</code>
-                      </div>
-                    );
-                  }
-                }
-
-                // --- END YOUTUBE EMBED LOGIC ---
-
-                if (fileType === 'gif' && fileUrl) {
-                  return (
-                    <img
-                      src={fileUrl}
-                      alt={element.fileName || 'GIF'}
-                      className="max-w-full max-h-[70vh] rounded"
-                      style={{ display: 'block', margin: '0 auto' }}
-                    />
-                  );
-                }
-
-                if (fileUrl && videoTypes.includes(fileType)) {
-                  // Minimalist video viewer with play/pause and mute/unmute
-
-                  return <VideoViewer videoUrl={fileUrl} />;
-                }
-
-                // If fileUrl is set but not rendered, show the URL for debugging
-
-                if (fileUrl) {
-                  return (
-                    <div className="mt-4 p-2 bg-yellow-100 text-yellow-800 rounded">
-                      Debug: File URL = <code className="break-all">{fileUrl ?? 'undefined'}</code>
-                    </div>
-                  );
-                }
-
-                // --- URL IMAGE LOGIC ---
-
-                if (fileType === 'url' && element.file && element.file.asset?._ref) {
-                  const assetRef = element.file.asset._ref;
-
-                  if (assetRef.startsWith('image-')) {
-                    const imageUrl = urlForImage(element.file)?.width(1200).height(800).url();
-
-                    if (imageUrl) {
-                      return (
-                        <div>
-                          <img
-                            src={imageUrl}
-                            alt={element.fileName || 'URL Image'}
-                            className="mb-4"
-                          />
-                        </div>
-                      );
-                    }
-                  } else if (assetRef.startsWith('file-')) {
-                    const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                    const extMatch = assetRef.match(/-([a-z0-9]+)$/i);
-
-                    const ext = extMatch ? extMatch[1] : 'png';
-
-                    const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic'];
-
-                    if (imageExts.includes(ext.toLowerCase())) {
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-
-                      return (
-                        <div>
-                          <img src={fileUrl} alt={element.fileName || 'URL File'} className="mb-4" />
-                        </div>
-                      );
-                    }
-                  }
-                }
-
-                // --- END URL IMAGE LOGIC ---
-
-                // --- SVG FILE LOGIC ---
-
-                if (fileType === 'svg' && element.file && element.file.asset?._ref) {
-                  const assetRef = element.file.asset._ref;
-
-                  if (assetRef.startsWith('file-')) {
-                    const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.svg`;
-
-                    return (
-                      <div className="pt-8">
-                        <img src={fileUrl} alt={element.fileName || 'SVG File'} className="mb-4" />
-                      </div>
-                    );
-                  }
-                }
-
-                // --- END SVG FILE LOGIC ---
-
-                // --- GENERIC IMAGE FILE LOGIC ---
-
-                const genericImageTypes = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'heic', 'svg'];
-
-                if (
-                  genericImageTypes.includes(fileType) &&
-                  element.file &&
-                  element.file.asset?._ref
-                ) {
-                  const assetRef = element.file.asset._ref;
-
-                  if (assetRef.startsWith('file-')) {
-                    const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                    const extMatch = assetRef.match(/-([a-z0-9]+)$/i);
-
-                    const ext = extMatch ? extMatch[1] : fileType;
-
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
-
-                    return (
-                      <div>
-                        <img
-                          src={fileUrl}
-                          alt={element.fileName || `${ext.toUpperCase()} File`}
-                          className="mb-4"
-                        />
-                      </div>
-                    );
-                  }
-                }
-
-                // --- END GENERIC IMAGE FILE LOGIC ---
-
-                // --- PDF FILE LOGIC ---
-
-                if (fileType === 'pdf' && element.file && element.file.asset?._ref) {
-                  const assetRef = element.file.asset._ref;
-
-                  if (assetRef.startsWith('file-')) {
-                    const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.pdf`;
-
-                    return (
-                      <div className="w-full flex justify-center">
-                        <iframe
-                          src={fileUrl}
-                          title={element.fileName || 'PDF File'}
-                          width="800"
-                          height="1000"
-                          style={{ width: '100%', maxWidth: 800, minHeight: 600 }}
-                          allowFullScreen
-                        />
-                      </div>
-                    );
-                  }
-                }
-
-                // --- END PDF FILE LOGIC ---
-
-                return (
-                  <pre className="text-xs text-gray-500 bg-gray-100 p-2 rounded mb-2">
-                    {JSON.stringify(
-                      {
-                        file: element.file,
-
-                        assetRef: element.file?.asset?._ref,
-
-                        fileType,
-
-                        projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-
-                        dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
-                      },
-                      null,
-                      2
-                    )}
-                  </pre>
-                );
-              })()}
+            <div className="w-full max-w-4xl flex flex-col items-center text-black dark:text-white animate-content-enter">
+              <ElementMedia element={element} />
             </div>
           ) : (
-            <div className="text-center text-red-400">Element not found.</div>
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">This element could not be found.</p>
+              <Link href="/" className="text-sm text-selected-light dark:text-selected-dark hover:underline font-[family-name:var(--font-albragrotesk)]">Back to library</Link>
+            </div>
           )}
           {/* Comment Section */}
           {element && (
@@ -854,11 +440,9 @@ export default function ElementPageHandler() {
           {/* Similar Elements Section */}
           {element && (
             <div className="w-full max-w-4xl mx-auto mt-8">
-              <div className="mb-2 font-semibold text-sm text-selected-light dark:text-selected-dark">
-                Similar elements
-              </div>
+              <div className="section-title mb-2">Similar elements</div>
               {similarLoading ? (
-                <div className="text-gray-400">Loading...</div>
+                <div className="text-default-light dark:text-default-dark text-sm font-[family-name:var(--font-albragrotesk)]">Loading…</div>
               ) : similarElements.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                   {similarElements.map((el) => (
@@ -866,8 +450,8 @@ export default function ElementPageHandler() {
                   ))}
                 </div>
               ) : (
-                <div className="text-default-light dark:text-default-dark text-sm">
-                  This element does not share a source with any others.
+                <div className="text-default-light dark:text-default-dark text-sm font-[family-name:var(--font-albragrotesk)]">
+                  No others from this source.
                 </div>
               )}
             </div>
@@ -875,48 +459,6 @@ export default function ElementPageHandler() {
         </>
         )}
       </main>
-    </div>
-  );
-}
-
-function ColorSwatchRow({ colors }: { colors: string[] }) {
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
-
-  // Close modal on outside click
-  React.useEffect(() => {
-    if (openIdx === null) return;
-    function handle(e: MouseEvent) {
-      setOpenIdx(null);
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [openIdx]);
-
-  if (!Array.isArray(colors) || colors.length === 0) {
-    return <span className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">No colors</span>;
-  }
-  return (
-    <div className="flex flex-row gap-2 pl-0">
-      {colors.slice(0, 5).map((color, idx) => (
-        <div key={color + idx} className="relative flex flex-col items-center">
-          <button
-            type="button"
-            className="w-5 h-5 cursor-pointer border border-gray-300 rounded focus:outline-none"
-            style={{ backgroundColor: color }}
-            onClick={e => {
-              e.stopPropagation();
-              setOpenIdx(openIdx === idx ? null : idx);
-            }}
-            aria-label={`Show hex code for ${color}`}
-          />
-          {/* Modal for hex code */}
-          {openIdx === idx && (
-            <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-2 text-sm bg-black dark:bg-white text-white dark:text-black rounded shadow-lg z-20 font-[family-name:var(--font-albragrotesk)] whitespace-nowrap border border-gray-300">
-              {color}
-            </div>
-          )}
-        </div>
-      ))}
     </div>
   );
 }
