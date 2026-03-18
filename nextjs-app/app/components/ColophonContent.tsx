@@ -2,17 +2,9 @@ import React from 'react';
 
 export default function ColophonContent() {
   return (
-    <div className="w-full max-w-xl text-sm text-selected-light dark:text-selected-dark font-normal space-y-2 font-[family-name:var(--font-albragrotesk)]">
+    <div className="w-full max-w-xl text-sm text-selected-light dark:text-selected-dark font-normal space-y-2 font-[family-name:var(--font-diegrotesk)]">
       <div>
-        Typography &rarr; Albra Grotesk by{' '}
-        <a
-          href="https://ultra-kuhl.com/en/albra"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline hover:text-selected-light dark:hover:text-selected-dark text-default-light dark:text-default-dark"
-        >
-          Ultra Kuhl Type Foundry
-        </a>
+        Typography &rarr; Die Grotesk (Regular, Bold)
       </div>
       <div>
         CMS &rarr;{' '}

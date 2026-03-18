@@ -213,7 +213,7 @@ export default function Sidebar({
         {/* Group 1: All with count aligned right */}
 
         <div
-          className="group flex items-center w-full justify-between cursor-pointer font-[family-name:var(--font-albragrotesk)]"
+          className="group flex items-center w-full justify-between cursor-pointer font-[family-name:var(--font-diegrotesk)]"
           onClick={handleSelectAll}
         >
           <span
@@ -231,7 +231,7 @@ export default function Sidebar({
 
         {/* Group 2: Tags | Projects with vertical bar and toggle */}
 
-        <div className="flex items-center w-full font-[family-name:var(--font-albragrotesk)]">
+        <div className="flex items-center w-full font-[family-name:var(--font-diegrotesk)]">
           <button
             className={getSidebarButtonClass(view === 'tags')}
             onClick={() => setView('tags')}
@@ -241,7 +241,7 @@ export default function Sidebar({
             Tags
           </button>
 
-          <span className="h-4 w-px bg-foreground mx-2 font-[family-name:var(--font-albragrotesk)]" />
+          <span className="h-4 w-px bg-foreground mx-2 font-[family-name:var(--font-diegrotesk)]" />
 
           <button
             className={getSidebarButtonClass(view === 'projects')}
@@ -269,7 +269,7 @@ export default function Sidebar({
               value={searchValue}
               onChange={e => setSearchValue(e.target.value)}
               placeholder="Search..."
-              className="w-full text-sm text-selected-light dark:text-selected-dark placeholder-default-light dark:placeholder-default-dark font-[family-name:var(--font-albragrotesk)] focus:outline-none bg-transparent border-none p-0 m-0 shadow-none"
+              className="w-full text-sm text-selected-light dark:text-selected-dark placeholder-default-light dark:placeholder-default-dark font-[family-name:var(--font-diegrotesk)] focus:outline-none bg-transparent border-none p-0 m-0 shadow-none"
               aria-label="Search library"
               style={{ boxShadow: 'none', background: 'none', border: 'none' }}
             />
@@ -289,7 +289,7 @@ export default function Sidebar({
               </svg>
             </button>
             {/* Tooltip/modal */}
-            <div className="absolute right-auto left-2 top-7 z-50 w-64 bg-white dark:bg-black border-default-light dark:border-default-dark border rounded shadow-lg px-4 py-3 text-xs text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
+            <div className="absolute right-auto left-2 top-7 z-50 w-64 bg-white dark:bg-black border-default-light dark:border-default-dark border rounded shadow-lg px-4 py-3 text-xs text-selected-light dark:text-selected-dark font-[family-name:var(--font-diegrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
               Use <span className="font-mono bg-gray-100 dark:bg-gray-800 px-1 rounded">proj:</span> and <span className="font-mono bg-gray-100 dark:bg-gray-800 px-1 rounded">comm:</span> to filter for either connected projects or comments (or both together)
             </div>
           </div>

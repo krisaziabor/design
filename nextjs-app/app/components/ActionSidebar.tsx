@@ -183,27 +183,27 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
 
         <div className="w-full">
           <div
-            className="text-sm font-semibold text-selected-light dark:text-selected-dark mb-2 font-[family-name:var(--font-albragrotesk)]"
+            className="text-sm font-semibold text-selected-light dark:text-selected-dark mb-2 font-[family-name:var(--font-diegrotesk)]"
           >
             Connected projects
           </div>
 
           {loading ? (
-            <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading...</div>
+            <div className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">Loading...</div>
           ) : (
             Array.isArray(element?.connectedProjects) && element.connectedProjects.length > 0 ? (
               <ul className="flex flex-col gap-1">
                 {element.connectedProjects.map((proj: any, idx: number) => (
                   <li
                     key={proj._id || proj._ref || idx}
-                    className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)]"
+                    className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-diegrotesk)]"
                   >
                     {proj.name || proj.title || 'Project'}
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
+              <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">
                 This element is not connected to any projects.
               </div>
             )
@@ -212,7 +212,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
           {/* Add a new project */}
           <div className="w-full flex flex-col gap-2 mt-4">
             <span
-              className={`text-sm select-none font-[family-name:var(--font-albragrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
+              className={`text-sm select-none font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
               onClick={isSignedIn ? () => setShowProjectModal((v) => !v) : undefined}
               tabIndex={isSignedIn ? 0 : -1}
               aria-disabled={!isSignedIn}
@@ -223,9 +223,9 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
               <div className="bg-white border rounded shadow p-4 mt-2 z-10">
                 <div className="mb-2 font-semibold text-black text-sm">Select projects to connect</div>
                 {projectLoading ? (
-                  <div className="text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading...</div>
+                  <div className="text-gray-400 font-[family-name:var(--font-diegrotesk)]">Loading...</div>
                 ) : projectError ? (
-                  <div className="text-red-500 text-xs font-[family-name:var(--font-albragrotesk)]">{projectError}</div>
+                  <div className="text-red-500 text-xs font-[family-name:var(--font-diegrotesk)]">{projectError}</div>
                 ) : (
                   <div className="flex flex-col gap-2 max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent" style={{ scrollbarColor: '#d1d5db00 transparent', scrollbarWidth: 'thin' }}>
                     {allProjects.map((proj) => {
@@ -233,7 +233,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
                       return (
                         <div
                           key={proj._id}
-                          className={`px-3 py-2 rounded border cursor-pointer transition-colors ${selected ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white'} text-sm text-black font-[family-name:var(--font-albragrotesk)]`}
+                          className={`px-3 py-2 rounded border cursor-pointer transition-colors ${selected ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white'} text-sm text-black font-[family-name:var(--font-diegrotesk)]`}
                           onClick={() => handleProjectCheckbox(proj._id)}
                           tabIndex={0}
                           role="button"
@@ -247,7 +247,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
                   </div>
                 )}
                 <button
-                  className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-albragrotesk)] ${isSignedIn ? 'text-selected-light cursor-pointer' : 'text-gray-400 cursor-not-allowed'}`}
+                  className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-selected-light cursor-pointer' : 'text-gray-400 cursor-not-allowed'}`}
                   onClick={isSignedIn ? handleUpdateProjects : undefined}
                   disabled={projectLoading || !isSignedIn}
                   tabIndex={isSignedIn ? 0 : -1}
@@ -265,14 +265,14 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
         <div className="w-full flex flex-col gap-3 my-auto">
           <div className="flex items-center mb-1">
             <span
-              className="text-sm font-semibold text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)]"
+              className="text-sm font-semibold text-selected-light dark:text-selected-dark font-[family-name:var(--font-diegrotesk)]"
             >
               Latest comment
             </span>
 
             <button
               type="button"
-              className="text-sm font-semibold text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer ml-1 focus:outline-none bg-transparent border-none p-0 font-[family-name:var(--font-albragrotesk)]"
+              className="text-sm font-semibold text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer ml-1 focus:outline-none bg-transparent border-none p-0 font-[family-name:var(--font-diegrotesk)]"
               onClick={() => {
                 const el = document.getElementById('comment-section');
 
@@ -284,12 +284,12 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
           </div>
 
           {loading ? (
-            <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading...</div>
+            <div className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">Loading...</div>
           ) : latestComment ? (
             <div className="mb-2 relative">
               <div className="flex items-center justify-between">
                 <div
-                  className="text-sm text-default-light dark:text-default-dark mb-0.5 font-[family-name:var(--font-albragrotesk)]"
+                  className="text-sm text-default-light dark:text-default-dark mb-0.5 font-[family-name:var(--font-diegrotesk)]"
                 >
                   {latestComment.dateAdded ? formatCommentDate(latestComment.dateAdded) : ''}
                 </div>
@@ -312,7 +312,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
               </div>
               {deleteError && <div className="text-xs text-red-500 mb-1">{deleteError}</div>}
               <div
-                className="text-sm text-black dark:text-white font-[family-name:var(--font-albragrotesk)]"
+                className="text-sm text-black dark:text-white font-[family-name:var(--font-diegrotesk)]"
               >
                 {typeof latestComment.text === 'string' ? latestComment.text : ''}
               </div>
@@ -343,7 +343,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
               )}
             </div>
           ) : (
-            <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">No comments yet.</div>
+            <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">No comments yet.</div>
           )}
 
           {/* Add new comment UI */}
@@ -351,7 +351,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
           {showInput && (
             <div className="mb-2 flex flex-col gap-1">
               <textarea
-                className="w-full border rounded p-1 text-sm text-black dark:text-white bg-white placeholder:text-default-light dark:placeholder:text-default-dark dark:bg-black font-[family-name:var(--font-albragrotesk)]"
+                className="w-full border rounded p-1 text-sm text-black dark:text-white bg-white placeholder:text-default-light dark:placeholder:text-default-dark dark:bg-black font-[family-name:var(--font-diegrotesk)]"
                 rows={2}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
@@ -365,7 +365,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
 
           <button
             type="button"
-            className={`text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-albragrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
+            className={`text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
             onClick={isSignedIn ? handleAddComment : undefined}
             disabled={submitting || !isSignedIn}
             tabIndex={isSignedIn ? 0 : -1}
@@ -390,14 +390,14 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
                   ></div>
 
                   <span
-                    className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-1 text-sm bg-black dark:bg-white text-white dark:text-black rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 font-[family-name:var(--font-albragrotesk)]"
+                    className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-1 text-sm bg-black dark:bg-white text-white dark:text-black rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 font-[family-name:var(--font-diegrotesk)]"
                   >
                     {color}
                   </span>
                 </div>
               ))
             ) : (
-              <span className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">No colors</span>
+              <span className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">No colors</span>
             )}
           </div>
 
@@ -408,7 +408,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
               href={element.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-black dark:text-white hover:underline-none focus:underline-none text-sm break-all pl-0 font-[family-name:var(--font-albragrotesk)]"
+              className="flex items-center gap-1 text-black dark:text-white hover:underline-none focus:underline-none text-sm break-all pl-0 font-[family-name:var(--font-diegrotesk)]"
             >
               <span>{element.url}</span>
 
@@ -435,7 +435,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
 
           {element?.file?.asset?.originalFilename && (
             <div
-              className="text-sm text-black dark:text-white truncate pl-0 font-[family-name:var(--font-albragrotesk)]"
+              className="text-sm text-black dark:text-white truncate pl-0 font-[family-name:var(--font-diegrotesk)]"
             >
               {element.file.asset.originalFilename}
             </div>
@@ -447,7 +447,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
         {element?.dateAdded && (
           <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center">
             <span
-              className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]"
+              className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]"
             >
               {new Date(element.dateAdded).toLocaleString('en-US', {
                 month: 'long',

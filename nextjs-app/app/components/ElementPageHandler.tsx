@@ -226,7 +226,7 @@ export default function ElementPageHandler() {
             )}
             {/* 2. Element Display */}
             {loading ? (
-              <div className="text-center text-gray-700 font-[family-name:var(--font-albragrotesk)]">One moment...</div>
+              <div className="text-center text-gray-700 font-[family-name:var(--font-diegrotesk)]">One moment...</div>
             ) : element ? (
               <div className="w-full flex flex-col items-center text-black dark:text-white">
                 {/* Video display logic for mov/mp4/gif */}
@@ -474,7 +474,7 @@ export default function ElementPageHandler() {
                     href={element.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-black dark:text-white hover:underline-none focus:underline-none text-sm break-all pl-0 font-[family-name:var(--font-albragrotesk)]"
+                    className="flex items-center gap-1 text-black dark:text-white hover:underline-none focus:underline-none text-sm break-all pl-0 font-[family-name:var(--font-diegrotesk)]"
                   >
                     <span>{element.url}</span>
                     <svg
@@ -497,13 +497,13 @@ export default function ElementPageHandler() {
                 )}
                 {/* File name */}
                 {element.file?.asset?.originalFilename && (
-                  <div className="text-sm text-black dark:text-white truncate pl-0 font-[family-name:var(--font-albragrotesk)]">
+                  <div className="text-sm text-black dark:text-white truncate pl-0 font-[family-name:var(--font-diegrotesk)]">
                     {element.file.asset.originalFilename}
                   </div>
                 )}
                 {/* Time */}
                 {element.dateAdded && (
-                  <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
+                  <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">
                     {new Date(element.dateAdded).toLocaleString('en-US', {
                       month: 'long',
                       day: 'numeric',
@@ -519,17 +519,17 @@ export default function ElementPageHandler() {
             {/* 4. Connected Projects (with update button) */}
             {element && (
               <div className="w-full flex flex-col gap-2 mt-2">
-                <div className="text-sm font-semibold text-selected-light dark:text-selected-dark mb-2 font-[family-name:var(--font-albragrotesk)]">Connected projects</div>
+                <div className="text-sm font-semibold text-selected-light dark:text-selected-dark mb-2 font-[family-name:var(--font-diegrotesk)]">Connected projects</div>
                 {Array.isArray(element.connectedProjects) && element.connectedProjects.length > 0 ? (
                   <ul className="flex flex-col gap-1">
                     {element.connectedProjects.map((proj: any, idx: number) => (
-                      <li key={proj._id || proj._ref || idx} className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)]">
+                      <li key={proj._id || proj._ref || idx} className="text-sm text-selected-light dark:text-selected-dark font-[family-name:var(--font-diegrotesk)]">
                         {proj.name || proj.title || 'Project'}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
+                  <div className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">
                     This element is not connected to any projects.
                   </div>
                 )}
@@ -605,7 +605,7 @@ export default function ElementPageHandler() {
             </div>
           )}
           {loading ? (
-            <div className="text-center text-gray-700 font-[family-name:var(--font-albragrotesk)]">One moment...</div>
+            <div className="text-center text-gray-700 font-[family-name:var(--font-diegrotesk)]">One moment...</div>
           ) : element ? (
             <div className="w-full max-w-4xl flex flex-col items-center text-black dark:text-white">
               {/* Video display logic for mov/mp4/gif */}
@@ -893,7 +893,7 @@ function ColorSwatchRow({ colors }: { colors: string[] }) {
   }, [openIdx]);
 
   if (!Array.isArray(colors) || colors.length === 0) {
-    return <span className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">No colors</span>;
+    return <span className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">No colors</span>;
   }
   return (
     <div className="flex flex-row gap-2 pl-0">
@@ -911,7 +911,7 @@ function ColorSwatchRow({ colors }: { colors: string[] }) {
           />
           {/* Modal for hex code */}
           {openIdx === idx && (
-            <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-2 text-sm bg-black dark:bg-white text-white dark:text-black rounded shadow-lg z-20 font-[family-name:var(--font-albragrotesk)] whitespace-nowrap border border-gray-300">
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-2 text-sm bg-black dark:bg-white text-white dark:text-black rounded shadow-lg z-20 font-[family-name:var(--font-diegrotesk)] whitespace-nowrap border border-gray-300">
               {color}
             </div>
           )}

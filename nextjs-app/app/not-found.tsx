@@ -10,13 +10,13 @@ export default function NotFoundPage() {
       {/* Sidebar for 404 */}
       <div className="w-64 min-h-screen bg-off-white dark:bg-off-black flex flex-col pt-8 pb-8 pl-8 pr-4 justify-between">
         <div>
-          <div className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-[family-name:var(--font-albragrotesk)]">
+          <div className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-[family-name:var(--font-diegrotesk)]">
             404 error
           </div>
         </div>
         <div className="w-full flex flex-col items-start">
           <button
-            className="text-sm font-semibold text-blue-600 hover:underline focus:outline-none font-[family-name:var(--font-albragrotesk)]"
+            className="text-sm font-semibold text-blue-600 hover:underline focus:outline-none font-[family-name:var(--font-diegrotesk)]"
             onClick={() => router.push('/')}
           >
             Home
@@ -24,7 +24,7 @@ export default function NotFoundPage() {
         </div>
       </div>
       <main className="flex-1 flex items-center justify-center p-8">
-        <div className="text-2xl text-black dark:text-white font-[family-name:var(--font-albragrotesk)] text-center max-w-lg">
+        <div className="text-2xl text-black dark:text-white font-[family-name:var(--font-diegrotesk)] text-center max-w-lg">
           I think you may be lost – your search result was invalid.
         </div>
       </main>

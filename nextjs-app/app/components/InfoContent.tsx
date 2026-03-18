@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function InfoContent({ lastUpdated }: { lastUpdated?: string }) {
   return (
-    <div className="w-full max-w-xl text-sm text-selected-light dark:text-selected-dark font-normal space-y-4 font-[family-name:var(--font-albragrotesk)]">
+    <div className="w-full max-w-xl text-sm text-selected-light dark:text-selected-dark font-normal space-y-4 font-[family-name:var(--font-diegrotesk)]">
       {lastUpdated && (
         <p className="text-default-light dark:text-default-dark">
           Constellating Library last updated {new Date(lastUpdated).toLocaleDateString()}

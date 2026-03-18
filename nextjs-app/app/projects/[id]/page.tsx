@@ -77,13 +77,13 @@ export default function ProjectPage() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center px-4 py-8 overflow-y-auto max-h-screen text-selected-light dark:text-selected-dark">
         {loading ? (
-          <div className="text-center text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">One sec...</div>
+          <div className="text-center text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">One sec...</div>
         ) : !projectExists ? (
-          <div className="text-center text-red-500 text-xl font-bold font-[family-name:var(--font-albragrotesk)]">
+          <div className="text-center text-red-500 text-xl font-bold font-[family-name:var(--font-diegrotesk)]">
             Project not found.
           </div>
         ) : elements.length === 0 ? (
-          <div className="text-center text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
+          <div className="text-center text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">
             No elements found for this project.
           </div>
         ) : (

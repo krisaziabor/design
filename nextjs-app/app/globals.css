@@ -12,18 +12,18 @@
 
 @layer base {
   body {
-    font-family: var(--font-albragrotesk);
+    font-family: var(--font-diegrotesk);
   }
   
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-albragroteskmedium);
+    font-family: var(--font-diegroteskbold);
   }
 }
 
 @layer utilities {
   /* Shared section heading (e.g. Connected projects, Latest comment, Similar elements) */
   .section-title {
-    font-family: var(--font-albragrotesk);
+    font-family: var(--font-diegrotesk);
     @apply text-sm font-semibold text-selected-light dark:text-selected-dark;
   }
 

@@ -18,16 +18,16 @@ import { settingsQuery } from "@/sanity/lib/queries";
 import { resolveOpenGraphImage } from "@/sanity/lib/utils";
 import { handleError } from "./client-utils";
 
-const albragrotesk = localFont({
-  src: "./fonts/AlbraGrotesk-Regular.otf",
-  variable: "--font-albragrotesk",
+const diegrotesk = localFont({
+  src: "../../../fonts/DieGrotesk-A-Regular.woff2",
+  variable: "--font-diegrotesk",
   weight: "400",
 });
 
-const albragroteskmedium = localFont({
-  src: "./fonts/AlbraGrotesk-Medium.otf",
-  variable: "--font-albragroteskmedium",
-  weight: "500",
+const diegroteskbold = localFont({
+  src: "../../../fonts/DieGrotesk-A-Bold.woff2",
+  variable: "--font-diegroteskbold",
+  weight: "700",
 });
 
 
@@ -75,7 +75,7 @@ export default async function RootLayout({
   const { isEnabled: isDraftMode } = await draftMode();
 
   return (
-    <html lang="en" className={`${albragrotesk.variable} ${albragroteskmedium.variable} bg-off-white text-black dark:bg-off-black dark:text-white`}>
+    <html lang="en" className={`${diegrotesk.variable} ${diegroteskbold.variable} bg-off-white text-black dark:bg-off-black dark:text-white`}>
       <ClerkProvider>
         <body>
           {/* The <Toaster> component is responsible for rendering toast notifications used in /app/client-utils.ts and /app/components/DraftModeToast.tsx */}

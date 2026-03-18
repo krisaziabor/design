@@ -95,7 +95,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
         <Drawer.Trigger asChild>
           <button className="fixed bottom-0 left-0 right-0 z-40 flex flex-col items-center bg-black dark:bg-white py-4 drop-shadow-xl rounded-t-2xl" style={{ minHeight: 64 }}>
             <div className="w-10 h-2 rounded-full bg-gray-200 dark:bg-gray-700 mb-2 mt-1" />
-            <div className="flex items-center gap-2 font-[family-name:var(--font-albragrotesk)] text-base text-selected-dark dark:text-selected-light">
+            <div className="flex items-center gap-2 font-[family-name:var(--font-diegrotesk)] text-base text-selected-dark dark:text-selected-light">
               {peekText}
             </div>
           </button>
@@ -115,7 +115,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
             <Link
               href="/"
               className={
-                'w-full flex justify-between items-center text-sm font-[family-name:var(--font-albragrotesk)] text-white dark:text-black ' +
+                'w-full flex justify-between items-center text-sm font-[family-name:var(--font-diegrotesk)] text-white dark:text-black ' +
                 (selected.type === 'all' ? 'text-selected-light dark:text-selected-dark' : 'text-default-light dark:text-default-dark')
               }
               onClick={e => {
@@ -163,7 +163,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
                   </svg>
                 </button>
                 {/* Tooltip/modal */}
-                <div className="absolute right-0 top-8 z-50 max-w-xs w-max bg-stone-900 dark:bg-white border border-selected-light dark:border-selected-dark rounded shadow-lg px-4 py-3 text-xs text-selected-dark dark:text-selected-light font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
+                <div className="absolute right-0 top-8 z-50 max-w-xs w-max bg-stone-900 dark:bg-white border border-selected-light dark:border-selected-dark rounded shadow-lg px-4 py-3 text-xs text-selected-dark dark:text-selected-light font-[family-name:var(--font-diegrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
                   Use <span className="font-mono bg-gray-800 dark:bg-gray-100 px-1 rounded">proj:</span> and <span className="font-mono bg-gray-800 dark:bg-gray-100 px-1 rounded">comm:</span> to filter for either connected projects or comments (or both together)
                 </div>
               </div>

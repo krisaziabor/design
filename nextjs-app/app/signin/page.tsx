@@ -30,7 +30,7 @@ export default function SignInPage() {
           </div>
         )}
         <main className="flex-1 flex flex-col items-start px-4 py-8 overflow-y-auto max-h-screen text-black dark:text-white">
-          <div className="w-full max-w-xl text-sm text-black font-normal font-[family-name:var(--font-albragrotesk)]">
+          <div className="w-full max-w-xl text-sm text-black font-normal font-[family-name:var(--font-diegrotesk)]">
             <CustomSignIn />
           </div>
         </main>

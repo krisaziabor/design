@@ -224,11 +224,11 @@ function PageContent() {
         <div className="w-full max-w-6xl flex flex-col gap-8">
           {/* Home header: title + count enter with ease-out (animations.dev) */}
           <header className="w-full">
-            <h1 className="text-xl font-medium tracking-tight text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)] animate-page-enter">
+            <h1 className="text-xl font-medium tracking-tight text-selected-light dark:text-selected-dark font-[family-name:var(--font-diegrotesk)] animate-page-enter">
               Constellating Library
             </h1>
             {!loading && (
-              <p className="mt-1 text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)] animate-page-enter-delayed">
+              <p className="mt-1 text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)] animate-page-enter-delayed">
                 {selectedFilter.type === 'all'
                   ? `${filteredElements.length} element${filteredElements.length === 1 ? '' : 's'}`
                   : `${filteredElements.length} in this ${selectedFilter.type}`}
@@ -241,12 +241,12 @@ function PageContent() {
           ) : (
             filteredElements.length === 0 && selectedFilter.type !== 'all' ? (
               <div className="flex flex-col items-center gap-4 py-12 text-center max-w-md">
-                <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-albragrotesk)]">
+                <p className="text-sm text-default-light dark:text-default-dark font-[family-name:var(--font-diegrotesk)]">
                   No elements in this {selectedFilter.type}.
                 </p>
                 <Link
                   href="/"
-                  className="text-sm text-selected-light dark:text-selected-dark hover:underline font-[family-name:var(--font-albragrotesk)]"
+                  className="text-sm text-selected-light dark:text-selected-dark hover:underline font-[family-name:var(--font-diegrotesk)]"
                 >
                   View all
                 </Link>
@@ -292,7 +292,7 @@ function PageContent() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="text-center text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading…</div>}>
+    <Suspense fallback={<div className="text-center text-gray-400 font-[family-name:var(--font-diegrotesk)]">Loading…</div>}>
       <PageContent />
     </Suspense>
   );

@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 export default function AlternateSidebar() {
   const pathname = usePathname();
   const getClass = (href: string) =>
-    `text-sm cursor-pointer transition-colors font-[family-name:var(--font-albragrotesk)] ` +
+    `text-sm cursor-pointer transition-colors font-[family-name:var(--font-diegrotesk)] ` +
     (pathname === href ? 'text-selected-light dark:text-selected-dark ' : 'text-default-light dark:text-default-dark ') +
     'hover:text-selected-light dark:hover:text-selected-dark';
 
@@ -28,7 +28,7 @@ export default function AlternateSidebar() {
         <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center">
           <Link
             href="/"
-            className="text-sm cursor-pointer transition-colors text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark font-[family-name:var(--font-albragrotesk)]"
+            className="text-sm cursor-pointer transition-colors text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark font-[family-name:var(--font-diegrotesk)]"
             tabIndex={0}
             role="button"
           >

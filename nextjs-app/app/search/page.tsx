@@ -50,7 +50,7 @@ function SearchPageContent() {
         {/* Main Content */}
         <main className="flex-1 flex flex-col items-center px-4 py-8 overflow-y-auto max-h-screen text-selected-light dark:text-selected-dark">
           <div className="w-full max-w-6xl mx-auto flex flex-col gap-8">
-            <div className="font-[family-name:var(--font-albragrotesk)] text-sm mb-2">
+            <div className="font-[family-name:var(--font-diegrotesk)] text-sm mb-2">
               {q ? (
                 loading ? (
                   <>Searching for <span className="font-semibold">&quot;{q}&quot;</span>...</>
@@ -64,9 +64,9 @@ function SearchPageContent() {
               )}
             </div>
             {loading ? (
-              <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading…</div>
+              <div className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">Loading…</div>
             ) : results.length === 0 && q ? (
-              <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">No results found.</div>
+              <div className="text-sm text-gray-400 font-[family-name:var(--font-diegrotesk)]">No results found.</div>
             ) : (
               <div className="w-full max-w-6xl mx-auto">
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 items-stretch">
