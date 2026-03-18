@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useVideoProcessing } from './VideoProcessingProvider';
 
 interface VideoProcessorProps {
@@ -21,6 +21,7 @@ export function VideoProcessor({
   onVideoReady,
 }: VideoProcessorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const hasStartedLoading = useRef(false);
   const {
     addToQueue,
     updatePriority,
@@ -28,10 +29,12 @@ export function VideoProcessor({
     markAsProcessing,
     isProcessed,
     isProcessing,
+    requestLoadSlot,
   } = useVideoProcessing();
+  const loadReleaseRef = useRef<(() => void) | null>(null);
 
   // Determine priority based on scroll position and index
-  const getPriority = (inView: boolean, index: number): 'high' | 'medium' | 'low' => {
+  const getPriority = useCallback((inView: boolean, index: number): 'high' | 'medium' | 'low' => {
     if (inView) {
       return 'high';
     }
@@ -42,9 +45,9 @@ export function VideoProcessor({
     }
     
     return 'low';
-  };
+  }, []);
 
-  // Add video to queue when component mounts
+  // Add video to queue when component mounts (only once)
   useEffect(() => {
     const priority = getPriority(inView, index);
     
@@ -56,13 +59,13 @@ export function VideoProcessor({
       inView,
       index,
     });
-  }, [elementId, videoUrl, thumbnailUrl, inView, index, addToQueue]);
+  }, [elementId, videoUrl, thumbnailUrl, addToQueue, getPriority, inView, index]);
 
   // Update priority when visibility changes
   useEffect(() => {
     const priority = getPriority(inView, index);
     updatePriority(elementId, priority, inView);
-  }, [inView, index, elementId, updatePriority]);
+  }, [inView, index, elementId, updatePriority, getPriority]);
 
   // Process video when it's ready
   useEffect(() => {
@@ -79,11 +82,15 @@ export function VideoProcessor({
     };
 
     const handleLoadedData = () => {
+      loadReleaseRef.current?.();
+      loadReleaseRef.current = null;
       markAsProcessed(elementId);
       onVideoReady(elementId);
     };
 
     const handleError = () => {
+      loadReleaseRef.current?.();
+      loadReleaseRef.current = null;
       // If video fails to load, still mark as processed to avoid infinite retries
       markAsProcessed(elementId);
       onVideoReady(elementId);
@@ -100,12 +107,21 @@ export function VideoProcessor({
     };
   }, [elementId, isProcessed, isProcessing, markAsProcessed, markAsProcessing, onVideoReady]);
 
-  // Load video when in view and not yet processed
+  // Load video when in view and not yet processed, after acquiring a concurrency slot
   useEffect(() => {
-    if (videoRef.current && inView && !isProcessed(elementId) && !isProcessing(elementId)) {
-      videoRef.current.load();
+    if (!videoRef.current || !inView || isProcessed(elementId) || isProcessing(elementId) || hasStartedLoading.current) {
+      return;
     }
-  }, [inView, elementId, isProcessed, isProcessing]);
+    hasStartedLoading.current = true;
+    requestLoadSlot().then((release) => {
+      loadReleaseRef.current = release;
+      videoRef.current?.load();
+    });
+    return () => {
+      loadReleaseRef.current?.();
+      loadReleaseRef.current = null;
+    };
+  }, [inView, elementId, isProcessed, isProcessing, requestLoadSlot]);
 
   return (
     <video

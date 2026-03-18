@@ -179,34 +179,34 @@ export default function Sidebar({
 
   const getSidebarItemClass = (isSelected: boolean, isAll: boolean = false) =>
     [
-      'text-sm transition-colors cursor-pointer',
+      'text-sm transition-colors duration-150 ease cursor-pointer',
       isSelected ? 'text-selected-light dark:text-selected-dark' : 'text-default-light dark:text-default-dark',
       'hover:text-selected-light dark:hover:text-selected-dark'
     ].join(' ');
 
   const getSidebarSubItemClass = (isSelected: boolean) =>
     [
-      'text-sm transition-colors cursor-pointer',
+      'text-sm transition-colors duration-150 ease cursor-pointer',
       isSelected ? 'text-selected-light dark:text-selected-dark' : 'text-default-light dark:text-default-dark',
       'hover:text-selected-light dark:hover:text-selected-dark'
     ].join(' ');
 
   const getSidebarButtonClass = (isSelected: boolean) =>
     [
-      'text-sm focus:outline-none transition-colors cursor-pointer',
+      'text-sm focus:outline-none transition-colors duration-150 ease cursor-pointer',
       isSelected ? 'text-selected-light dark:text-selected-dark' : 'text-default-light dark:text-default-dark',
       'hover:text-selected-light dark:hover:text-selected-dark'
     ].join(' ');
 
   const getSidebarBottomLinkClass = (isSelected: boolean) =>
     [
-      'text-sm cursor-pointer transition-colors',
+      'text-sm cursor-pointer transition-colors duration-150 ease',
       isSelected ? 'text-selected-light dark:text-selected-dark' : 'text-default-light dark:text-default-dark',
       'hover:text-selected-light dark:hover:text-selected-dark'
     ].join(' ');
 
   return (
-    <aside className="w-64 min-h-screen bg-white dark:bg-black flex flex-col pt-8 pb-8 pl-8 pr-8">
+    <aside className="w-64 min-h-screen bg-off-white dark:bg-off-black flex flex-col pt-8 pb-8 pl-8 pr-8">
       <div className="flex flex-col w-full h-full flex-1 justify-between">
         {/* Top controls section container */}
 
@@ -289,7 +289,7 @@ export default function Sidebar({
               </svg>
             </button>
             {/* Tooltip/modal */}
-            <div className="absolute right-auto left-2 top-7 z-50 w-64 bg-white dark:bg-black border-default-light dark:border-default-dark border rounded shadow-lg px-4 py-3 text-xs text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150" role="tooltip">
+            <div className="absolute right-auto left-2 top-7 z-50 w-64 bg-white dark:bg-black border-default-light dark:border-default-dark border rounded shadow-lg px-4 py-3 text-xs text-selected-light dark:text-selected-dark font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
               Use <span className="font-mono bg-gray-100 dark:bg-gray-800 px-1 rounded">proj:</span> and <span className="font-mono bg-gray-100 dark:bg-gray-800 px-1 rounded">comm:</span> to filter for either connected projects or comments (or both together)
             </div>
           </div>
@@ -396,7 +396,7 @@ export default function Sidebar({
 
         <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center">
           <div className="group w-full">
-            <Link href="/info" className="text-sm cursor-pointer transition-colors text-default-light dark:text-default-dark group-hover:text-selected-light dark:group-hover:text-selected-dark">
+            <Link href="/info" className="text-sm cursor-pointer transition-colors duration-150 ease text-default-light dark:text-default-dark group-hover:text-selected-light dark:group-hover:text-selected-dark">
               Constellating
             </Link>
           </div>

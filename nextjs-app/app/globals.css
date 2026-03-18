@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Easing (Emil Kowalski / animations.dev): enter/exit → ease-out */
+:root {
+  --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --duration-ui: 220ms;
+  --duration-drawer: 250ms;
+}
+
 @layer base {
   body {
     font-family: var(--font-albragrotesk);
@@ -13,10 +21,33 @@
 }
 
 @layer utilities {
+  /* Shared section heading (e.g. Connected projects, Latest comment, Similar elements) */
+  .section-title {
+    font-family: var(--font-albragrotesk);
+    @apply text-sm font-semibold text-selected-light dark:text-selected-dark;
+  }
+
+  /* Thumbnail / card enter: ease-out, subtle scale (not from 0) */
   @keyframes fade-in {
     from {
       opacity: 0;
-      transform: translateY(20px);
+      transform: translateY(14px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fade-in var(--duration-ui) var(--ease-out-cubic) forwards;
+  }
+
+  /* Landing: header enter */
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
@@ -24,7 +55,117 @@
     }
   }
 
-  .animate-fade-in {
-    animation: fade-in 0.6s ease-out;
+  .animate-page-enter {
+    animation: page-enter 200ms var(--ease-out-cubic) forwards;
+  }
+
+  .animate-page-enter-delayed {
+    animation: page-enter 200ms var(--ease-out-cubic) 60ms forwards;
+    opacity: 0;
+  }
+
+  /* Element page: main content enter when loading finishes */
+  @keyframes content-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-content-enter {
+    animation: content-enter var(--duration-ui) var(--ease-out-cubic) forwards;
+  }
+
+  /* Detail panel: content enter from right */
+  @keyframes panel-enter {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .animate-panel-enter {
+    animation: panel-enter var(--duration-drawer) var(--ease-out-cubic) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-in,
+    .animate-page-enter,
+    .animate-page-enter-delayed,
+    .animate-content-enter,
+    .animate-panel-enter {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+    .motion-thumbnail {
+      transition: none;
+    }
+    .animate-spin {
+      animation: none;
+    }
+    .drawer-content-motion {
+      transition: none;
+    }
+  }
+
+  /* Performance optimizations */
+  .will-change-transform {
+    will-change: transform;
+  }
+
+  .will-change-opacity {
+    will-change: opacity;
+  }
+
+  .gpu-accelerated {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+
+  /* Optimize image rendering */
+  img {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+
+  /* Reduce layout thrashing */
+  .layout-stable {
+    contain: layout style paint;
+  }
+
+  /* Softer skeleton pulse (Interface Craft: tunable) — less harsh than default animate-pulse */
+  @keyframes skeleton-pulse {
+    0%,
+    100% {
+      opacity: 0.82;
+    }
+    50% {
+      opacity: 0.96;
+    }
+  }
+
+  .animate-skeleton-pulse {
+    animation: skeleton-pulse var(--skeleton-pulse-duration, 1400ms) ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse {
+      animation: none;
+      opacity: 0.7;
+    }
+    .animate-skeleton-pulse {
+      animation: none;
+      opacity: 0.88;
+    }
   }
 }

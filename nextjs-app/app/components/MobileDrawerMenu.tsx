@@ -104,7 +104,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
       {/* Drawer content */}
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 bg-black/30 z-40" />
-        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 bg-black dark:bg-white rounded-t-2xl shadow-xl transition-shadow duration-300 max-h-[80vh] flex flex-col">
+        <Drawer.Content className="drawer-content-motion fixed bottom-0 left-0 right-0 z-50 bg-black dark:bg-white rounded-t-2xl shadow-xl transition-shadow duration-300 ease-out max-h-[80vh] flex flex-col">
           {/* Always visible drag handle at the very top */}
           <div className="flex flex-col items-center pt-3 pb-2" style={{ minHeight: 32 }}>
             <div className="w-10 h-2 rounded-full bg-gray-200 dark:bg-gray-700 mb-2" />
@@ -163,7 +163,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
                   </svg>
                 </button>
                 {/* Tooltip/modal */}
-                <div className="absolute right-0 top-8 z-50 max-w-xs w-max bg-stone-900 dark:bg-white border border-selected-light dark:border-selected-dark rounded shadow-lg px-4 py-3 text-xs text-selected-dark dark:text-selected-light font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150" role="tooltip">
+                <div className="absolute right-0 top-8 z-50 max-w-xs w-max bg-stone-900 dark:bg-white border border-selected-light dark:border-selected-dark rounded shadow-lg px-4 py-3 text-xs text-selected-dark dark:text-selected-light font-[family-name:var(--font-albragrotesk)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-150 ease-out" role="tooltip">
                   Use <span className="font-mono bg-gray-800 dark:bg-gray-100 px-1 rounded">proj:</span> and <span className="font-mono bg-gray-800 dark:bg-gray-100 px-1 rounded">comm:</span> to filter for either connected projects or comments (or both together)
                 </div>
               </div>

@@ -11,6 +11,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { VideoProcessingProvider } from '@/app/components/VideoProcessingProvider';
 
 import DraftModeToast from "@/app/components/DraftModeToast";
+import AgentationDev from "@/app/components/AgentationDev";
 import * as demo from "@/sanity/lib/demo";
 import { sanityFetch, SanityLive } from "@/sanity/lib/live";
 import { settingsQuery } from "@/sanity/lib/queries";
@@ -74,7 +75,7 @@ export default async function RootLayout({
   const { isEnabled: isDraftMode } = await draftMode();
 
   return (
-    <html lang="en" className={`${albragrotesk.variable} ${albragroteskmedium.variable} bg-white text-black`}>
+    <html lang="en" className={`${albragrotesk.variable} ${albragroteskmedium.variable} bg-off-white text-black dark:bg-off-black dark:text-white`}>
       <ClerkProvider>
         <body>
           {/* The <Toaster> component is responsible for rendering toast notifications used in /app/client-utils.ts and /app/components/DraftModeToast.tsx */}
@@ -92,6 +93,7 @@ export default async function RootLayout({
             <main className="">{children}</main>
           </VideoProcessingProvider>
           <SpeedInsights />
+          <AgentationDev />
         </body>
       </ClerkProvider>
     </html>

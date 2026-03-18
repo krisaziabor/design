@@ -15,6 +15,7 @@ export default {
       colors: {
         black: "#0d0e12",
         white: "#fff",
+        'off-black': '#121214',
         'default-light': '#808080', // light grey
         'off-white': '#F6F6F6', // off white
         'off-white-dark': '#E6E6E6', // off white dark

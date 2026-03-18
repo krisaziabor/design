@@ -69,7 +69,7 @@ export default function ProjectPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-row bg-white dark:bg-black">
+    <div className="min-h-screen flex flex-row bg-off-white dark:bg-off-black">
       {/* Sidebar */}
       <div className="sticky top-0 h-screen z-10">
         <Sidebar onSelect={handleSidebarSelect} selected={selectedFilter} initialView="projects" />

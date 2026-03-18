@@ -12,7 +12,7 @@ export default function AlternateSidebar() {
     'hover:text-selected-light dark:hover:text-selected-dark';
 
   return (
-    <aside className="w-64 min-h-screen bg-white dark:bg-black flex flex-col pt-8 pb-8 pl-8 pr-4">
+    <aside className="w-64 min-h-screen bg-off-white dark:bg-off-black flex flex-col pt-8 pb-8 pl-8 pr-4">
       <div className="flex flex-col w-full h-full flex-1 justify-between">
         <div className="w-full flex flex-col gap-2 mb-6">
           <Link href="/info" className={getClass('/info')}>

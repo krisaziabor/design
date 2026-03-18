@@ -5,21 +5,14 @@ export default function InfoContent({ lastUpdated }: { lastUpdated?: string }) {
     <div className="w-full max-w-xl text-sm text-selected-light dark:text-selected-dark font-normal space-y-4 font-[family-name:var(--font-albragrotesk)]">
       {lastUpdated && (
         <p className="text-default-light dark:text-default-dark">
-          Elements last added {new Date(lastUpdated).toLocaleDateString()}
+          Constellating Library last updated {new Date(lastUpdated).toLocaleDateString()}
         </p>
       )}
-      <p>
-        Constellating Library is the first of several archival web projects I intend on creating this
-        summer for my personal practices.
-      </p>
-
       <p>
         Scouring the internet for the best websites, brand guidelines, and graphics is my favorite
         form of procrastination, and I wanted to share this tradition with the web.
       </p>
-
-      <p>The Literary Library & Photographers Library are both on the way.</p>
-
+      
       <p>May 2025 – ongoing</p>
 
       <div className="h-px w-full bg-gray-200" />

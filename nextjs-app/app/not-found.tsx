@@ -8,7 +8,7 @@ export default function NotFoundPage() {
   return (
     <div className="flex min-h-screen">
       {/* Sidebar for 404 */}
-      <div className="w-64 min-h-screen bg-white dark:bg-black flex flex-col pt-8 pb-8 pl-8 pr-4 justify-between">
+      <div className="w-64 min-h-screen bg-off-white dark:bg-off-black flex flex-col pt-8 pb-8 pl-8 pr-4 justify-between">
         <div>
           <div className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-[family-name:var(--font-albragrotesk)]">
             404 error

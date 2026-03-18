@@ -19,6 +19,7 @@ interface VideoProcessingContextType {
   removeFromQueue: (id: string) => void;
   isProcessed: (id: string) => boolean;
   isProcessing: (id: string) => boolean;
+  requestLoadSlot: () => Promise<() => void>;
   queue: {
     highPriority: any[];
     mediumPriority: any[];

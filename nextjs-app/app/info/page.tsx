@@ -37,7 +37,7 @@ export default function InfoPage() {
 
   return (
     <>
-      <div className="min-h-screen flex flex-row bg-white dark:bg-black">
+      <div className="min-h-screen flex flex-row bg-off-white dark:bg-off-black">
         {!isMobile && (
           <div className="sticky top-0 h-screen z-10">
             <AlternateSidebar />

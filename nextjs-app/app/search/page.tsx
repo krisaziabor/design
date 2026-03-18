@@ -40,7 +40,7 @@ function SearchPageContent() {
 
   return (
     <>
-      <div className="min-h-screen flex flex-row bg-white dark:bg-black">
+      <div className="min-h-screen flex flex-row bg-off-white dark:bg-off-black">
         {/* Sidebar */}
         {!isMobile && (
           <div className="sticky top-0 h-screen z-10">
@@ -64,7 +64,7 @@ function SearchPageContent() {
               )}
             </div>
             {loading ? (
-              <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading...</div>
+              <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">Loading…</div>
             ) : results.length === 0 && q ? (
               <div className="text-sm text-gray-400 font-[family-name:var(--font-albragrotesk)]">No results found.</div>
             ) : (
