@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useState, Suspense, useCallback } from 'react';
 
 import Sidebar from '@/app/components/Sidebar';
 import MobileDrawerMenu from '@/app/components/MobileDrawerMenu';
@@ -9,6 +9,7 @@ import { createClient } from 'next-sanity';
 import { apiVersion, dataset, projectId } from '@/sanity/lib/api';
 
 import ElementThumbnail from '@/app/components/ElementThumbnail';
+import GridControls from '@/app/components/GridControls';
 
 import { useSearchParams } from 'next/navigation';
 
@@ -35,6 +36,7 @@ function PageContent() {
   const searchParams = useSearchParams();
 
   const [elements, setElements] = useState<any[]>([]);
+  const [displayedElements, setDisplayedElements] = useState<any[]>([]);
 
   const [loading, setLoading] = useState(true);
 
@@ -82,18 +84,10 @@ function PageContent() {
       setLoading(true);
 
       const data = await clientNoCdn.fetch(
-        '*[_type == "elements" && fileUploaded == true]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded, connectedProjects[]->}'
+        '*[_type == "elements" && fileUploaded == true]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded, dateUpdated, connectedProjects[]->}'
       );
 
-      // Sort by most recent dateAdded to earliest
-
-      const sorted = (data || []).sort((a: any, b: any) => {
-        const dateA = new Date(a.dateAdded).getTime();
-        const dateB = new Date(b.dateAdded).getTime();
-        return dateB - dateA;
-      });
-
-      setElements(sorted);
+      setElements(data || []);
 
       setLoading(false);
     }
@@ -101,20 +95,24 @@ function PageContent() {
     fetchElements();
   }, []);
 
-  // Filtering logic
+  const handleSortedElements = useCallback((sortedElements: any[]) => {
+    setDisplayedElements(sortedElements);
+  }, []);
 
-  let filteredElements = elements;
+  // Filtering logic (applied to displayed/sorted elements)
+
+  let filteredElements = displayedElements;
 
   if (selectedFilter.type === 'category' && selectedFilter.id) {
-    filteredElements = elements.filter((el: any) => el.mainCategory?._ref === selectedFilter.id);
+    filteredElements = displayedElements.filter((el: any) => el.mainCategory?._ref === selectedFilter.id);
   } else if (selectedFilter.type === 'subcategory' && selectedFilter.id) {
-    filteredElements = elements.filter(
+    filteredElements = displayedElements.filter(
       (el: any) =>
         Array.isArray(el.subCategories) &&
         el.subCategories.some((sub: any) => sub?._ref === selectedFilter.id)
     );
   } else if (selectedFilter.type === 'project' && selectedFilter.id) {
-    filteredElements = elements.filter(
+    filteredElements = displayedElements.filter(
       (el: any) =>
         Array.isArray(el.connectedProjects) &&
         el.connectedProjects.some((proj: any) => (proj?._id || proj?._ref) === selectedFilter.id)
@@ -137,7 +135,12 @@ function PageContent() {
         )}
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center px-4 py-8 overflow-y-auto max-h-screen text-black dark:text-white">
-        <div className="w-full max-w-6xl flex flex-col gap-8">
+        <div className="w-full max-w-6xl flex flex-col gap-4">
+          <GridControls 
+            elements={elements} 
+            onSortedElements={handleSortedElements}
+            isLoading={loading}
+          />
           {loading ? (
             <div className="text-center text-gray-400"></div>
           ) : (
