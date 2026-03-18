@@ -19,13 +19,13 @@ import { resolveOpenGraphImage } from "@/sanity/lib/utils";
 import { handleError } from "./client-utils";
 
 const diegrotesk = localFont({
-  src: "../../../fonts/DieGrotesk-A-Regular.woff2",
+  src: "./fonts/DieGrotesk-A-Regular.woff2",
   variable: "--font-diegrotesk",
   weight: "400",
 });
 
 const diegroteskbold = localFont({
-  src: "../../../fonts/DieGrotesk-A-Bold.woff2",
+  src: "./fonts/DieGrotesk-A-Bold.woff2",
   variable: "--font-diegroteskbold",
   weight: "700",
 });
