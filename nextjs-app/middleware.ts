@@ -30,7 +30,11 @@ export async function middleware(req: NextRequest) {
   if (session) {
     const res = NextResponse.next();
     // Signed-in pages must never be stored by shared or intermediary caches.
-    res.headers.set('Cache-Control', 'private, no-store');
+    // /media sets its own private, long-lived cache header (assets are immutable);
+    // sign-out clears it via Clear-Site-Data.
+    if (!pathname.startsWith('/media/')) {
+      res.headers.set('Cache-Control', 'private, no-store');
+    }
     return withPrivacyHeaders(res);
   }
 
