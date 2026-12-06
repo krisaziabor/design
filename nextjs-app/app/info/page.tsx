@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import AlternateSidebar from '../components/AlternateSidebar';
 import InfoContent from '../components/InfoContent';
-import { clientPublic } from '@/sanity/lib/client-public';
 import MobileDrawerMenu from '../components/MobileDrawerMenu';
+import { browserClient } from '@/sanity/lib/browser-client';
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState(false);
@@ -27,7 +27,7 @@ export default function InfoPage() {
 
   useEffect(() => {
     async function fetchLastAdded() {
-      const date = await clientPublic.fetch(
+      const date = await browserClient.fetch(
         `*[_type == "elements"] | order(dateAdded desc)[0].dateAdded`
       );
       setLastUpdated(date);

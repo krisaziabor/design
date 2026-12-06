@@ -5,8 +5,6 @@ import React, { useEffect, useState, Suspense, useCallback } from 'react';
 import Sidebar from '@/app/components/Sidebar';
 import MobileDrawerMenu from '@/app/components/MobileDrawerMenu';
 
-import { createClient } from 'next-sanity';
-import { apiVersion, dataset, projectId } from '@/sanity/lib/api';
 
 import ElementThumbnail from '@/app/components/ElementThumbnail';
 import ElementDetailPanel from '@/app/components/ElementDetailPanel';
@@ -14,16 +12,9 @@ import GridSkeleton from '@/app/components/GridSkeleton';
 
 import Link from 'next/link';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import { useUser } from '@clerk/nextjs';
+import { browserClientFresh } from '@/sanity/lib/browser-client';
 
 const MAX_PINS = 5;
-const clientNoCdn = createClient({
-  projectId,
-  dataset,
-  apiVersion,
-  useCdn: false,
-  perspective: 'published',
-});
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState(false);
@@ -40,7 +31,6 @@ function PageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { isSignedIn } = useUser();
 
   const [elements, setElements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,7 +80,7 @@ function PageContent() {
     async function fetchElements() {
       setLoading(true);
 
-      const data = await clientNoCdn.fetch(
+      const data = await browserClientFresh.fetch(
         '*[_type == "elements" && fileUploaded == true]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded, connectedProjects[]->}'
       );
 
@@ -116,19 +106,14 @@ function PageContent() {
   }, [selectedFilter.type]);
 
   useEffect(() => {
-    if (!isSignedIn) {
-      setPinnedIds([]);
-      return;
-    }
     fetch('/api/pins')
       .then((res) => res.json())
       .then((data) => setPinnedIds(Array.isArray(data.pinnedIds) ? data.pinnedIds : []))
       .catch(() => setPinnedIds([]));
-  }, [isSignedIn]);
+  }, []);
 
   const togglePin = useCallback(
     (elementId: string) => {
-      if (!isSignedIn) return;
       const next = pinnedIds.includes(elementId)
         ? pinnedIds.filter((id) => id !== elementId)
         : [...pinnedIds, elementId].slice(0, MAX_PINS);
@@ -139,7 +124,7 @@ function PageContent() {
         body: JSON.stringify({ pinnedIds: next }),
       }).catch(() => setPinnedIds(pinnedIds));
     },
-    [isSignedIn, pinnedIds]
+    [pinnedIds]
   );
 
   // Filtering logic
@@ -263,8 +248,8 @@ function PageContent() {
                     gridRevealStartTime={gridRevealStartTime}
                     onElementClick={!isMobile ? openPreview : undefined}
                     isPinned={pinnedIds.includes(el._id)}
-                    onPinToggle={isSignedIn && selectedFilter.type === 'all' ? togglePin : undefined}
-                    canPin={isSignedIn && selectedFilter.type === 'all' && (pinnedIds.includes(el._id) || pinnedIds.length < MAX_PINS)}
+                    onPinToggle={selectedFilter.type === 'all' ? togglePin : undefined}
+                    canPin={selectedFilter.type === 'all' && (pinnedIds.includes(el._id) || pinnedIds.length < MAX_PINS)}
                   />
                 ))}
               </div>

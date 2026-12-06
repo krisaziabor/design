@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { client } from '@/sanity/lib/client';
-import { getAuth } from '@clerk/nextjs/server';
+import { getSession } from '@/app/lib/auth/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = getAuth(req);
-    if (!userId) {
+    if (!(await getSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     try {
@@ -39,13 +38,12 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { userId } = getAuth(req);
-    if (!userId) {
+    if (!(await getSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     try {
       const { elementId, commentKey } = await req.json();
-      if (!elementId || !commentKey) {
+      if (!elementId || !commentKey || !/^[A-Za-z0-9_-]+$/.test(String(commentKey))) {
         return NextResponse.json({ error: 'Missing elementId or commentKey' }, { status: 400 });
       }
       // Remove the comment with the given _key from the comments array

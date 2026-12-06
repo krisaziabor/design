@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { client } from '@/sanity/lib/client';
-import { getAuth } from '@clerk/nextjs/server';
+import { getSession } from '@/app/lib/auth/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = getAuth(req);
-    if (!userId) {
+    if (!(await getSession())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     try {

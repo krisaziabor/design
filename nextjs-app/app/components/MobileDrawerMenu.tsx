@@ -277,7 +277,9 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
           <div className="flex flex-col gap-2 px-4 pb-6">
             <Link href="/info" className="text-left text-sm text-default-light dark:text-default-dark">Information</Link>
             <Link href="/colophon" className="text-left text-sm text-default-light dark:text-default-dark">Colophon</Link>
-            <Link href="/signin" className="text-left text-sm text-default-light dark:text-default-dark">Log In</Link>
+            <form method="post" action="/api/auth/logout">
+              <button type="submit" className="text-left text-sm text-default-light dark:text-default-dark">Sign out</button>
+            </form>
           </div>
         </Drawer.Content>
       </Drawer.Portal>

@@ -21,9 +21,11 @@ export default function AlternateSidebar() {
           <Link href="/colophon" className={getClass('/colophon')}>
             Colophon
           </Link>
-          <Link href="/signin" className={getClass('/signin')}>
-            Sign in
-          </Link>
+          <form method="post" action="/api/auth/logout">
+            <button type="submit" className={`${getClass('/signin')} text-left`}>
+              Sign out
+            </button>
+          </form>
         </div>
         <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center">
           <Link

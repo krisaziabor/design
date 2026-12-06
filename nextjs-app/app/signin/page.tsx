@@ -1,43 +1,76 @@
-'use client';
-import React from 'react';
-import AlternateSidebar from '../components/AlternateSidebar';
-import CustomSignIn from '../components/CustomSignIn';
-import MobileDrawerMenu from '../components/MobileDrawerMenu';
+import type { Metadata } from 'next';
+import { safeNextPath } from '@/app/lib/auth/safeNext';
 
-function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState(false);
-  React.useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
-  return isMobile;
-}
+export const metadata: Metadata = {
+  title: 'Sign in',
+  robots: { index: false, follow: false },
+};
 
-export default function SignInPage() {
-  const isMobile = useIsMobile();
-  const [hasMounted, setHasMounted] = React.useState(false);
-  React.useEffect(() => {
-    setHasMounted(true);
-  }, []);
+const ERRORS: Record<string, string> = {
+  invalid: 'That email, password or code didn’t work.',
+  locked: 'Too many attempts. Try again in a few minutes.',
+  config: 'Sign-in isn’t configured on this deployment.',
+};
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}) {
+  const { error, next } = await searchParams;
+  const message = error ? ERRORS[error] ?? ERRORS.invalid : null;
+
   return (
-    <>
-      <div className="min-h-screen flex flex-row bg-off-white dark:bg-off-black">
-        {!isMobile && (
-          <div className="sticky top-0 h-screen z-10">
-            <AlternateSidebar />
-          </div>
+    <main className="min-h-screen flex items-center justify-center px-4 bg-off-white dark:bg-off-black text-black dark:text-white font-[family-name:var(--font-diegrotesk)]">
+      <form method="post" action="/api/auth/login" className="w-full max-w-xs flex flex-col gap-3 text-sm">
+        <h1 className="mb-2 text-default-light dark:text-default-dark">Library</h1>
+        <input type="hidden" name="next" value={safeNextPath(next)} />
+        <label className="flex flex-col gap-1">
+          <span className="text-default-light dark:text-default-dark">Email</span>
+          <input
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            autoFocus
+            className="border border-default-light/40 rounded px-3 py-2 bg-white dark:bg-black focus:outline-none focus:ring-2 focus:ring-default-light dark:focus:ring-default-dark"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-default-light dark:text-default-dark">Password</span>
+          <input
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="border border-default-light/40 rounded px-3 py-2 bg-white dark:bg-black focus:outline-none focus:ring-2 focus:ring-default-light dark:focus:ring-default-dark"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-default-light dark:text-default-dark">Authenticator code</span>
+          <input
+            name="code"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9 ]{6,7}"
+            maxLength={7}
+            autoComplete="one-time-code"
+            required
+            className="border border-default-light/40 rounded px-3 py-2 tracking-widest tabular-nums bg-white dark:bg-black focus:outline-none focus:ring-2 focus:ring-default-light dark:focus:ring-default-dark"
+          />
+        </label>
+        {message && (
+          <p role="alert" className="text-red-600 dark:text-red-400 text-xs">
+            {message}
+          </p>
         )}
-        <main className="flex-1 flex flex-col items-start px-4 py-8 overflow-y-auto max-h-screen text-black dark:text-white">
-          <div className="w-full max-w-xl text-sm text-black font-normal font-[family-name:var(--font-diegrotesk)]">
-            <CustomSignIn />
-          </div>
-        </main>
-      </div>
-      {hasMounted && isMobile && (
-        <MobileDrawerMenu selected={{ type: 'all' }} onSelect={() => {}} />
-      )}
-    </>
+        <button
+          type="submit"
+          className="mt-2 px-4 py-2 rounded bg-selected-light dark:bg-selected-dark text-selected-dark dark:text-selected-light"
+        >
+          Sign in
+        </button>
+      </form>
+    </main>
   );
-} 
+}

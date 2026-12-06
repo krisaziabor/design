@@ -1,18 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { clientPublic } from '@/sanity/lib/client-public';
-import { createClient } from 'next-sanity';
-import { apiVersion, dataset, projectId } from '@/sanity/lib/api';
+import { browserClient, browserClientFresh } from '@/sanity/lib/browser-client';
 import cleanUrl from '@/app/components/cleanUrl';
 
-const clientNoCdn = createClient({
-  projectId,
-  dataset,
-  apiVersion,
-  useCdn: false,
-  perspective: 'published',
-});
 
 export type SelectedFilter = {
   type: 'all' | 'category' | 'subcategory' | 'project';
@@ -37,7 +28,7 @@ export function useElementDetail(
       return;
     }
     setLoading(true);
-    const data = await clientNoCdn.fetch(
+    const data = await browserClientFresh.fetch(
       '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, mainCategory, subCategories, thumbnail, dateAdded, colors, caption, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
       { id: elementId }
     );
@@ -60,7 +51,7 @@ export function useElementDetail(
         : selectedFilter.type === 'subcategory'
           ? 'subcategory'
           : 'project';
-    clientPublic
+    browserClient
       .fetch(`*[_type == "${type}" && _id == $id][0].name`, { id: selectedFilter.id })
       .then((name: string | null) => setFilterLabel(name || null))
       .catch(() => setFilterLabel(null));
@@ -74,7 +65,7 @@ export function useElementDetail(
       }
       setSimilarLoading(true);
       const domain = cleanUrl(element.url);
-      const all = await clientPublic.fetch(
+      const all = await browserClient.fetch(
         '*[_type == "elements" && defined(url)]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded}'
       );
       const similar = (all || []).filter(
@@ -89,7 +80,7 @@ export function useElementDetail(
   useEffect(() => {
     async function fetchFiltered() {
       setFilteredLoading(true);
-      const all = await clientNoCdn.fetch(
+      const all = await browserClientFresh.fetch(
         '*[_type == "elements"]{_id, dateAdded, mainCategory, subCategories, connectedProjects}'
       );
       let filtered = all;

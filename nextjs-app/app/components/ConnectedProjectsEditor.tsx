@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -24,7 +23,6 @@ export default function ConnectedProjectsEditor({
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [projectLoading, setProjectLoading] = useState(false);
   const [projectError, setProjectError] = useState('');
-  const { isSignedIn } = useUser();
   const router = useRouter();
 
   useEffect(() => {
@@ -56,7 +54,7 @@ export default function ConnectedProjectsEditor({
   };
 
   const handleUpdateProjects = async () => {
-    if (!element?._id || !isSignedIn) return;
+    if (!element?._id) return;
     setProjectLoading(true);
     setProjectError('');
     try {
@@ -110,14 +108,8 @@ export default function ConnectedProjectsEditor({
       <div className={`flex flex-col gap-2 ${triggerOnly ? '' : 'mt-4'}`}>
         <button
           type="button"
-          className={`text-sm select-none font-[family-name:var(--font-albragrotesk)] ${
-            isSignedIn
-              ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer'
-              : 'text-default-light dark:text-default-dark cursor-not-allowed opacity-70'
-          }`}
-          onClick={() => isSignedIn && setShowProjectModal((v) => !v)}
-          disabled={!isSignedIn}
-          aria-disabled={!isSignedIn}
+          className={`text-sm select-none font-[family-name:var(--font-albragrotesk)] text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer`}
+          onClick={() => setShowProjectModal((v) => !v)}
         >
           Update connected projects
         </button>
@@ -159,12 +151,9 @@ export default function ConnectedProjectsEditor({
             )}
             <button
               type="button"
-              className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-albragrotesk)] ${
-                isSignedIn ? 'text-selected-light dark:text-selected-dark cursor-pointer' : 'text-gray-400 cursor-not-allowed'
-              }`}
-              onClick={isSignedIn ? handleUpdateProjects : undefined}
-              disabled={projectLoading || !isSignedIn}
-              aria-disabled={!isSignedIn}
+              className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-albragrotesk)] text-selected-light dark:text-selected-dark cursor-pointer`}
+              onClick={handleUpdateProjects}
+              disabled={projectLoading}
             >
               Save
             </button>

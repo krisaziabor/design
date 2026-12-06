@@ -4,16 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Sidebar from "@/app/components/Sidebar";
 import ElementThumbnail from "@/app/components/ElementThumbnail";
-import { createClient } from "next-sanity";
-import { apiVersion, dataset, projectId } from "@/sanity/lib/api";
+import { browserClientFresh } from '@/sanity/lib/browser-client';
 
-const clientNoCdn = createClient({
-  projectId,
-  dataset,
-  apiVersion,
-  useCdn: false,
-  perspective: "published",
-});
 
 export default function ProjectPage() {
   const { id } = useParams();
@@ -32,7 +24,7 @@ export default function ProjectPage() {
     async function fetchElements() {
       setLoading(true);
       // Fetch project existence and description
-      const projectData = await clientNoCdn.fetch('*[_type == "project" && _id == $id][0]', { id });
+      const projectData = await browserClientFresh.fetch('*[_type == "project" && _id == $id][0]', { id });
       if (!projectData) {
         setProjectExists(false);
         setElements([]);
@@ -41,7 +33,7 @@ export default function ProjectPage() {
         return;
       }
       setProjectDescription(projectData.description || null);
-      const data = await clientNoCdn.fetch(
+      const data = await browserClientFresh.fetch(
         '*[_type == "elements"]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded, connectedProjects[]->}'
       );
       // Filter for elements connected to this project

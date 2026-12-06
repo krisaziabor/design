@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { formatCommentDate } from "@/app/client-utils";
-import { useUser } from '@clerk/nextjs';
 
 interface Comment {
   _key: string;
@@ -12,7 +11,6 @@ interface Comment {
 }
 
 export default function CommentSection({ comments, id, elementId, onCommentDeleted }: { comments: Comment[], id?: string, elementId: string, onCommentDeleted?: () => void }) {
-  const { isSignedIn } = useUser();
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
@@ -82,7 +80,7 @@ export default function CommentSection({ comments, id, elementId, onCommentDelet
           <div key={comment._key || comment.dateAdded} className="flex flex-col text-sm">
             <div className="flex items-center justify-between mb-1">
               <span className="text-default-light dark:text-default-dark">{formatCommentDate(comment.dateAdded)}</span>
-              {isSignedIn && (
+              {(
                 <button
                   className="ml-2 text-default-light dark:text-default-dark hover:text-red-500 focus:outline-none"
                   title="Delete comment"

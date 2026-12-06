@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { browserClient } from '@/sanity/lib/browser-client';
 
-import { clientPublic } from '@/sanity/lib/client-public';
 
 // GROQ queries
 
@@ -101,10 +101,10 @@ export default function Sidebar({
     async function fetchData() {
       setLoading(true);
       const [cats, subs, projs, allCount] = await Promise.all([
-        clientPublic.fetch(categoriesWithCountQuery),
-        clientPublic.fetch(subcategoriesWithCountQuery),
-        clientPublic.fetch(projectsWithCountQuery),
-        clientPublic.fetch("count(*[_type == 'elements' && fileUploaded == true])"),
+        browserClient.fetch(categoriesWithCountQuery),
+        browserClient.fetch(subcategoriesWithCountQuery),
+        browserClient.fetch(projectsWithCountQuery),
+        browserClient.fetch("count(*[_type == 'elements' && fileUploaded == true])"),
       ]);
       setCategories(cats || []);
       setSubcategories(subs || []);
@@ -394,12 +394,20 @@ export default function Sidebar({
 
         {/* Bottom section container */}
 
-        <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center">
-          <div className="group w-full">
+        <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center justify-between">
+          <div className="group">
             <Link href="/info" className="text-sm cursor-pointer transition-colors duration-150 ease text-default-light dark:text-default-dark group-hover:text-selected-light dark:group-hover:text-selected-dark">
               Constellating
             </Link>
           </div>
+          <form method="post" action="/api/auth/logout">
+            <button
+              type="submit"
+              className="text-sm cursor-pointer transition-colors duration-150 ease text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark"
+            >
+              Sign out
+            </button>
+          </form>
         </div>
       </div>
     </aside>

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@clerk/nextjs';
 
 import { formatCommentDate } from '@/app/client-utils';
 
@@ -32,7 +31,6 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const router = useRouter();
-  const { isSignedIn } = useUser();
 
   React.useEffect(() => {
     if (element && Array.isArray(element.comments) && element.comments.length > 0) {
@@ -212,10 +210,9 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
           {/* Add a new project */}
           <div className="w-full flex flex-col gap-2 mt-4">
             <span
-              className={`text-sm select-none font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
-              onClick={isSignedIn ? () => setShowProjectModal((v) => !v) : undefined}
-              tabIndex={isSignedIn ? 0 : -1}
-              aria-disabled={!isSignedIn}
+              className={`text-sm select-none font-[family-name:var(--font-diegrotesk)] text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer`}
+              onClick={() => setShowProjectModal((v) => !v)}
+              tabIndex={0}
             >
               Update connected projects
             </span>
@@ -247,11 +244,10 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
                   </div>
                 )}
                 <button
-                  className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-selected-light cursor-pointer' : 'text-gray-400 cursor-not-allowed'}`}
-                  onClick={isSignedIn ? handleUpdateProjects : undefined}
-                  disabled={projectLoading || !isSignedIn}
-                  tabIndex={isSignedIn ? 0 : -1}
-                  aria-disabled={!isSignedIn}
+                  className={`mt-4 text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] text-selected-light cursor-pointer`}
+                  onClick={handleUpdateProjects}
+                  disabled={projectLoading}
+                  tabIndex={0}
                 >
                   Update connected projects
                 </button>
@@ -293,7 +289,7 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
                 >
                   {latestComment.dateAdded ? formatCommentDate(latestComment.dateAdded) : ''}
                 </div>
-                {isSignedIn && (
+                {(
                   <button
                     className="ml-2 text-default-light dark:text-default-dark hover:text-red-500 focus:outline-none"
                     title="Delete comment"
@@ -365,11 +361,10 @@ export default function ActionSidebar({ element, loading, onCommentAdded }: Acti
 
           <button
             type="button"
-            className={`text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] ${isSignedIn ? 'text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer' : 'text-default-light dark:text-default-dark cursor-not-allowed'}`}
-            onClick={isSignedIn ? handleAddComment : undefined}
-            disabled={submitting || !isSignedIn}
-            tabIndex={isSignedIn ? 0 : -1}
-            aria-disabled={!isSignedIn}
+            className={`text-sm font-semibold focus:outline-none bg-transparent border-none p-0 text-left font-[family-name:var(--font-diegrotesk)] text-default-light dark:text-default-dark hover:text-selected-light dark:hover:text-selected-dark cursor-pointer`}
+            onClick={handleAddComment}
+            disabled={submitting}
+            tabIndex={0}
           >
             Add new comment
           </button>

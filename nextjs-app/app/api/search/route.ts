@@ -1,14 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from 'next-sanity';
-import { apiVersion, dataset, projectId } from '@/sanity/lib/api';
+import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
 
-const clientNoCdn = createClient({
-  projectId,
-  dataset,
-  apiVersion,
-  useCdn: false,
-  perspective: 'published',
-});
 
 function extractAdvancedFilters(q: string) {
   // Extract proj:... and comm:... (up to next phrase or end)

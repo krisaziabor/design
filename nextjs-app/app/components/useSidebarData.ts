@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { clientPublic } from '@/sanity/lib/client-public';
+import { browserClient } from '@/sanity/lib/browser-client';
 
 const categoriesWithCountQuery = `
 *[_type == "category"]{
@@ -37,10 +37,10 @@ export default function useSidebarData() {
     async function fetchData() {
       setLoading(true);
       const [cats, subs, projs, allCount] = await Promise.all([
-        clientPublic.fetch(categoriesWithCountQuery),
-        clientPublic.fetch(subcategoriesWithCountQuery),
-        clientPublic.fetch(projectsWithCountQuery),
-        clientPublic.fetch("count(*[_type == 'elements'])"),
+        browserClient.fetch(categoriesWithCountQuery),
+        browserClient.fetch(subcategoriesWithCountQuery),
+        browserClient.fetch(projectsWithCountQuery),
+        browserClient.fetch("count(*[_type == 'elements'])"),
       ]);
       setCategories(cats || []);
       setSubcategories(subs || []);

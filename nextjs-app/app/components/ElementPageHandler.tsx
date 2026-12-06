@@ -5,9 +5,6 @@ import Link from 'next/link';
 
 import Sidebar from '@/app/components/Sidebar';
 
-import { clientPublic } from '@/sanity/lib/client-public';
-import { createClient } from 'next-sanity';
-import { apiVersion, dataset, projectId } from '@/sanity/lib/api';
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
@@ -26,15 +23,9 @@ import cleanUrl from '@/app/components/cleanUrl';
 import handleSidebarSelect, { SidebarFilter } from '@/app/components/HandleSidebarSelect';
 
 import MobileDrawerMenu from '@/app/components/MobileDrawerMenu';
+import { browserClient, browserClientFresh } from '@/sanity/lib/browser-client';
 
 // Create a no-CDN client for fresh fetches after mutations
-const clientNoCdn = createClient({
-  projectId,
-  dataset,
-  apiVersion,
-  useCdn: false,
-  perspective: 'published',
-});
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState(false);
@@ -89,7 +80,7 @@ export default function ElementPageHandler() {
 
   const fetchElement = useCallback(async () => {
     setLoading(true);
-    const data = await clientNoCdn.fetch(
+    const data = await browserClientFresh.fetch(
       '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, mainCategory, subCategories, thumbnail, dateAdded, colors, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
       { id }
     );
@@ -117,7 +108,7 @@ export default function ElementPageHandler() {
 
       // Fetch all elements with a url
 
-      const all = await clientPublic.fetch(
+      const all = await browserClient.fetch(
         '*[_type == "elements" && defined(url)]{_id, eagleId, fileType, fileName, file, url, mainCategory, subCategories, thumbnail, dateAdded}'
       );
 
@@ -140,7 +131,7 @@ export default function ElementPageHandler() {
     async function fetchFiltered() {
       setFilteredLoading(true);
       let query = '*[_type == "elements"]{_id, dateAdded, mainCategory, subCategories, connectedProjects}';
-      const all = await clientNoCdn.fetch(query);
+      const all = await browserClientFresh.fetch(query);
       let filtered = all;
       if (selectedFilter.type === 'category' && selectedFilter.id) {
         filtered = all.filter((el: any) => el.mainCategory?._ref === selectedFilter.id);
