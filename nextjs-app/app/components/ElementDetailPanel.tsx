@@ -27,6 +27,8 @@ interface ElementDetailPanelProps {
   onSelectElement: (id: string) => void;
   /** Fill the container (sheet / overlay variants) instead of the fixed side-panel width. */
   fill?: boolean;
+  /** Type / Collections editor, rendered under the metadata. */
+  filing?: React.ReactNode;
 }
 
 function buildParamStr(filter: SelectedFilter): string {
@@ -43,6 +45,7 @@ export default function ElementDetailPanel({
   onCollapse,
   onSelectElement,
   fill = false,
+  filing,
 }: ElementDetailPanelProps) {
   const {
     element,
@@ -188,6 +191,8 @@ export default function ElementDetailPanel({
                 </p>
               )}
             </div>
+
+            {filing}
 
             {/* Comments */}
             <CommentSection

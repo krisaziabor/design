@@ -22,6 +22,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ['c', 'Copy image as PNG'],
       ['⇧ c', 'Copy link'],
       ['p', 'Pin / unpin'],
+      ['a', 'Add to library (or paste / drop anywhere)'],
     ],
   },
   {

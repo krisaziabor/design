@@ -18,12 +18,14 @@ export default function DetailFloating({
   selectedFilter,
   onClose,
   onSelect,
+  filing,
 }: {
   mode: 'sheet' | 'overlay';
   previewId: string | null;
   selectedFilter: SelectedFilter;
   onClose: () => void;
   onSelect: (id: string) => void;
+  filing?: React.ReactNode;
 }) {
   const sheet = mode === 'sheet';
   return (
@@ -65,6 +67,7 @@ export default function DetailFloating({
                 selectedFilter={selectedFilter}
                 onCollapse={onClose}
                 onSelectElement={onSelect}
+                filing={filing}
                 fill
               />
             </div>

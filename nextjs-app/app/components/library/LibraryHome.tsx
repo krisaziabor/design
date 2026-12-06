@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
-import type { ItemKind, LibraryData, LibraryItem } from '@/app/lib/library-types';
+import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import {
@@ -31,6 +31,9 @@ import CommandPalette, { type Command } from './CommandPalette';
 import ShortcutsHelp from './ShortcutsHelp';
 import DefinitionCard, { useDefinitionHover } from './DefinitionCard';
 import DictionaryPeek from './DictionaryPeek';
+import AddTray, { type AddTrayHandle } from './AddTray';
+import ItemFiling from './ItemFiling';
+import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
 const LibraryDials = dynamic(() => import('./LibraryDials'), { ssr: false });
@@ -91,6 +94,18 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const lastKeyNavAt = useRef(0);
+
+  // ── Adding + filing ──────────────────────────────────────
+  const addRef = useRef<AddTrayHandle>(null);
+  const [extraCollections, setExtraCollections] = useState<LibraryCollection[]>([]);
+  const allCollections = useMemo(
+    () => [...data.collections, ...extraCollections.filter((c) => !data.collections.some((d) => d.id === c.id))],
+    [data.collections, extraCollections],
+  );
+  const onCollectionCreated = useCallback((c: LibraryCollection) => setExtraCollections((list) => [...list, c]), []);
+  const existingUrls = useMemo(() => new Set(data.items.map((i) => i.url).filter((u): u is string => Boolean(u))), [data.items]);
+  const refreshLibrary = useCallback(() => router.refresh(), [router]);
+  const [dropActive, setDropActive] = useState(false);
 
   // ── URL-backed filter state ───────────────────────────────
   const setParams = useCallback(
@@ -362,6 +377,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       case '?':
         setHelpOpen(true);
         break;
+      case 'a':
+        addRef.current?.open();
+        break;
       default:
         return;
     }
@@ -371,6 +389,67 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     const onKey = (e: KeyboardEvent) => keyHandler.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Paste a link or image anywhere (outside text fields) to add it.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTypingTarget(e.target) || !e.clipboardData) return;
+      const files = Array.from(e.clipboardData.files);
+      if (files.length) {
+        e.preventDefault();
+        addRef.current?.addFiles(files);
+        return;
+      }
+      const text = e.clipboardData.getData('text/plain').trim();
+      const urls = text.split(/\s+/).filter(looksLikeUrl);
+      if (urls.length && urls.length <= 20) {
+        e.preventDefault();
+        urls.forEach((u) => addRef.current?.addUrl(u));
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
+  // Drop files, or links dragged from another tab, anywhere on the page.
+  useEffect(() => {
+    let depth = 0;
+    const accepts = (e: DragEvent) =>
+      !!e.dataTransfer && (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/uri-list'));
+    const onEnter = (e: DragEvent) => {
+      if (!accepts(e)) return;
+      depth++;
+      setDropActive(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!accepts(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDropActive(false);
+    };
+    const onOver = (e: DragEvent) => {
+      if (accepts(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!accepts(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDropActive(false);
+      const files = Array.from(e.dataTransfer!.files);
+      if (files.length) return addRef.current?.addFiles(files);
+      const uri = e.dataTransfer!.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#'));
+      if (uri && looksLikeUrl(uri)) addRef.current?.addUrl(uri.trim());
+    };
+    window.addEventListener('dragenter', onEnter);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onEnter);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('drop', onDrop);
+    };
   }, []);
 
   // ── ⌘K commands ──────────────────────────────────────────
@@ -424,6 +503,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
+    out.push({ id: 'add', group: 'Library', label: 'Add to library…', keywords: 'upload new link paste save import', hint: 'a', run: () => addRef.current?.open() });
     out.push({ id: 'signout', group: 'Account', label: 'Sign out', run: signOut });
     for (const it of data.items) {
       out.push({
@@ -459,6 +539,20 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   // The detail panel's prev/next still walks the whole library.
   const selectedFilterForPanel = { type: 'all' } as const;
+
+  const previewItem = previewId ? byId.get(previewId) : undefined;
+  const filingNode = previewItem ? (
+    <ItemFiling
+      item={previewItem}
+      types={data.types}
+      collections={allCollections}
+      onCollectionCreated={onCollectionCreated}
+      onSaved={(moved) => {
+        if (moved) toast('Moved to Resources');
+        refreshLibrary();
+      }}
+    />
+  ) : null;
 
   const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
   const showCaption = settings.titles === 'below';
@@ -538,6 +632,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
+            <button
+              type="button"
+              onClick={() => addRef.current?.open()}
+              className="h-7 px-2 rounded-box border border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16] transition-colors duration-150 ease-out"
+              title="Add to library  a"
+            >
+              Add
+            </button>
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -707,6 +809,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 selectedFilter={selectedFilterForPanel}
                 onCollapse={closePreview}
                 onSelectElement={openPreview}
+                filing={filingNode}
               />
             </motion.div>
           )}
@@ -719,6 +822,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           selectedFilter={selectedFilterForPanel}
           onClose={closePreview}
           onSelect={openPreview}
+          filing={filingNode}
         />
       )}
 
@@ -744,6 +848,36 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           selectType(slug);
         }}
       />
+      <AddTray
+        ref={addRef}
+        types={data.types}
+        collections={allCollections}
+        existingUrls={existingUrls}
+        onCollectionCreated={onCollectionCreated}
+        onSaved={refreshLibrary}
+      />
+      <AnimatePresence>
+        {dropActive && (
+          <motion.div
+            key="drop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+            className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-off-white/70 backdrop-blur-[2px]"
+          >
+            <motion.div
+              initial={{ scale: 0.98 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.98 }}
+              transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+              className="absolute inset-3 rounded-[8px] border border-dashed border-ink/30 flex items-center justify-center"
+            >
+              <p className="font-content text-[18px] text-ink">Drop to add to the library</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>

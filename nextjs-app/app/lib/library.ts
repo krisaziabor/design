@@ -1,5 +1,5 @@
 import 'server-only';
-import { client } from '@/sanity/lib/client';
+import { clientNoCdn as client } from '@/sanity/lib/client-no-cdn';
 import type { LibraryData, LibraryItem, ItemKind } from './library-types';
 
 /**
@@ -100,7 +100,9 @@ function toItem(r: any): LibraryItem {
   };
 }
 
-const FETCH_OPTS = { stega: false, next: { revalidate: 60, tags: ['library'] } };
+// Uncached Sanity API (not its CDN): Next's cache already holds this for 60s, and edits
+// revalidate the 'library' tag, so the next read must see them immediately.
+const FETCH_OPTS = { next: { revalidate: 60, tags: ['library'] } };
 
 export async function getLibraryData(): Promise<LibraryData> {
   const raw = await client.fetch(QUERY, {}, FETCH_OPTS);
