@@ -35,34 +35,40 @@ function base64UrlDecode(input: string): Uint8Array {
   return bytes;
 }
 
-let cachedKey: { secret: string; key: CryptoKey } | null = null;
+type KeyPurpose = 'session' | 'mfa';
+const cachedKeys = new Map<KeyPurpose, { secret: string; key: CryptoKey }>();
 
-async function getKey(): Promise<CryptoKey> {
+/**
+ * One HMAC key per purpose, derived from AUTH_SECRET. Keeping them separate means a
+ * half-way "password OK" ticket can never verify as a session, and vice versa.
+ */
+async function getKey(purpose: KeyPurpose = 'session'): Promise<CryptoKey> {
   const secret = process.env.AUTH_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error('AUTH_SECRET must be set and at least 32 characters long');
   }
-  if (cachedKey?.secret === secret) return cachedKey.key;
+  const cached = cachedKeys.get(purpose);
+  if (cached?.secret === secret) return cached.key;
+  // The session key stays exactly AUTH_SECRET so existing sessions remain valid.
+  const material = purpose === 'session' ? secret : `${secret}\u0000${purpose}`;
   const key = await crypto.subtle.importKey(
     'raw',
-    encoder.encode(secret),
+    encoder.encode(material),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign', 'verify'],
   );
-  cachedKey = { secret, key };
+  cachedKeys.set(purpose, { secret, key });
   return key;
 }
 
-export async function signSession(sub: string): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  const payload: SessionPayload = { sub, iat: now, exp: now + SESSION_TTL_SECONDS };
+async function signToken(payload: SessionPayload, purpose: KeyPurpose): Promise<string> {
   const body = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  const sig = await crypto.subtle.sign('HMAC', await getKey(), encoder.encode(body));
+  const sig = await crypto.subtle.sign('HMAC', await getKey(purpose), encoder.encode(body));
   return `${body}.${base64UrlEncode(new Uint8Array(sig))}`;
 }
 
-export async function verifySession(token: string | undefined | null): Promise<SessionPayload | null> {
+async function verifyToken(token: string | undefined | null, purpose: KeyPurpose): Promise<SessionPayload | null> {
   if (!token) return null;
   const dot = token.indexOf('.');
   if (dot <= 0 || dot !== token.lastIndexOf('.')) return null;
@@ -70,22 +76,52 @@ export async function verifySession(token: string | undefined | null): Promise<S
   const sig = token.slice(dot + 1);
   try {
     // crypto.subtle.verify is constant-time with respect to the signature.
-    const ok = await crypto.subtle.verify(
-      'HMAC',
-      await getKey(),
-      base64UrlDecode(sig),
-      encoder.encode(body),
-    );
+    const ok = await crypto.subtle.verify('HMAC', await getKey(purpose), base64UrlDecode(sig), encoder.encode(body));
     if (!ok) return null;
     const payload = JSON.parse(decoder.decode(base64UrlDecode(body))) as SessionPayload;
     if (typeof payload.sub !== 'string' || typeof payload.exp !== 'number') return null;
     if (payload.exp <= Math.floor(Date.now() / 1000)) return null;
-    // Reject sessions if the configured account email has since changed.
+    // Reject if the configured account email has since changed.
     if (payload.sub !== allowedEmail()) return null;
     return payload;
   } catch {
     return null;
   }
+}
+
+export async function signSession(sub: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return signToken({ sub, iat: now, exp: now + SESSION_TTL_SECONDS }, 'session');
+}
+
+export function verifySession(token: string | undefined | null): Promise<SessionPayload | null> {
+  return verifyToken(token, 'session');
+}
+
+/**
+ * Two-step sign-in: after email + password check out, a short-lived ticket (its own
+ * cookie and key) lets the browser move on to the authenticator code step.
+ */
+export const MFA_COOKIE = 'lib_mfa';
+export const MFA_TTL_SECONDS = 5 * 60;
+
+export async function signMfaTicket(sub: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return signToken({ sub, iat: now, exp: now + MFA_TTL_SECONDS }, 'mfa');
+}
+
+export function verifyMfaTicket(token: string | undefined | null): Promise<SessionPayload | null> {
+  return verifyToken(token, 'mfa');
+}
+
+export function mfaCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict' as const,
+    path: '/',
+    maxAge: MFA_TTL_SECONDS,
+  };
 }
 
 /** The single account allowed to sign in, from AUTH_EMAIL. Edge-safe. */

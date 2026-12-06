@@ -2,7 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAccount } from '@/app/lib/auth/server';
 import { getDummyHash, verifyPassword } from '@/app/lib/auth/password';
 import { verifyTotp } from '@/app/lib/auth/totp';
-import { SESSION_COOKIE, sessionCookieOptions, signSession } from '@/app/lib/auth/session';
+import {
+  MFA_COOKIE,
+  SESSION_COOKIE,
+  mfaCookieOptions,
+  sessionCookieOptions,
+  signMfaTicket,
+  signSession,
+  verifyMfaTicket,
+} from '@/app/lib/auth/session';
 import { safeNextPath } from '@/app/lib/auth/safeNext';
 
 export const runtime = 'nodejs';
@@ -37,17 +45,33 @@ function recordFailure(key: string) {
   else entry.count++;
 }
 
+/**
+ * Two steps, one endpoint:
+ *   step=password  email + password → short-lived MFA ticket cookie → back to /signin for the code
+ *   step=code      ticket + authenticator code → session cookie
+ *   step=restart   drop the ticket and start over
+ * Failures in either step count toward the same lockout.
+ */
 export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
-  const email = String(form?.get('email') ?? '').trim().toLowerCase();
-  const password = String(form?.get('password') ?? '');
-  const code = String(form?.get('code') ?? '');
+  const step = String(form?.get('step') ?? 'password');
   const next = safeNextPath(String(form?.get('next') ?? '/'));
-  const back = (error: string) =>
-    NextResponse.redirect(
-      new URL(`/signin?error=${error}${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`, req.url),
-      303,
-    );
+  const nextQs = next !== '/' ? `next=${encodeURIComponent(next)}` : '';
+  const toSignin = (params: string[]) => {
+    const qs = [...params, nextQs].filter(Boolean).join('&');
+    return NextResponse.redirect(new URL(`/signin${qs ? `?${qs}` : ''}`, req.url), 303);
+  };
+  const back = (error: string, keepTicket = false) => {
+    const res = toSignin([`error=${error}`]);
+    if (!keepTicket) res.cookies.delete(MFA_COOKIE);
+    return res;
+  };
+
+  if (step === 'restart') {
+    const res = toSignin([]);
+    res.cookies.delete(MFA_COOKIE);
+    return res;
+  }
 
   const key = clientKey(req);
   if (isLocked(key)) return back('locked');
@@ -55,20 +79,33 @@ export async function POST(req: NextRequest) {
   const account = getAccount();
   if (!account) return back('config');
 
+  if (step === 'code') {
+    const ticket = await verifyMfaTicket(req.cookies.get(MFA_COOKIE)?.value);
+    // Ticket expired or missing: start again from the password step.
+    if (!ticket) return back('expired');
+    const code = String(form?.get('code') ?? '');
+    if (!verifyTotp(code, account.totpSecret)) {
+      recordFailure(key);
+      return isLocked(key) ? back('locked') : back('code', true);
+    }
+    failures.delete(key);
+    const res = NextResponse.redirect(new URL(next, req.url), 303);
+    res.cookies.delete(MFA_COOKIE);
+    res.cookies.set(SESSION_COOKIE, await signSession(account.email), sessionCookieOptions());
+    return res;
+  }
+
+  const email = String(form?.get('email') ?? '').trim().toLowerCase();
+  const password = String(form?.get('password') ?? '');
   const emailOk = email === account.email;
   // Always run the scrypt check so timing doesn't reveal whether the email matched.
   const passwordOk = await verifyPassword(password, emailOk ? account.passwordHash : await getDummyHash());
-  // Only check (and consume) the one-time code once email and password are right,
-  // so failed guesses can't burn a valid code.
-  const ok = emailOk && passwordOk && password.length > 0 && verifyTotp(code, account.totpSecret);
-
-  if (!ok) {
+  if (!(emailOk && passwordOk && password.length > 0)) {
     recordFailure(key);
     return back('invalid');
   }
 
-  failures.delete(key);
-  const res = NextResponse.redirect(new URL(next, req.url), 303);
-  res.cookies.set(SESSION_COOKIE, await signSession(account.email), sessionCookieOptions());
+  const res = toSignin(['step=code']);
+  res.cookies.set(MFA_COOKIE, await signMfaTicket(account.email), mfaCookieOptions());
   return res;
 }

@@ -46,7 +46,8 @@ export const DEFAULT_SETTINGS: LibrarySettings = {
   radius: 4,
   border: 0.07,
   reelSeconds: 6,
-  dials: false,
+  // On while layouts are being explored; hide with `.` or ⌘K.
+  dials: true,
 };
 
 export { SETTINGS_KEY };
@@ -55,7 +56,7 @@ export const LABELS = {
   layout: { masonry: 'Masonry', grid: 'Grid', list: 'List', reel: 'Recent reel' },
   titles: { hidden: 'Hidden', tooltip: 'Cursor tooltip', below: 'Below tiles' },
   detail: { panel: 'Side panel', sheet: 'Bottom sheet', overlay: 'Overlay drawer' },
-  font: { serif: 'Lector (serif)', sans: 'Die Grotesk (sans)', hybrid: 'Hybrid (sans UI, serif content)' },
+  font: { serif: 'Lector', sans: 'Die Grotesk', hybrid: 'Hybrid' },
 } as const;
 
 let current: LibrarySettings = DEFAULT_SETTINGS;

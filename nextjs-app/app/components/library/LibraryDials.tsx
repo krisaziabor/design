@@ -104,5 +104,5 @@ export default function LibraryDials() {
     }
   }, [settings]);
 
-  return <DialRoot position="bottom-right" productionEnabled theme="light" />;
+  return <DialRoot position="bottom-left" productionEnabled theme="light" />;
 }
