@@ -1,0 +1,55 @@
+old_category,old_subcategory,items,links,media,new_type,collections,resources_section,note
+Animations,,23,1,22,Motion,,,
+Animations,twitter,1,,,,,,drop (source is automatic)
+Brands,,164,1,163,Brand & Identity,,,
+Brands,Hideout,16,,,,Hideout,,
+Brands,Logo,4,,,,Logos,,
+Case Studies,,58,42,16,Case Studies,,,
+Case Studies,College Student (x3 duplicates),17,,,,Student work,,merges the three duplicates
+Case Studies,Design Studio,2,,,,Studios,,
+Case Studies,Animation / Web,2,,,,,,drop
+Courses,,3,3,0,,,Learning,moves to Resources page
+Design Systems,,0,0,0,,,,delete (empty)
+Documentation,,5,5,0,,,Docs,moves to Resources page
+Documentation,Software,1,,,,,,drop
+Editorial,,19,0,19,Editorial & Print,,,
+Graphics,,83,1,82,Graphics & Illustration,,,
+Graphics,twitter / Editorial,2,,,,,,drop
+Interfaces,,117,4,113,Interfaces,,,
+Interfaces,Mobile,3,,,,Mobile,,
+Interfaces,twitter,2,,,,,,drop
+Personal Work,,7,2,5,per item: sites→Websites; photos→Graphics & Illustration; Yale portfolio PDF→Case Studies,Personal work,,
+Physicals,,22,0,22,Editorial & Print,,,
+Practices,links + PDFs + YouTube,31,31,,,,Reading,articles / talks / handbooks
+Practices,images + videos,20,,20,video→Motion; image→Graphics & Illustration,Process,,process clips stay as inspiration
+Practices,Software,8,,,,,Tools,links only; media follow the row above
+Practices,Career / Design / Animation,6,,,,,,drop (Reading covers it)
+Presentations,,57,0,57,video→Motion; image→Case Studies,Presentations,,keeps the grouping as a collection
+Products,links,27,27,,,,Tools,moves to Resources page
+Products,videos/images,8,,8,Interfaces,,,product demos stay
+Products,Tech Stack / Software / Portfolio / Presentation,17,,,,,,drop
+Publications,,39,1,38,Editorial & Print,,,
+Publications,The New Journal,33,,,,The New Journal,,
+Publications,It's Nice That (link),1,,,,,Reading,
+Repositories,links,47,47,,,,Galleries,inspiration directories (Spotted in Prod etc.)
+Repositories,videos/images,9,,9,video→Motion; image→Graphics & Illustration,,,
+Repositories,all 8 subcategories,26,,,,,,drop
+Resources,,15,9,6,,,References,cheatsheets + tools; moves to Resources page
+Tutorials,,33,8,25,,,Learning,moves to Resources page
+Tutorials,Illustrator / Software,12,,,,,,drop
+Typography,,16,3,13,Typography,,,
+Unseriousness,,3,2,1,video→Motion; links→Websites,Unserious,,
+Videos,,39,6,33,Motion,,,
+Videos,Music,2,,,,,,drop
+Visualizations,,27,5,22,Graphics & Illustration,Diagrams & visualizations,,
+Websites,,223,183,40,Websites,,,
+Websites,Portfolio,80,,,,Portfolios,,
+Websites,Design Studio + Studio,33,,,,Studios,,merges with Case Studies › Design Studio
+Websites,Editorial / Product / VC / Navbar / Web,10,,,,,,drop
+(project) Constellation,,27,,,,Constellation,,project collection
+(project) Portfolio,,7,,,,Portfolio (project),,project collection
+(project) Bus Stops,,5,,,,Bus Stops,,project collection
+(project) Jasmine R Ross Dot Com,,3,,,,Jasmine R Ross,,project collection
+(project) Design Library,,2,,,,Design Library,,project collection
+(project) Sea12 Technologies,,2,,,,Sea12 Technologies,,project collection
+(projects) 12 empty projects,,0,,,,,,delete

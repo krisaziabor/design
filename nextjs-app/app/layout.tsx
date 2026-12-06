@@ -45,7 +45,7 @@ export default async function RootLayout({
   const { isEnabled: isDraftMode } = await draftMode();
 
   return (
-    <html lang="en" className={`${grotesk.variable} bg-off-white`} suppressHydrationWarning>
+    <html lang="en" className={`${grotesk.variable} bg-off-white`} data-font="hybrid" suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
         </head>

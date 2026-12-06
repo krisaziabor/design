@@ -52,7 +52,7 @@ export default function LibraryDials() {
       if (action === 'reset') {
         setSettings({
           layout: 'masonry',
-          font: 'serif',
+          font: 'hybrid',
           titles: 'hidden',
           detail: 'panel',
           columnWidth: 220,

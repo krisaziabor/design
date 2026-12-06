@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { SETTINGS_KEY } from './library-settings-boot';
+import { DEFAULT_FONT, FONT_VERSION, SETTINGS_KEY } from './library-settings-boot';
 
 /**
  * View settings for the library: layout experiments, type, titles, detail view.
@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS: LibrarySettings = {
   layout: 'masonry',
   titles: 'hidden',
   detail: 'panel',
-  font: 'serif',
+  font: DEFAULT_FONT,
   columnWidth: 220,
   gap: 12,
   radius: 4,
@@ -73,7 +73,8 @@ function sanitize(raw: unknown): LibrarySettings {
     layout: pick(LAYOUTS, v.layout, d.layout),
     titles: pick(TITLE_MODES, v.titles, d.titles),
     detail: pick(DETAIL_MODES, v.detail, d.detail),
-    font: pick(FONTS, v.font, d.font),
+    // A font saved before the current default was introduced is dropped once.
+    font: (v as { fontV?: unknown }).fontV === FONT_VERSION ? pick(FONTS, v.font, d.font) : d.font,
     columnWidth: num(v.columnWidth, d.columnWidth, 120, 480),
     gap: num(v.gap, d.gap, 0, 40),
     radius: num(v.radius, d.radius, 0, 20),
@@ -109,7 +110,7 @@ export function setSettings(patch: Partial<LibrarySettings>) {
   if ((Object.keys(next) as (keyof LibrarySettings)[]).every((k) => next[k] === current[k])) return;
   current = next;
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(current));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...current, fontV: FONT_VERSION }));
   } catch {}
   applyToDocument(current);
   listeners.forEach((l) => l());
