@@ -13,6 +13,8 @@ export type Command = {
   /** Shown right-aligned: a shortcut or a count. */
   hint?: string;
   checked?: boolean;
+  /** Label is saved content (an item title): set in the content font. */
+  content?: boolean;
   /** Keep the palette open after running (e.g. toggles you might flip a few times). */
   stay?: boolean;
   run: () => void;
@@ -149,7 +151,7 @@ export default function CommandPalette({
                 const isActive = i === safeActive;
                 return (
                   <React.Fragment key={cmd.id}>
-                    {header && <p className="px-4 pt-2.5 pb-1 italic text-muted">{header}</p>}
+                    {header && <p className="px-4 pt-2.5 pb-1 font-content italic text-muted">{header}</p>}
                     <button
                       id={`cmdk-${cmd.id}`}
                       type="button"
@@ -165,7 +167,7 @@ export default function CommandPalette({
                       <span className="w-3 shrink-0 text-ink/70" aria-hidden>
                         {cmd.checked ? '✓' : ''}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{cmd.label}</span>
+                      <span className={`min-w-0 flex-1 truncate ${cmd.content ? 'font-content' : ''}`}>{cmd.label}</span>
                       {cmd.hint && <span className="shrink-0 tabular-nums text-muted">{cmd.hint}</span>}
                     </button>
                   </React.Fragment>

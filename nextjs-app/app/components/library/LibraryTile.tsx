@@ -110,7 +110,7 @@ function LibraryTile({
       </button>
 
       {caption && (
-        <p className="truncate pt-1.5 text-muted" style={{ height: CAPTION_PX }} title={item.title}>
+        <p className="truncate pt-1.5 font-content text-muted" style={{ height: CAPTION_PX }} title={item.title}>
           {item.title}
         </p>
       )}

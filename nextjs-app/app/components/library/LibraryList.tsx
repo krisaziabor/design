@@ -92,7 +92,7 @@ const Row = memo(function Row({
             <img src={item.thumb} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
           )}
         </span>
-        <span className="truncate text-ink">{item.title}</span>
+        <span className="truncate font-content text-ink">{item.title}</span>
         <span className="hidden md:block truncate text-muted">{category}</span>
         <span className="hidden md:block truncate text-muted">{KIND_LABELS[item.kind]}</span>
         <span className="hidden md:block truncate text-muted">{host ?? item.fileType.toUpperCase()}</span>

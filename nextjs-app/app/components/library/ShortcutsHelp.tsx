@@ -31,7 +31,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ['v', 'Cycle layout'],
       ['t', 'Cycle titles'],
       ['d', 'Cycle detail view'],
-      ['f', 'Serif / sans'],
+      ['f', 'Cycle font'],
       ['.', 'Layout dials'],
       ['?', 'This list'],
     ],
@@ -68,7 +68,7 @@ export default function ShortcutsHelp({ open, onClose }: { open: boolean; onClos
               <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
                 {SHORTCUTS.map((g) => (
                   <div key={g.group}>
-                    <p className="mb-1.5 italic text-muted">{g.group}</p>
+                    <p className="mb-1.5 font-content italic text-muted">{g.group}</p>
                     <dl className="flex flex-col gap-1">
                       {g.keys.map(([k, label]) => (
                         <div key={k} className="flex items-baseline justify-between gap-4">

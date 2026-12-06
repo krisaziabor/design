@@ -12,7 +12,7 @@ import { SETTINGS_KEY } from './library-settings-boot';
 export const LAYOUTS = ['masonry', 'grid', 'list', 'reel'] as const;
 export const TITLE_MODES = ['hidden', 'tooltip', 'below'] as const;
 export const DETAIL_MODES = ['panel', 'sheet', 'overlay'] as const;
-export const FONTS = ['serif', 'sans'] as const;
+export const FONTS = ['serif', 'sans', 'hybrid'] as const;
 
 export type Layout = (typeof LAYOUTS)[number];
 export type TitleMode = (typeof TITLE_MODES)[number];
@@ -55,7 +55,7 @@ export const LABELS = {
   layout: { masonry: 'Masonry', grid: 'Grid', list: 'List', reel: 'Recent reel' },
   titles: { hidden: 'Hidden', tooltip: 'Cursor tooltip', below: 'Below tiles' },
   detail: { panel: 'Side panel', sheet: 'Bottom sheet', overlay: 'Overlay drawer' },
-  font: { serif: 'Lector (serif)', sans: 'Die Grotesk (sans)' },
+  font: { serif: 'Lector (serif)', sans: 'Die Grotesk (sans)', hybrid: 'Hybrid (sans UI, serif content)' },
 } as const;
 
 let current: LibrarySettings = DEFAULT_SETTINGS;

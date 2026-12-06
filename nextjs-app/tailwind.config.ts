@@ -117,6 +117,8 @@ export default {
       fontFamily: {
         sans: ["var(--font-serif)"],
         serif: ["var(--font-serif)"],
+        /** Saved content + section labels; Lector in serif and hybrid modes. */
+        content: ["var(--font-content)"],
       },
       transitionTimingFunction: {
         out: "cubic-bezier(0.215, 0.61, 0.355, 1)",

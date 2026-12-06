@@ -108,7 +108,7 @@ export default function LibrarySidebar({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-4 first:mt-1">
-      <p className="px-2 mb-1 text-muted italic">{title}</p>
+      <p className="px-2 mb-1 font-content text-muted italic">{title}</p>
       <ul className="flex flex-col">{children}</ul>
     </div>
   );

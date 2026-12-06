@@ -123,7 +123,7 @@ export default function RecentReel({
           >
             <div>
               <dt className="sr-only">Title</dt>
-              <dd className="text-ink line-clamp-3">{item.title}</dd>
+              <dd className="font-content text-ink line-clamp-3">{item.title}</dd>
             </div>
             <Meta label="Saved" value={formatDate(item.dateAdded)} />
             {category && <Meta label="Category" value={category} />}

@@ -41,7 +41,7 @@ export default function CursorTooltip({ text }: { text: string | null }) {
         {text && (
           <motion.div
             key="tip"
-            className="max-w-[280px] truncate rounded-box border border-hairline bg-off-white/95 px-2 py-1 text-ink shadow-[0_6px_20px_-8px_rgba(0,0,0,0.2)] backdrop-blur-sm"
+            className="max-w-[280px] truncate font-content rounded-box border border-hairline bg-off-white/95 px-2 py-1 text-ink shadow-[0_6px_20px_-8px_rgba(0,0,0,0.2)] backdrop-blur-sm"
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.08 } }}

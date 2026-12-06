@@ -424,6 +424,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         id: `item-${it.id}`,
         group: 'Items',
         label: it.title,
+        content: true,
         keywords: `${it.categoryId ? names.get(it.categoryId) ?? '' : ''} ${hostOf(it.url) ?? ''} ${it.fileType}`,
         run: () => openPreview(it.id),
       });
@@ -583,7 +584,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 ))}
               </ChipRow>
               {activeCategory?.description && (
-                <p className="text-muted italic max-w-2xl pt-1">{activeCategory.description}</p>
+                <p className="font-content text-muted italic max-w-2xl pt-1">{activeCategory.description}</p>
               )}
             </div>
           </LayoutGroup>
@@ -648,7 +649,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                   />
                   {restItems.length > 0 && (
                     <>
-                      <p className="mb-2 italic text-muted">Earlier</p>
+                      <p className="mb-2 font-content italic text-muted">Earlier</p>
                       <LibraryList
                         items={restItems}
                         names={names}

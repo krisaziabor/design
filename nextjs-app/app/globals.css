@@ -37,9 +37,25 @@
   --color-accent: #8b6b5a;
 }
 
-/* Font experiment: swap the whole UI to the previous sans. */
+/*
+ * Font modes (DialKit / ⌘K → Font). --font-serif is the interface font everything
+ * inherits; --font-content is for what you saved (titles, descriptions) and section labels.
+ *   serif:  Lector everywhere
+ *   sans:   Die Grotesk everywhere
+ *   hybrid: Die Grotesk for the interface, Lector for content and italic section labels
+ */
+:root {
+  --font-lector: "Lector FSL", Georgia, serif;
+  --font-sans-face: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  --font-content: var(--font-lector);
+}
 html[data-font="sans"] {
-  --font-serif: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  --font-serif: var(--font-sans-face);
+  --font-content: var(--font-sans-face);
+}
+html[data-font="hybrid"] {
+  --font-serif: var(--font-sans-face);
+  --font-content: var(--font-lector);
 }
 
 /* Easing (Emil Kowalski / animations.dev): enter/exit → ease-out */
