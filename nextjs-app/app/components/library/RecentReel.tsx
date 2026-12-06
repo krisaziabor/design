@@ -66,7 +66,7 @@ export default function RecentReel({
 
   if (!item) return null;
   const src = sizedThumb(item, 1600);
-  const category = item.categoryId ? names.get(item.categoryId) : null;
+  const category = item.typeId ? names.get(item.typeId) : null;
   const host = hostOf(item.url);
 
   return (
@@ -126,8 +126,8 @@ export default function RecentReel({
               <dd className="font-content text-ink line-clamp-3">{item.title}</dd>
             </div>
             <Meta label="Saved" value={formatDate(item.dateAdded)} />
-            {category && <Meta label="Category" value={category} />}
-            <Meta label="Type" value={KIND_LABELS[item.kind]} />
+            {category && <Meta label="Type" value={category} />}
+            <Meta label="Format" value={KIND_LABELS[item.kind]} />
             {host && <Meta label="Source" value={host} />}
           </motion.dl>
         </AnimatePresence>

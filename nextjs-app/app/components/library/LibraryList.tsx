@@ -42,7 +42,7 @@ export default function LibraryList({
         <Row
           key={it.id}
           item={it}
-          category={it.categoryId ? names.get(it.categoryId) ?? '' : ''}
+          category={it.typeId ? names.get(it.typeId) ?? '' : ''}
           active={selectedId === it.id}
           cursor={cursorId === it.id}
           onOpen={onOpen}

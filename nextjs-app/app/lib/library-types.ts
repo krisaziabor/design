@@ -13,22 +13,43 @@ export type LibraryItem = {
   video: string | null;
   /** width / height when known. */
   aspect: number | null;
-  categoryId: string | null;
-  subIds: string[];
-  projectIds: string[];
+  /** Library Type (one per item); null for Resources items or anything unfiled. */
+  typeId: string | null;
+  collectionIds: string[];
+  /** Resources page group, for items in the Resources section. */
+  resourceGroup: string | null;
   dateAdded: string | null;
 };
 
-export type LibraryCategory = { id: string; name: string; description: string | null; count: number };
-export type LibrarySubcategory = { id: string; name: string; parentId: string | null; count: number };
-export type LibraryProject = { id: string; name: string; count: number };
+/** A Type with its definition: drives filters, hover cards and the Dictionary. */
+export type LibraryTypeDef = {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string | null;
+  unit: string | null;
+  verb: string | null;
+  referenceFor: string | null;
+  examples: string[];
+  count: number;
+};
+
+export type LibraryCollection = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  kind: 'theme' | 'project';
+  count: number;
+};
 
 export type LibraryData = {
   items: LibraryItem[];
-  categories: LibraryCategory[];
-  subcategories: LibrarySubcategory[];
-  projects: LibraryProject[];
+  types: LibraryTypeDef[];
+  collections: LibraryCollection[];
 };
+
+export const RESOURCE_GROUPS = ['Galleries', 'Tools', 'Reading', 'Learning', 'References', 'Docs'] as const;
 
 export const KIND_LABELS: Record<ItemKind, string> = {
   image: 'Images',

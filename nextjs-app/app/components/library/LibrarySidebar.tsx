@@ -5,27 +5,34 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LibraryData } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import type { HoverTarget, useDefinitionHover } from './DefinitionCard';
 
 /**
  * Off-canvas sidebar, closed by default. Toggle with the top-left icon or `[`.
- * Holds navigation that doesn't fit the central filters (projects now;
- * collections and saved searches in later steps).
+ * Types (hover for the definition), Collections (themes, then projects), and links out.
  */
 export default function LibrarySidebar({
   open,
   onClose,
   data,
   filters,
-  onSelectCategory,
-  onSelectProject,
+  bindDefinition,
+  onSelectType,
+  onSelectCollection,
+  onOpenDictionary,
 }: {
   open: boolean;
   onClose: () => void;
   data: LibraryData;
-  filters: { category: string | null; project: string | null };
-  onSelectCategory: (id: string | null) => void;
-  onSelectProject: (id: string | null) => void;
+  filters: { type: string | null; collection: string | null };
+  bindDefinition: ReturnType<typeof useDefinitionHover>['bind'];
+  onSelectType: (slug: string | null) => void;
+  onSelectCollection: (slug: string | null) => void;
+  onOpenDictionary: () => void;
 }) {
+  const themes = data.collections.filter((c) => c.kind === 'theme' && c.count > 0);
+  const projects = data.collections.filter((c) => c.kind === 'project' && c.count > 0);
+
   return (
     <AnimatePresence>
       {open && (
@@ -50,42 +57,77 @@ export default function LibrarySidebar({
           >
             <div className="flex items-center justify-between px-5 h-14 shrink-0">
               <span className="text-ink">Library</span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-muted hover:text-ink transition-colors duration-150 ease-out"
-                title="Close  ["
-              >
+              <button type="button" onClick={onClose} className="text-muted hover:text-ink transition-colors duration-150 ease-out" title="Close  [">
                 Close
               </button>
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 pb-6">
-              <Section title="Categories">
-                <Item label="All" count={data.items.length} active={!filters.category && !filters.project} onClick={() => onSelectCategory(null)} />
-                {data.categories
-                  .filter((c) => c.count > 0)
-                  .map((c) => (
+              <Section
+                title="Types"
+                action={
+                  <button type="button" onClick={onOpenDictionary} className="text-muted hover:text-ink transition-colors duration-150 ease-out" title="Dictionary">
+                    ?
+                  </button>
+                }
+              >
+                <Item label="All" count={data.items.length} active={!filters.type} onClick={() => onSelectType(null)} />
+                {data.types
+                  .filter((t) => t.count > 0)
+                  .map((t) => (
                     <Item
-                      key={c.id}
-                      label={c.name}
-                      count={c.count}
-                      hint={c.description ?? undefined}
-                      active={filters.category === c.id}
-                      onClick={() => onSelectCategory(c.id)}
+                      key={t.id}
+                      label={t.name}
+                      count={t.count}
+                      active={filters.type === t.slug}
+                      onClick={() => onSelectType(t.slug)}
+                      hover={bindDefinition({ kind: 'type', type: t }, 'right')}
                     />
                   ))}
               </Section>
 
-              {data.projects.some((p) => p.count > 0) && (
-                <Section title="Projects">
-                  {data.projects
-                    .filter((p) => p.count > 0)
-                    .map((p) => (
-                      <Item key={p.id} label={p.name} count={p.count} active={filters.project === p.id} onClick={() => onSelectProject(p.id)} />
-                    ))}
+              {themes.length > 0 && (
+                <Section title="Collections">
+                  {themes.map((c) => (
+                    <Item
+                      key={c.id}
+                      label={c.name}
+                      count={c.count}
+                      active={filters.collection === c.slug}
+                      onClick={() => onSelectCollection(filters.collection === c.slug ? null : c.slug)}
+                      hover={bindDefinition(note(c.name, c.description), 'right')}
+                    />
+                  ))}
                 </Section>
               )}
+
+              {projects.length > 0 && (
+                <Section title="Projects">
+                  {projects.map((c) => (
+                    <Item
+                      key={c.id}
+                      label={c.name.replace(' (project)', '')}
+                      count={c.count}
+                      active={filters.collection === c.slug}
+                      onClick={() => onSelectCollection(filters.collection === c.slug ? null : c.slug)}
+                      hover={bindDefinition(note(c.name, c.description), 'right')}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              <Section title="Elsewhere">
+                <li>
+                  <Link href="/resources" className="block rounded-box px-2 py-1 text-muted hover:text-ink transition-colors duration-150 ease-out">
+                    Resources
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dictionary" className="block rounded-box px-2 py-1 text-muted hover:text-ink transition-colors duration-150 ease-out">
+                    Dictionary
+                  </Link>
+                </li>
+              </Section>
             </nav>
 
             <div className="flex items-center justify-between px-5 py-4 border-t border-hairline text-muted shrink-0">
@@ -105,10 +147,17 @@ export default function LibrarySidebar({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function note(title: string, body: string | null): HoverTarget {
+  return { kind: 'note', title, body };
+}
+
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mt-4 first:mt-1">
-      <p className="px-2 mb-1 font-content text-muted italic">{title}</p>
+      <div className="px-2 mb-1 flex items-baseline justify-between">
+        <p className="font-content text-muted italic">{title}</p>
+        {action}
+      </div>
       <ul className="flex flex-col">{children}</ul>
     </div>
   );
@@ -117,22 +166,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Item({
   label,
   count,
-  hint,
   active,
   onClick,
+  hover,
 }: {
   label: string;
   count: number;
-  hint?: string;
   active: boolean;
   onClick: () => void;
+  hover?: React.HTMLAttributes<HTMLElement>;
 }) {
   return (
     <li>
       <button
         type="button"
         onClick={onClick}
-        title={hint}
+        {...hover}
         className={`w-full flex items-baseline gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
           active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
         }`}

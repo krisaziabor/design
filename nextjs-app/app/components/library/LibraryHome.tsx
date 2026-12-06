@@ -29,6 +29,8 @@ import DetailFloating from './DetailFloating';
 import CursorTooltip from './CursorTooltip';
 import CommandPalette, { type Command } from './CommandPalette';
 import ShortcutsHelp from './ShortcutsHelp';
+import DefinitionCard, { useDefinitionHover } from './DefinitionCard';
+import DictionaryPeek from './DictionaryPeek';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
 const LibraryDials = dynamic(() => import('./LibraryDials'), { ssr: false });
@@ -40,18 +42,17 @@ const GRID_ASPECT = 4 / 3;
 /** After keyboard navigation scrolls the page, ignore the hover events that scrolling causes. */
 const HOVER_AFTER_KEY_MS = 400;
 
+/** URL-backed filters. Type and collection are slugs, so links read well. */
 type Filters = {
-  category: string | null;
-  subcategory: string | null;
-  project: string | null;
+  type: string | null;
+  collection: string | null;
   kind: ItemKind | null;
 };
 
 function readFilters(params: URLSearchParams): Filters {
   return {
-    category: params.get('category'),
-    subcategory: params.get('subcategory'),
-    project: params.get('project'),
+    type: params.get('type'),
+    collection: params.get('collection'),
     kind: (params.get('kind') as ItemKind | null) || null,
   };
 }
@@ -83,6 +84,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const definition = useDefinitionHover();
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [cursorId, setCursorId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -103,12 +106,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [pathname, router, searchParams],
   );
 
-  const selectCategory = useCallback(
-    (id: string | null) => setParams({ category: id, subcategory: null, project: null }),
-    [setParams],
-  );
-  const selectSubcategory = (id: string | null) => setParams({ subcategory: id });
-  const selectProject = (id: string | null) => setParams({ project: id, category: null, subcategory: null });
+  const selectType = useCallback((slug: string | null) => setParams({ type: slug }), [setParams]);
+  const selectCollection = useCallback((slug: string | null) => setParams({ collection: slug }), [setParams]);
   const selectKind = useCallback((k: ItemKind | null) => setParams({ kind: k }), [setParams]);
   const openPreview = useCallback(
     (id: string) => {
@@ -149,9 +148,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   // ── Lookups + search index ───────────────────────────────
   const names = useMemo(() => {
     const m = new Map<string, string>();
-    data.categories.forEach((c) => m.set(c.id, c.name));
-    data.subcategories.forEach((s) => m.set(s.id, s.name));
-    data.projects.forEach((p) => m.set(p.id, p.name));
+    data.types.forEach((t) => m.set(t.id, t.name));
+    data.collections.forEach((c) => m.set(c.id, c.name));
     return m;
   }, [data]);
 
@@ -165,9 +163,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         it.url ?? '',
         it.fileType,
         KIND_LABELS[it.kind],
-        it.categoryId ? names.get(it.categoryId) ?? '' : '',
-        ...it.subIds.map((id) => names.get(id) ?? ''),
-        ...it.projectIds.map((id) => names.get(id) ?? ''),
+        it.typeId ? names.get(it.typeId) ?? '' : '',
+        ...it.collectionIds.map((id) => names.get(id) ?? ''),
       ];
       m.set(it.id, parts.join(' ').toLowerCase());
     }
@@ -175,14 +172,16 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   }, [data.items, names]);
 
   // ── Filtering ────────────────────────────────────────────
+  const activeType = data.types.find((t) => t.slug === filters.type) ?? null;
+  const activeCollection = data.collections.find((c) => c.slug === filters.collection) ?? null;
+
   const baseItems = useMemo(() => {
     return data.items.filter((it) => {
-      if (filters.category && it.categoryId !== filters.category) return false;
-      if (filters.subcategory && !it.subIds.includes(filters.subcategory)) return false;
-      if (filters.project && !it.projectIds.includes(filters.project)) return false;
+      if (activeType && it.typeId !== activeType.id) return false;
+      if (activeCollection && !it.collectionIds.includes(activeCollection.id)) return false;
       return true;
     });
-  }, [data.items, filters.category, filters.subcategory, filters.project]);
+  }, [data.items, activeType, activeCollection]);
 
   const kindCounts = useMemo(() => {
     const counts = new Map<ItemKind, number>();
@@ -200,7 +199,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       }
       return true;
     });
-    const unfiltered = !filters.category && !filters.subcategory && !filters.project && !filters.kind && !terms.length;
+    const unfiltered = !filters.type && !filters.collection && !filters.kind && !terms.length;
     if (unfiltered && pinnedIds.length) {
       const pinned = pinnedIds.map((id) => list.find((it) => it.id === id)).filter(Boolean) as LibraryItem[];
       const set = new Set(pinnedIds);
@@ -222,13 +221,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   /** Items j/k walk through, in on-screen order. */
   const navItems = settings.layout === 'reel' ? restItems : visibleItems;
 
-  const activeSubcategories = useMemo(
-    () => (filters.category ? data.subcategories.filter((s) => s.parentId === filters.category && s.count > 0) : []),
-    [data.subcategories, filters.category],
-  );
-
-  const activeCategory = data.categories.find((c) => c.id === filters.category) ?? null;
-  const activeProject = data.projects.find((p) => p.id === filters.project) ?? null;
 
   // ── Item actions ─────────────────────────────────────────
   /** The item shortcuts act on: open item, else keyboard/hover cursor. */
@@ -284,6 +276,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       return;
     }
     if (paletteOpen) return;
+    if (dictionaryOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDictionaryOpen(false);
+      }
+      return;
+    }
     if (helpOpen) {
       if (e.key === 'Escape' || e.key === '?') {
         e.preventDefault();
@@ -408,12 +407,19 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       { id: 'dials', group: 'View', label: settings.dials ? 'Hide layout dials' : 'Show layout dials', keywords: 'dialkit tune', hint: '.', run: () => setSettings({ dials: !settings.dials }) },
       { id: 'sidebar', group: 'View', label: 'Toggle sidebar', hint: '[', run: () => setSidebarOpen((v) => !v) },
       { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
+      { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
+      { id: 'go-resources', group: 'View', label: 'Go to Resources', keywords: 'links reading tools', run: () => router.push('/resources') },
     );
-    out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.category && !filters.project, run: () => selectCategory(null) });
-    data.categories
+    out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.type, run: () => selectType(null) });
+    data.types
+      .filter((t) => t.count > 0)
+      .forEach((t) =>
+        out.push({ id: `type-${t.slug}`, group: 'Filter', label: t.name, keywords: `type ${t.summary ?? ''}`, hint: String(t.count), checked: filters.type === t.slug, run: () => selectType(t.slug) }),
+      );
+    data.collections
       .filter((c) => c.count > 0)
       .forEach((c) =>
-        out.push({ id: `cat-${c.id}`, group: 'Filter', label: c.name, keywords: `category ${c.description ?? ''}`, hint: String(c.count), checked: filters.category === c.id, run: () => selectCategory(c.id) }),
+        out.push({ id: `col-${c.slug}`, group: 'Collections', label: c.name, keywords: `collection ${c.description ?? ''}`, hint: String(c.count), checked: filters.collection === c.slug, run: () => selectCollection(c.slug) }),
       );
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
@@ -425,7 +431,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         group: 'Items',
         label: it.title,
         content: true,
-        keywords: `${it.categoryId ? names.get(it.categoryId) ?? '' : ''} ${hostOf(it.url) ?? ''} ${it.fileType}`,
+        keywords: `${it.typeId ? names.get(it.typeId) ?? '' : ''} ${hostOf(it.url) ?? ''} ${it.fileType}`,
         run: () => openPreview(it.id),
       });
     }
@@ -434,30 +440,27 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     copyImage,
     copyLink,
     data,
-    filters.category,
+    filters.type,
+    filters.collection,
     filters.kind,
-    filters.project,
     names,
+    router,
+    selectCollection,
+    selectType,
     openPreview,
     paletteOpen,
     pinnedIds,
     previewId,
-    selectCategory,
     selectKind,
     settings,
     targetItem,
     togglePin,
   ]);
 
-  const selectedFilterForPanel = filters.subcategory
-    ? ({ type: 'subcategory', id: filters.subcategory } as const)
-    : filters.category
-      ? ({ type: 'category', id: filters.category } as const)
-      : filters.project
-        ? ({ type: 'project', id: filters.project } as const)
-        : ({ type: 'all' } as const);
+  // The detail panel's prev/next still walks the whole library.
+  const selectedFilterForPanel = { type: 'all' } as const;
 
-  const filterKey = `${filters.category}|${filters.subcategory}|${filters.project}|${filters.kind}|${settings.layout}`;
+  const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
   const showCaption = settings.titles === 'below';
   const tooltipText =
     settings.titles === 'tooltip' && hoverId && settings.layout !== 'list' && !paletteOpen ? byId.get(hoverId)?.title ?? null : null;
@@ -492,13 +495,18 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         onClose={() => setSidebarOpen(false)}
         data={data}
         filters={filters}
-        onSelectCategory={(id) => {
-          selectCategory(id);
+        bindDefinition={definition.bind}
+        onSelectType={(slug) => {
+          selectType(slug);
           setSidebarOpen(false);
         }}
-        onSelectProject={(id) => {
-          selectProject(id);
+        onSelectCollection={(slug) => {
+          selectCollection(slug);
           setSidebarOpen(false);
+        }}
+        onOpenDictionary={() => {
+          setSidebarOpen(false);
+          setDictionaryOpen(true);
         }}
       />
 
@@ -544,23 +552,48 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           <LayoutGroup>
             <div className="px-4 md:px-6 pb-3 flex flex-col gap-2">
               <ChipRow>
-                <Chip label="All" count={data.items.length} active={!filters.category && !filters.project} onClick={() => selectCategory(null)} group="cat" />
-                {activeProject && <Chip label={activeProject.name} count={activeProject.count} active onClick={() => selectProject(null)} group="cat" dismissible />}
-                {data.categories
-                  .filter((c) => c.count > 0)
-                  .map((c) => (
+                <Chip label="All" count={data.items.length} active={!filters.type} onClick={() => selectType(null)} group="type" />
+                {data.types
+                  .filter((t) => t.count > 0)
+                  .map((t) => (
                     <Chip
-                      key={c.id}
-                      label={c.name}
-                      count={c.count}
-                      title={c.description ?? undefined}
-                      active={filters.category === c.id}
-                      onClick={() => selectCategory(filters.category === c.id ? null : c.id)}
-                      group="cat"
+                      key={t.id}
+                      label={t.name}
+                      count={t.count}
+                      active={filters.type === t.slug}
+                      onClick={() => selectType(filters.type === t.slug ? null : t.slug)}
+                      group="type"
+                      hoverProps={definition.bind({ kind: 'type', type: t })}
                     />
                   ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    definition.close();
+                    setDictionaryOpen(true);
+                  }}
+                  className="shrink-0 h-7 w-7 rounded-box border border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16] transition-colors duration-150 ease-out"
+                  aria-label="Dictionary: what each Type means"
+                  title="Dictionary"
+                >
+                  ?
+                </button>
               </ChipRow>
               <ChipRow>
+                {activeCollection && (
+                  <>
+                    <Chip
+                      label={activeCollection.name}
+                      count={activeCollection.count}
+                      active
+                      onClick={() => selectCollection(null)}
+                      group="collection"
+                      dismissible
+                      hoverProps={definition.bind({ kind: 'note', title: activeCollection.name, body: activeCollection.description })}
+                    />
+                    <span className="mx-1 h-3 w-px bg-hairline shrink-0" aria-hidden />
+                  </>
+                )}
                 {KIND_ORDER.filter((k) => kindCounts.get(k)).map((k) => (
                   <Chip
                     key={k}
@@ -571,20 +604,11 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                     group="kind"
                   />
                 ))}
-                {activeSubcategories.length > 0 && <span className="mx-1 h-3 w-px bg-hairline shrink-0" aria-hidden />}
-                {activeSubcategories.map((s) => (
-                  <Chip
-                    key={s.id}
-                    label={s.name}
-                    count={s.count}
-                    active={filters.subcategory === s.id}
-                    onClick={() => selectSubcategory(filters.subcategory === s.id ? null : s.id)}
-                    group="sub"
-                  />
-                ))}
               </ChipRow>
-              {activeCategory?.description && (
-                <p className="font-content text-muted italic max-w-2xl pt-1">{activeCategory.description}</p>
+              {(activeCollection?.description || activeType?.summary) && (
+                <p className="font-content text-muted italic max-w-2xl pt-1">
+                  {activeCollection?.description ?? activeType?.summary}
+                </p>
               )}
             </div>
           </LayoutGroup>
@@ -701,6 +725,25 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       <CursorTooltip text={tooltipText} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} searchOnly={['Items']} />
       <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <DefinitionCard
+        state={definition.state}
+        onKeep={definition.keep}
+        onLeave={definition.hide}
+        onOpenDictionary={() => {
+          definition.close();
+          setDictionaryOpen(true);
+        }}
+      />
+      <DictionaryPeek
+        open={dictionaryOpen}
+        onClose={() => setDictionaryOpen(false)}
+        types={data.types}
+        collections={data.collections}
+        onPickType={(slug) => {
+          setDictionaryOpen(false);
+          selectType(slug);
+        }}
+      />
       {settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>
@@ -726,6 +769,7 @@ function Chip({
   group,
   title,
   dismissible,
+  hoverProps,
 }: {
   label: string;
   count?: number;
@@ -734,12 +778,15 @@ function Chip({
   group: string;
   title?: string;
   dismissible?: boolean;
+  /** Hover/focus handlers that show the definition card. */
+  hoverProps?: React.HTMLAttributes<HTMLElement>;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
+      {...hoverProps}
       aria-pressed={active}
       className={`relative shrink-0 h-7 whitespace-nowrap rounded-box px-2.5 border transition-colors duration-150 ease-out ${
         active

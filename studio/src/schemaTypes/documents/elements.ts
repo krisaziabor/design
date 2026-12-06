@@ -67,6 +67,33 @@ export default {
       description: 'URL of the element in Eagle'
     },
     {
+      name: 'libraryType',
+      title: 'Type',
+      type: 'reference',
+      to: [{ type: 'libraryType' }],
+      description: 'Exactly one. See the Dictionary for definitions.',
+    },
+    {
+      name: 'collections',
+      title: 'Collections',
+      type: 'array',
+      of: [{ type: 'reference', to: [{ type: 'collection' }] }],
+    },
+    {
+      name: 'section',
+      title: 'Section',
+      type: 'string',
+      options: { list: [{ title: 'Library', value: 'library' }, { title: 'Resources', value: 'resources' }], layout: 'radio' },
+      initialValue: 'library',
+    },
+    {
+      name: 'resourceGroup',
+      title: 'Resources group',
+      type: 'string',
+      options: { list: ['Galleries', 'Tools', 'Reading', 'Learning', 'References', 'Docs'] },
+      hidden: ({ parent }: any) => parent?.section !== 'resources',
+    },
+    {
       name: 'mainCategory',
       title: 'Main Category',
       type: 'reference',

@@ -8,29 +8,31 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
  * Cached for 60s in Next's data cache.
  */
 
-const QUERY = `{
-  "items": *[_type == "elements" && fileUploaded == true] | order(dateAdded desc) {
-    _id, fileType, fileName, url, caption, dateAdded,
+const ITEM_FIELDS = `
+    _id, fileType, fileName, url, caption, dateAdded, resourceGroup,
     "imageRef": image.asset._ref,
     "thumbRef": thumbnail.asset._ref,
     "fileRef": file.asset._ref,
-    "categoryId": mainCategory._ref,
-    "subIds": subCategories[]._ref,
-    "projectIds": connectedProjects[]._ref
+    "typeId": libraryType._ref,
+    "collectionIds": collections[]._ref`;
+
+/** Library section: everything not explicitly moved to Resources. */
+const LIBRARY_FILTER = `_type == "elements" && fileUploaded == true && section != "resources"`;
+const RESOURCES_FILTER = `_type == "elements" && fileUploaded == true && section == "resources"`;
+
+const QUERY = `{
+  "items": *[${LIBRARY_FILTER}] | order(dateAdded desc) {${ITEM_FIELDS}},
+  "types": *[_type == "libraryType"] | order(order asc) {
+    _id, name, "slug": slug.current, summary, unit, verb, referenceFor, examples,
+    "count": count(*[${LIBRARY_FILTER} && libraryType._ref == ^._id])
   },
-  "categories": *[_type == "category"] | order(name asc) {
-    _id, name, description,
-    "count": count(*[_type == "elements" && fileUploaded == true && mainCategory._ref == ^._id])
-  },
-  "subcategories": *[_type == "subcategory"] | order(name asc) {
-    _id, name, "parentId": parentCategory._ref,
-    "count": count(*[_type == "elements" && fileUploaded == true && references(^._id)])
-  },
-  "projects": *[_type == "project"] | order(name asc) {
-    _id, name,
-    "count": count(*[_type == "elements" && fileUploaded == true && references(^._id)])
+  "collections": *[_type == "collection"] | order(name asc) {
+    _id, name, "slug": slug.current, description, kind,
+    "count": count(*[${LIBRARY_FILTER} && references(^._id)])
   }
 }`;
+
+const RESOURCES_QUERY = `*[${RESOURCES_FILTER}] | order(dateAdded desc) {${ITEM_FIELDS}}`;
 
 const THUMB_PARAMS = 'w=640&auto=format&q=75';
 const RASTER = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
@@ -71,40 +73,62 @@ function titleOf(raw: { fileName?: string; url?: string; caption?: string }): st
   return raw.caption || 'Untitled';
 }
 
-export async function getLibraryData(): Promise<LibraryData> {
-  const raw = await client.fetch(QUERY, {}, { stega: false, next: { revalidate: 60, tags: ['library'] } });
+function toItem(r: any): LibraryItem {
+  const fileType = String(r.fileType || '').toLowerCase();
+  const kind = kindOf(fileType);
+  const image = imageRefToMedia(r.imageRef) ?? imageRefToMedia(r.thumbRef);
+  const file = fileRefToMedia(r.fileRef);
 
-  const items: LibraryItem[] = raw.items.map((r: any) => {
-    const fileType = String(r.fileType || '').toLowerCase();
-    const kind = kindOf(fileType);
-    const image = imageRefToMedia(r.imageRef) ?? imageRefToMedia(r.thumbRef);
-    const file = fileRefToMedia(r.fileRef);
-
-    let thumb: string | null = image?.src ?? null;
-    // No resizable image yet: fall back to the original file for still images.
-    if (!thumb && file && (RASTER.has(fileType) || fileType === 'gif' || fileType === 'svg')) thumb = file;
-
-    return {
-      id: r._id,
-      kind,
-      fileType,
-      title: titleOf(r),
-      url: r.url || null,
-      thumb,
-      resizable: Boolean(image),
-      video: VIDEO.has(fileType) ? file : null,
-      aspect: image?.aspect ?? null,
-      categoryId: r.categoryId || null,
-      subIds: (r.subIds || []).filter(Boolean),
-      projectIds: (r.projectIds || []).filter(Boolean),
-      dateAdded: r.dateAdded || null,
-    };
-  });
+  let thumb: string | null = image?.src ?? null;
+  // No resizable image yet: fall back to the original file for still images.
+  if (!thumb && file && (RASTER.has(fileType) || fileType === 'gif' || fileType === 'svg')) thumb = file;
 
   return {
-    items,
-    categories: raw.categories.map((c: any) => ({ id: c._id, name: c.name, description: c.description || null, count: c.count })),
-    subcategories: raw.subcategories.map((s: any) => ({ id: s._id, name: s.name, parentId: s.parentId || null, count: s.count })),
-    projects: raw.projects.map((p: any) => ({ id: p._id, name: p.name, count: p.count })),
+    id: r._id,
+    kind,
+    fileType,
+    title: titleOf(r),
+    url: r.url || null,
+    thumb,
+    resizable: Boolean(image),
+    video: VIDEO.has(fileType) ? file : null,
+    aspect: image?.aspect ?? null,
+    typeId: r.typeId || null,
+    collectionIds: (r.collectionIds || []).filter(Boolean),
+    resourceGroup: r.resourceGroup || null,
+    dateAdded: r.dateAdded || null,
   };
+}
+
+const FETCH_OPTS = { stega: false, next: { revalidate: 60, tags: ['library'] } };
+
+export async function getLibraryData(): Promise<LibraryData> {
+  const raw = await client.fetch(QUERY, {}, FETCH_OPTS);
+  return {
+    items: raw.items.map(toItem),
+    types: raw.types.map((t: any) => ({
+      id: t._id,
+      slug: t.slug,
+      name: t.name,
+      summary: t.summary || null,
+      unit: t.unit || null,
+      verb: t.verb || null,
+      referenceFor: t.referenceFor || null,
+      examples: t.examples || [],
+      count: t.count,
+    })),
+    collections: raw.collections.map((c: any) => ({
+      id: c._id,
+      slug: c.slug,
+      name: c.name,
+      description: c.description || null,
+      kind: c.kind === 'project' ? 'project' : 'theme',
+      count: c.count,
+    })),
+  };
+}
+
+export async function getResourceItems(): Promise<LibraryItem[]> {
+  const raw = await client.fetch(RESOURCES_QUERY, {}, FETCH_OPTS);
+  return raw.map(toItem);
 }
