@@ -37,6 +37,8 @@ import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
 const LibraryDials = dynamic(() => import('./LibraryDials'), { ssr: false });
+/** DialKit is a design tool: on localhost only, never in the deployed app. */
+const DEV = process.env.NODE_ENV === 'development';
 
 const MAX_PINS = 5;
 const KIND_ORDER: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
@@ -404,6 +406,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         toast(`Font: ${LABELS.font[cycleSetting('font')]}`);
         break;
       case '.':
+        if (!DEV) return;
         setSettings({ dials: !settings.dials });
         break;
       case '?':
@@ -512,7 +515,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       out.push({ id: `font-${f}`, group: 'View', label: `Font: ${LABELS.font[f]}`, keywords: 'type typeface serif sans', checked: settings.font === f, run: () => setSettings({ font: f }) }),
     );
     out.push(
-      { id: 'dials', group: 'View', label: settings.dials ? 'Hide layout dials' : 'Show layout dials', keywords: 'dialkit tune', hint: '.', run: () => setSettings({ dials: !settings.dials }) },
+      ...(DEV ? [{ id: 'dials', group: 'View', label: settings.dials ? 'Hide layout dials' : 'Show layout dials', keywords: 'dialkit tune', hint: '.', run: () => setSettings({ dials: !settings.dials }) }] : []),
       { id: 'sidebar', group: 'View', label: 'Toggle sidebar', hint: '[', run: () => setSidebarOpen((v) => !v) },
       { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
       { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
@@ -911,7 +914,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {settings.dials && <LibraryDials />}
+      {DEV && settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>
   );
