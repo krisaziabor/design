@@ -15,8 +15,8 @@ export const GAP = 12;
 const MIN_ASPECT = 0.56; // ~9:16
 const MAX_ASPECT = 2.4;
 const FALLBACK_ASPECT = 4 / 3;
-/** Height of the caption row under each tile, in px (for balancing columns). */
-const CAPTION_PX = 26;
+/** Height of any caption row under each tile, in px (for balancing columns). Titles are hidden. */
+const CAPTION_PX = 0;
 
 export function tileAspect(item: LibraryItem): number {
   const a = item.aspect ?? FALLBACK_ASPECT;

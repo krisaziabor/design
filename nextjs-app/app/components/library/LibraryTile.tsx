@@ -37,7 +37,7 @@ function LibraryTile({
 
   return (
     <div
-      className={`group flex flex-col gap-1.5 min-w-0 [content-visibility:auto] ${animate ? 'animate-tile-in' : ''}`}
+      className={`group relative min-w-0 [content-visibility:auto] ${animate ? 'animate-tile-in' : ''}`}
       style={animate ? { animationDelay: `${index * STAGGER_MS}ms` } : undefined}
     >
       <button
@@ -84,22 +84,22 @@ function LibraryTile({
         />
       </button>
 
-      <div className="flex items-baseline gap-2 min-w-0 px-px h-5">
-        <span className="truncate text-muted group-hover:text-ink transition-colors duration-150 ease-out">{item.title}</span>
-        {(pinned || canPin) && (
-          <button
-            type="button"
-            onClick={() => onTogglePin(item.id)}
-            className={`ml-auto shrink-0 transition-opacity duration-150 ease-out ${
-              pinned ? 'text-accent opacity-100' : 'text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-ink'
-            }`}
-            aria-label={pinned ? 'Unpin' : 'Pin to top'}
-            title={pinned ? 'Unpin' : 'Pin to top'}
-          >
-            {pinned ? 'Pinned' : 'Pin'}
-          </button>
-        )}
-      </div>
+      {/* Pin: top-right on hover; stays visible once pinned. Titles are hidden by design. */}
+      {(pinned || canPin) && (
+        <button
+          type="button"
+          onClick={() => onTogglePin(item.id)}
+          className={`absolute top-2 right-2 h-6 px-2 rounded-box border backdrop-blur-sm transition-opacity duration-150 ease-out ${
+            pinned
+              ? 'opacity-100 border-accent/40 bg-off-white/90 text-accent'
+              : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-black/[0.08] bg-off-white/85 text-muted hover:text-ink'
+          }`}
+          aria-label={pinned ? 'Unpin' : 'Pin to top'}
+          title={pinned ? 'Unpin' : 'Pin to top'}
+        >
+          {pinned ? 'Pinned' : 'Pin'}
+        </button>
+      )}
     </div>
   );
 }

@@ -365,7 +365,7 @@ function ChipRow({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Pill filter: faint fill at rest, solid ink when active (the fill slides between pills). */
+/** Filter pill: near-invisible fill, hairline border; the active outline slides between pills. */
 function Chip({
   label,
   count,
@@ -390,23 +390,25 @@ function Chip({
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`relative shrink-0 h-7 whitespace-nowrap rounded-full px-3 transition-colors duration-150 ease-out ${
-        active ? 'text-off-white' : 'bg-black/[0.05] text-muted hover:bg-black/[0.08] hover:text-ink'
+      className={`relative shrink-0 h-7 whitespace-nowrap rounded-box px-2.5 border transition-colors duration-150 ease-out ${
+        active
+          ? 'border-transparent text-ink'
+          : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
       }`}
     >
       {active && (
         <motion.span
           layoutId={`chip-${group}`}
-          className="absolute inset-0 rounded-full bg-ink"
+          className="absolute -inset-px rounded-box border border-ink/50 bg-black/[0.025]"
           transition={{ duration: DURATION.standard, ease: EASE_OUT }}
         />
       )}
       <span className="relative">
         {label}
         {typeof count === 'number' && (
-          <span className={`ml-1.5 tabular-nums ${active ? 'text-off-white/60' : 'text-black/30'}`}>{count}</span>
+          <span className="ml-1.5 tabular-nums text-black/30">{count}</span>
         )}
-        {dismissible && <span className="ml-1.5 text-off-white/60">×</span>}
+        {dismissible && <span className="ml-1.5 text-black/30">×</span>}
       </span>
     </button>
   );
