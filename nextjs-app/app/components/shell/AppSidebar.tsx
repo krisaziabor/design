@@ -6,11 +6,10 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
-// Mobbin runs on localhost only (see middleware).
 const PAGES = [
   { href: '/', label: 'Library' },
   { href: '/resources', label: 'Resources' },
-  ...(process.env.NODE_ENV === 'development' ? [{ href: '/mobbin', label: 'Mobbin' }] : []),
+  { href: '/mobbin', label: 'Mobbin' },
   { href: '/dictionary', label: 'Dictionary' },
 ];
 

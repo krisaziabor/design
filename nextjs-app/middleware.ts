@@ -17,19 +17,8 @@ function withPrivacyHeaders(res: NextResponse, pathname = '') {
   return res;
 }
 
-/** Mobbin research is a local tool: its page and API exist only on localhost (next dev). */
-function isLocalOnly(pathname: string) {
-  return (
-    process.env.NODE_ENV !== 'development' &&
-    (pathname === '/mobbin' || pathname.startsWith('/mobbin/') || pathname.startsWith('/api/mobbin'))
-  );
-}
-
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  if (isLocalOnly(pathname)) {
-    return withPrivacyHeaders(new NextResponse('Not found', { status: 404 }));
-  }
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
 
   if (PUBLIC_PATHS.has(pathname)) {
