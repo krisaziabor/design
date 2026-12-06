@@ -29,7 +29,7 @@ const grotesk = localFont({
 
 export const metadata: Metadata = {
   title: "Library",
-  icons: "icon.ico",
+  // Icons: app/favicon.ico, app/icon.png and app/apple-icon.png (from the portfolio).
   // Private library: never index, never unfurl.
   robots: { index: false, follow: false, nocache: true },
 };

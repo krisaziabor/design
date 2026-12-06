@@ -34,9 +34,6 @@ export const metadata: Metadata = {
   openGraph: {
     images: ["/cover.jpg"],
   },
-  icons: {
-    icon: "/icon.ico",
-  },
 };
 
 export default async function Page(props: Props) {
