@@ -488,6 +488,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
       { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
       { id: 'go-resources', group: 'View', label: 'Go to Resources', keywords: 'links reading tools', run: () => router.push('/resources') },
+      { id: 'go-mobbin', group: 'View', label: 'Go to Mobbin searches', keywords: 'mobbin search screens apps ios web', run: () => router.push('/mobbin') },
     );
     out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.type, run: () => selectType(null) });
     data.types

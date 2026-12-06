@@ -81,7 +81,7 @@ export default function ElementPageHandler() {
   const fetchElement = useCallback(async () => {
     setLoading(true);
     const data = await browserClientFresh.fetch(
-      '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, mainCategory, subCategories, thumbnail, dateAdded, colors, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
+      '*[_type == "elements" && _id == $id]{_id, eagleId, fileType, fileName, file{..., asset, "assetOriginalFilename": asset->originalFilename}, url, image, mainCategory, subCategories, thumbnail, dateAdded, colors, comments[]{_key, _type, text, dateAdded, dateEdited, parentElement}, connectedProjects[]->}[0]',
       { id }
     );
     setElement(data);
@@ -305,6 +305,19 @@ export default function ElementPageHandler() {
                         Debug: File URL = <code className="break-all">{fileUrl ?? 'undefined'}</code>
                       </div>
                     );
+                  }
+
+                  // Items added from the web or Mobbin keep their picture in `image`, not `file`.
+                  if (!element.file?.asset?._ref && element.image?.asset?._ref) {
+                    const m = String(element.image.asset._ref).match(/^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/);
+                    const imageUrl = m ? `/media/images/${m[1]}-${m[2]}.${m[3]}?w=2000&auto=format` : null;
+                    if (imageUrl) {
+                      return (
+                        <div>
+                          <img src={imageUrl} alt={element.fileName || 'Image'} className="mb-4" />
+                        </div>
+                      );
+                    }
                   }
 
                   // --- URL IMAGE LOGIC ---
@@ -682,6 +695,19 @@ export default function ElementPageHandler() {
                       Debug: File URL = <code className="break-all">{fileUrl ?? 'undefined'}</code>
                     </div>
                   );
+                }
+
+                // Items added from the web or Mobbin keep their picture in `image`, not `file`.
+                if (!element.file?.asset?._ref && element.image?.asset?._ref) {
+                  const m = String(element.image.asset._ref).match(/^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/);
+                  const imageUrl = m ? `/media/images/${m[1]}-${m[2]}.${m[3]}?w=2000&auto=format` : null;
+                  if (imageUrl) {
+                    return (
+                      <div>
+                        <img src={imageUrl} alt={element.fileName || 'Image'} className="mb-4" />
+                      </div>
+                    );
+                  }
                 }
 
                 // --- URL IMAGE LOGIC ---

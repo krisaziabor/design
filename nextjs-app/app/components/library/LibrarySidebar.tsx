@@ -123,6 +123,11 @@ export default function LibrarySidebar({
                   </Link>
                 </li>
                 <li>
+                  <Link href="/mobbin" className="block rounded-box px-2 py-1 text-muted hover:text-ink transition-colors duration-150 ease-out">
+                    Mobbin
+                  </Link>
+                </li>
+                <li>
                   <Link href="/dictionary" className="block rounded-box px-2 py-1 text-muted hover:text-ink transition-colors duration-150 ease-out">
                     Dictionary
                   </Link>

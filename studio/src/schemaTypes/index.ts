@@ -13,6 +13,8 @@ import subcategory from './documents/subcategory'
 import comment from './objects/comment'
 import libraryType from './documents/libraryType'
 import collection from './documents/collection'
+import mobbinQuery from './documents/mobbinQuery'
+import mobbinFolder from './documents/mobbinFolder'
 
 // Export an array of all the schema types.  This is used in the Sanity Studio configuration. https://www.sanity.io/docs/schema-types
 
@@ -29,6 +31,8 @@ export const schemaTypes = [
   subcategory,
   libraryType,
   collection,
+  mobbinQuery,
+  mobbinFolder,
   // Objects
   blockContent,
   infoSection,
