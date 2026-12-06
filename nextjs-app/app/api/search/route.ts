@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
+import { rewriteAssetUrls } from '@/sanity/lib/media';
 
 
 function extractAdvancedFilters(q: string) {
@@ -70,5 +71,5 @@ export async function GET(req: NextRequest) {
     return (proj ? projMatch : true) && (comm ? commMatch : true) && (rest ? restMatch : true);
   });
 
-  return NextResponse.json({ results: filtered });
+  return NextResponse.json({ results: rewriteAssetUrls(filtered) });
 } 

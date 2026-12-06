@@ -238,7 +238,7 @@ export default function ElementPageHandler() {
 
                     const ext = fileType;
 
-                    fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                    fileUrl = `/media/files/${assetId}.${ext}`;
                   }
 
                   // --- YOUTUBE EMBED LOGIC ---
@@ -336,7 +336,7 @@ export default function ElementPageHandler() {
                       const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic'];
 
                       if (imageExts.includes(ext.toLowerCase())) {
-                        const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                        const fileUrl = `/media/files/${assetId}.${ext}`;
 
                         return (
                           <div>
@@ -357,7 +357,7 @@ export default function ElementPageHandler() {
                     if (assetRef.startsWith('file-')) {
                       const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
 
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.svg`;
+                      const fileUrl = `/media/files/${assetId}.svg`;
 
                       return (
                         <div className="pt-8">
@@ -387,7 +387,7 @@ export default function ElementPageHandler() {
 
                       const ext = extMatch ? extMatch[1] : fileType;
 
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                      const fileUrl = `/media/files/${assetId}.${ext}`;
 
                       return (
                         <div>
@@ -411,7 +411,7 @@ export default function ElementPageHandler() {
                     if (assetRef.startsWith('file-')) {
                       const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
 
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.pdf`;
+                      const fileUrl = `/media/files/${assetId}.pdf`;
 
                       return (
                         <div className="w-full flex justify-center">
@@ -440,9 +440,7 @@ export default function ElementPageHandler() {
 
                           fileType,
 
-                          projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
 
-                          dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
                         },
                         null,
                         2
@@ -617,7 +615,7 @@ export default function ElementPageHandler() {
 
                   const ext = fileType;
 
-                  fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                  fileUrl = `/media/files/${assetId}.${ext}`;
                 }
 
                 // --- YOUTUBE EMBED LOGIC ---
@@ -715,7 +713,7 @@ export default function ElementPageHandler() {
                     const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic'];
 
                     if (imageExts.includes(ext.toLowerCase())) {
-                      const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                      const fileUrl = `/media/files/${assetId}.${ext}`;
 
                       return (
                         <div>
@@ -736,7 +734,7 @@ export default function ElementPageHandler() {
                   if (assetRef.startsWith('file-')) {
                     const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
 
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.svg`;
+                    const fileUrl = `/media/files/${assetId}.svg`;
 
                     return (
                       <div className="pt-8">
@@ -766,7 +764,7 @@ export default function ElementPageHandler() {
 
                     const ext = extMatch ? extMatch[1] : fileType;
 
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+                    const fileUrl = `/media/files/${assetId}.${ext}`;
 
                     return (
                       <div>
@@ -790,7 +788,7 @@ export default function ElementPageHandler() {
                   if (assetRef.startsWith('file-')) {
                     const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
 
-                    const fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.pdf`;
+                    const fileUrl = `/media/files/${assetId}.pdf`;
 
                     return (
                       <div className="w-full flex justify-center">
@@ -819,9 +817,7 @@ export default function ElementPageHandler() {
 
                         fileType,
 
-                        projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
 
-                        dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
                       },
                       null,
                       2

@@ -67,7 +67,7 @@ function ElementThumbnail({
       element.thumbnail.asset?._ref
     ) {
       const assetId = element.thumbnail.asset._ref.replace('image-', '').replace(/-jpg/, '');
-      imgUrl = `https://cdn.sanity.io/images/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.jpg`;
+      imgUrl = `/media/images/${assetId}.jpg?w=640&auto=format&q=75`;
     } else if (
       element.file &&
       element.file.asset?._ref &&
@@ -75,7 +75,7 @@ function ElementThumbnail({
     ) {
       // GIFs: always use image, not video
       const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
-      imgUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.gif`;
+      imgUrl = `/media/files/${assetId}.gif`;
     } else if (
       element.file &&
       element.file.asset?._ref &&
@@ -83,7 +83,7 @@ function ElementThumbnail({
     ) {
       const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
       const ext = (element.fileType || '').toLowerCase() === 'svg' ? 'svg' : 'jpg';
-      imgUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+      imgUrl = `/media/files/${assetId}.${ext}`;
     } else if (
       element.file &&
       element.file.asset?._ref &&
@@ -95,12 +95,12 @@ function ElementThumbnail({
       if (fileTypeLower !== 'gif') {
         const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
         const ext = element.fileType ? element.fileType.toLowerCase() : 'mp4';
-        videoUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+        videoUrl = `/media/files/${assetId}.${ext}`;
         
         // Use thumbnail if available, otherwise fallback to a placeholder
         if (element.thumbnail && element.thumbnail.asset?._ref) {
           const thumbnailAssetId = element.thumbnail.asset._ref.replace('image-', '').replace(/-jpg/, '');
-          thumbnailUrl = `https://cdn.sanity.io/images/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${thumbnailAssetId}.jpg`;
+          thumbnailUrl = `/media/images/${thumbnailAssetId}.jpg?w=640&auto=format&q=75`;
           imgUrl = thumbnailUrl; // Use thumbnail as the initial image
         } else {
           // Fallback to a video placeholder
@@ -110,7 +110,7 @@ function ElementThumbnail({
     } else if (element.file && element.file.asset?._ref) {
       // fallback to .png for non-image fileTypes (legacy logic)
       const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
-      imgUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.png`;
+      imgUrl = `/media/files/${assetId}.png`;
     }
 
     if (!imgUrl && !videoUrl) {

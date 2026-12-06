@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { client } from '@/sanity/lib/client';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
 import { getSession } from '@/app/lib/auth/server';
+import { rewriteAssetUrls } from '@/sanity/lib/media';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   const safeParams = params && typeof params === 'object' && !Array.isArray(params) ? (params as Record<string, unknown>) : {};
   try {
     const result = await (fresh ? clientNoCdn : client).fetch(query, safeParams, { stega: false });
-    return NextResponse.json({ result }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ result: rewriteAssetUrls(result) }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
   }

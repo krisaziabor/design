@@ -1,11 +1,14 @@
 import createImageUrlBuilder from "@sanity/image-url";
 import { Link } from "@/sanity.types";
-import { dataset, projectId, studioUrl } from "@/sanity/lib/api";
+import { studioUrl } from "@/sanity/lib/api";
 import { createDataAttribute, CreateDataAttributeProps } from "next-sanity";
 
+// Builds /media/images/p/d/<asset>?... URLs served by the authenticated /media proxy,
+// so the real project ID never appears in the browser. "p"/"d" are placeholders.
 const imageBuilder = createImageUrlBuilder({
-  projectId: projectId || "",
-  dataset: dataset || "",
+  projectId: "p",
+  dataset: "d",
+  baseUrl: "/media",
 });
 
 export const urlForImage = (source: any) => {
@@ -53,9 +56,10 @@ type DataAttributeConfig = CreateDataAttributeProps &
   Required<Pick<CreateDataAttributeProps, "id" | "type" | "path">>;
 
 export function dataAttr(config: DataAttributeConfig) {
+  // Visual-editing attributes aren't used in the private library; placeholders keep the project ID out of the HTML.
   return createDataAttribute({
-    projectId,
-    dataset,
+    projectId: "p",
+    dataset: "d",
     baseUrl: studioUrl,
   }).combine(config);
 }

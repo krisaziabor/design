@@ -16,7 +16,7 @@ export default function ElementMedia({ element }: { element: any }) {
   ) {
     const assetId = element.file.asset._ref.replace('file-', '').replace(/-.*/, '');
     const ext = fileType;
-    fileUrl = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+    fileUrl = `/media/files/${assetId}.${ext}`;
   }
 
   if (fileType === 'youtube' && element.url) {
@@ -92,7 +92,7 @@ export default function ElementMedia({ element }: { element: any }) {
       const ext = extMatch ? extMatch[1] : 'png';
       const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic'];
       if (imageExts.includes(ext.toLowerCase())) {
-        const url = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+        const url = `/media/files/${assetId}.${ext}`;
         return (
           <div>
             <img src={url} alt={element.fileName || 'URL File'} className="mb-4" />
@@ -106,7 +106,7 @@ export default function ElementMedia({ element }: { element: any }) {
     const assetRef = element.file.asset._ref;
     if (assetRef.startsWith('file-')) {
       const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-      const url = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.svg`;
+      const url = `/media/files/${assetId}.svg`;
       return (
         <div className="pt-8">
           <img src={url} alt={element.fileName || 'SVG File'} className="mb-4" />
@@ -126,7 +126,7 @@ export default function ElementMedia({ element }: { element: any }) {
       const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
       const extMatch = assetRef.match(/-([a-z0-9]+)$/i);
       const ext = extMatch ? extMatch[1] : fileType;
-      const url = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.${ext}`;
+      const url = `/media/files/${assetId}.${ext}`;
       return (
         <div>
           <img
@@ -143,7 +143,7 @@ export default function ElementMedia({ element }: { element: any }) {
     const assetRef = element.file.asset._ref;
     if (assetRef.startsWith('file-')) {
       const assetId = assetRef.replace('file-', '').replace(/-.*/, '');
-      const url = `https://cdn.sanity.io/files/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/${process.env.NEXT_PUBLIC_SANITY_DATASET}/${assetId}.pdf`;
+      const url = `/media/files/${assetId}.pdf`;
       return (
         <div className="w-full flex justify-center">
           <iframe
