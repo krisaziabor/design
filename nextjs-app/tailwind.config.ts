@@ -30,7 +30,6 @@ export default {
         ink: '#3F3F3F',
         muted: '#8C8C8C',
         hairline: '#E4E4E4',
-        accent: '#8B6B5A',
         well: '#EFEFEF', // empty media / card fill
         'default-dark': '#808080',   // light grey
         'selected-dark': '#ffffff',  // white

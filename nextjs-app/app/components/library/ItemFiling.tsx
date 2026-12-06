@@ -93,7 +93,7 @@ export default function ItemFiling({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-              className={status === 'error' ? 'text-accent' : 'text-muted'}
+              className={status === 'error' ? 'text-ink' : 'text-muted'}
             >
               {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : error}
             </motion.span>

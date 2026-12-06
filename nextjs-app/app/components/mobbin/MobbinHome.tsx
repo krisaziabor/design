@@ -1,21 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import Link from 'next/link';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
-import type {
-  MobbinData,
-  MobbinFolder,
-  MobbinPlatform,
-  MobbinQuery,
-  MobbinResult,
-} from '@/app/lib/mobbin-types';
-import { DURATION, EASE_OUT, ENTER } from '@/app/lib/motion';
-
-const POLL_MS = 8000;
+import AppShell, { useShell } from '@/app/components/shell/AppShell';
+import { SidebarButton } from '@/app/components/shell/AppSidebar';
+import Menu, { type MenuItem } from '@/app/components/shell/Menu';
+import { isPending, type MobbinBrief, type MobbinData, type MobbinFolder, type MobbinPlatformHint, type MobbinResult } from '@/app/lib/mobbin-types';
+import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
 
 async function api(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -28,97 +22,115 @@ async function api(url: string, method: string, body?: unknown) {
   return json;
 }
 
-function ago(iso: string | null) {
-  if (!iso) return '';
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-const STATUS_LABEL: Record<MobbinQuery['status'], string> = {
-  queued: 'Queued',
-  running: 'Searching',
-  done: '',
-  failed: 'Failed',
-};
+const quiet =
+  'h-7 rounded-box px-2 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent';
 
 /**
- * Mobbin searches. A search is queued here; the scheduled Claude task on the personal
- * Mac runs it through the Mobbin connector and saves the screens back. Results stay
- * with their search; saving one copies it into the library.
+ * Mobbin briefs, laid out like a chat: briefs on the left, the selected brief as a
+ * thread on the right. Claude plans searches from what you write; the scheduled task on
+ * the Mac runs them and reports each step, so the thread fills in live.
  */
 export default function MobbinHome({ data }: { data: MobbinData }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [queries, setQueries] = useState(data.queries);
+  const [briefs, setBriefs] = useState(data.briefs);
   const [folders, setFolders] = useState(data.folders);
-  useEffect(() => setQueries(data.queries), [data.queries]);
+  useEffect(() => setBriefs(data.briefs), [data.briefs]);
   useEffect(() => setFolders(data.folders), [data.folders]);
 
-  const selectedId = params.get('q') ?? queries[0]?.id ?? null;
-  const selected = queries.find((q) => q.id === selectedId) ?? null;
-  const select = (id: string | null) =>
-    router.replace(id ? `${pathname}?q=${encodeURIComponent(id)}` : pathname, { scroll: false });
+  const selectedId = params.get('b');
+  const selected = briefs.find((b) => b.id === selectedId) ?? null;
+  const select = (id: string | null) => router.push(id ? `${pathname}?b=${encodeURIComponent(id)}` : pathname, { scroll: false });
 
-  // Poll while the Mac has work outstanding.
-  const busy = queries.some((q) => q.status === 'queued' || q.status === 'running');
+  const [planningNew, setPlanningNew] = useState<string | null>(null);
+  const [planningFollowUp, setPlanningFollowUp] = useState<string | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Poll quickly while the Mac is working, slowly while it's only queued.
+  const running = briefs.some((b) => b.searches.some((s) => s.status === 'running'));
+  const queued = briefs.some((b) => b.searches.some((s) => s.status === 'queued'));
   useEffect(() => {
-    if (!busy) return;
-    const t = window.setInterval(() => router.refresh(), POLL_MS);
+    if (!running && !queued) return;
+    const t = window.setInterval(() => router.refresh(), running ? 3000 : 15000);
     return () => window.clearInterval(t);
-  }, [busy, router]);
+  }, [running, queued, router]);
 
-  const patchLocal = (id: string, change: Partial<MobbinQuery>) =>
-    setQueries((qs) => qs.map((q) => (q.id === id ? { ...q, ...change } : q)));
+  // `/` focuses the composer, `n` starts a new brief.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key === 'n') {
+        e.preventDefault();
+        select(null);
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  async function act(
-    id: string,
-    body: Record<string, unknown>,
-    optimistic: Partial<MobbinQuery>,
-    done?: string
-  ) {
-    const before = queries.find((q) => q.id === id);
-    patchLocal(id, optimistic);
+  const patchLocal = (id: string, change: (b: MobbinBrief) => MobbinBrief) => setBriefs((bs) => bs.map((b) => (b.id === id ? change(b) : b)));
+
+  async function act(id: string, body: Record<string, unknown>, optimistic?: (b: MobbinBrief) => MobbinBrief, done?: string) {
+    const before = briefs.find((b) => b.id === id);
+    if (optimistic) patchLocal(id, optimistic);
     try {
-      await api(`/api/mobbin/queries/${id}`, 'PATCH', body);
+      await api(`/api/mobbin/briefs/${id}`, 'PATCH', body);
       if (done) toast(done);
       router.refresh();
     } catch (e) {
-      if (before) patchLocal(id, before);
+      if (before) patchLocal(id, () => before);
       toast.error(e instanceof Error ? e.message : 'Could not save');
     }
   }
 
-  async function remove(q: MobbinQuery) {
-    if (
-      !window.confirm(
-        `Delete “${q.query}” and its ${q.results.length} results? Screens already saved to the library stay.`
-      )
-    )
-      return;
-    setQueries((qs) => qs.filter((x) => x.id !== q.id));
-    if (selectedId === q.id) select(null);
+  async function submitNew(text: string, platform: MobbinPlatformHint) {
+    setPlanningNew(text);
     try {
-      await api(`/api/mobbin/queries/${q.id}`, 'DELETE');
+      const json = await api('/api/mobbin/briefs', 'POST', { brief: text, platform });
+      select(json.id);
       router.refresh();
+      return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not delete');
-      router.refresh();
+      toast.error(e instanceof Error ? e.message : 'Could not plan searches');
+      return false;
+    } finally {
+      setPlanningNew(null);
     }
   }
 
-  async function search(query: string, platform: MobbinPlatform) {
-    const json = await api('/api/mobbin/queries', 'POST', { query, platform });
-    toast(
-      json.existing
-        ? 'Already searched — moved to the top'
-        : 'Queued. Your Mac will run it shortly.'
-    );
-    select(json.id);
+  async function submitFollowUp(text: string) {
+    if (!selected) return false;
+    setPlanningFollowUp(text);
+    try {
+      await api(`/api/mobbin/briefs/${selected.id}`, 'POST', { text });
+      router.refresh();
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not plan searches');
+      return false;
+    } finally {
+      // Keep the optimistic turn until the refreshed brief arrives.
+      window.setTimeout(() => setPlanningFollowUp(null), 600);
+    }
+  }
+
+  async function remove(b: MobbinBrief) {
+    if (!window.confirm(`Delete “${b.title}” and its ${b.results.length} screens? Screens already saved to the library stay.`)) return;
+    setBriefs((bs) => bs.filter((x) => x.id !== b.id));
+    if (selectedId === b.id) select(null);
+    try {
+      await api(`/api/mobbin/briefs/${b.id}`, 'DELETE');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not delete');
+    }
     router.refresh();
   }
 
@@ -142,41 +154,31 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     setFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, name } : x)));
     try {
       await api('/api/mobbin/folders', 'PATCH', { id: f.id, name });
-      router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not rename');
-      router.refresh();
     }
+    router.refresh();
   }
 
   async function deleteFolder(f: MobbinFolder) {
-    if (!window.confirm(`Delete the folder “${f.name}”? Its searches move back to Recent.`)) return;
+    if (!window.confirm(`Delete the folder “${f.name}”? Its briefs move back to Recent.`)) return;
     setFolders((fs) => fs.filter((x) => x.id !== f.id));
-    setQueries((qs) => qs.map((q) => (q.folderId === f.id ? { ...q, folderId: null } : q)));
+    setBriefs((bs) => bs.map((b) => (b.folderId === f.id ? { ...b, folderId: null } : b)));
     try {
       await api('/api/mobbin/folders', 'DELETE', { id: f.id });
-      router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not delete folder');
-      router.refresh();
     }
+    router.refresh();
   }
 
-  async function save(q: MobbinQuery, r: MobbinResult) {
+  async function save(b: MobbinBrief, r: MobbinResult) {
+    if (r.savedElementId) return;
     const mark = (savedElementId: string | null) =>
-      setQueries((qs) =>
-        qs.map((x) =>
-          x.id === q.id
-            ? {
-                ...x,
-                results: x.results.map((y) => (y.key === r.key ? { ...y, savedElementId } : y)),
-              }
-            : x
-        )
-      );
+      patchLocal(b.id, (x) => ({ ...x, results: x.results.map((y) => (y.key === r.key ? { ...y, savedElementId } : y)) }));
     mark('pending');
     try {
-      const json = await api('/api/mobbin/save', 'POST', { queryId: q.id, key: r.key });
+      const json = await api('/api/mobbin/save', 'POST', { briefId: b.id, key: r.key });
       mark(json.id);
       toast(json.existing ? 'Already in the library' : `Saved ${r.appName} to the library`);
     } catch (e) {
@@ -185,585 +187,345 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
-  const pinned = queries.filter((q) => q.pinned);
-  const recent = queries.filter((q) => !q.pinned && !q.folderId);
+  const scrollRef = useAutoScroll(selected ? `${selected.id}:${selected.results.length}:${selected.events.length}:${planningFollowUp}` : planningNew);
+  const newBrief = () => {
+    select(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const selectedRunning = Boolean(selected?.searches.some(isPending));
+  const canMore = Boolean(selected && selected.searches.some((s) => !isPending(s)));
+
+  function more() {
+    if (!selected) return;
+    act(
+      selected.id,
+      { action: 'more' },
+      (b) => ({ ...b, searches: b.searches.map((s) => (isPending(s) ? s : { ...s, status: 'queued', stage: null, error: null })) }),
+      'Asked your Mac for more screens on every search',
+    );
+  }
+
+  function stop() {
+    if (!selected) return;
+    act(
+      selected.id,
+      { action: 'stop' },
+      (b) => ({ ...b, searches: b.searches.map((s) => (isPending(s) ? { ...s, status: 'stopped', stage: null } : s)) }),
+      'Stopped. Screens already saved stay.',
+    );
+  }
+
+  async function setFolder(folderId: string | null | '__new') {
+    if (!selected) return;
+    if (folderId === '__new') {
+      const f = await newFolder();
+      if (f) act(selected.id, { folderId: f.id }, (b) => ({ ...b, folderId: f.id }));
+      return;
+    }
+    act(selected.id, { folderId }, (b) => ({ ...b, folderId }));
+  }
+
+  const width = 'mx-auto w-full max-w-[1040px] px-5 md:px-10';
 
   return (
-    <main className="min-h-dvh bg-off-white text-ink text-[14px] leading-[1.5]">
-      <div className="mx-auto max-w-[1400px] px-4 md:px-6">
-        <nav className="flex h-14 items-center justify-between text-muted">
-          <Link href="/" className="hover:text-ink transition-colors duration-150 ease-out">
-            ← Library
-          </Link>
-          <a
-            href="https://mobbin.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-ink transition-colors duration-150 ease-out"
-          >
-            mobbin.com ↗
-          </a>
-        </nav>
-
-        <div className="grid gap-8 pb-24 md:grid-cols-[260px_minmax(0,1fr)] md:gap-10">
-          <aside className="md:sticky md:top-4 md:self-start md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto">
-            <h1 className="mt-6 font-content">Mobbin</h1>
-            <p className="mt-1 text-muted">
-              Searches run on your Mac. Save the screens worth keeping.
-            </p>
-
-            <SearchForm onSearch={search} />
-
-            <div className="mt-8 flex flex-col gap-6">
-              {pinned.length > 0 && (
-                <QueryGroup title="Pinned">
-                  {pinned.map((q) => (
-                    <QueryRow
-                      key={q.id}
-                      q={q}
-                      active={q.id === selectedId}
-                      onSelect={() => select(q.id)}
-                    />
-                  ))}
-                </QueryGroup>
-              )}
-              {folders.map((f) => {
-                const inFolder = queries.filter((q) => !q.pinned && q.folderId === f.id);
-                return (
-                  <QueryGroup
-                    key={f.id}
-                    title={f.name}
-                    actions={
-                      <span className="flex gap-2 opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 transition-opacity duration-150 ease-out">
-                        <button
-                          type="button"
-                          onClick={() => renameFolder(f)}
-                          className="hover:text-ink"
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteFolder(f)}
-                          className="hover:text-ink"
-                        >
-                          Delete
-                        </button>
-                      </span>
+    <AppShell
+      fill
+      panel={
+        <BriefList
+          briefs={briefs}
+          folders={folders}
+          selectedId={selectedId}
+          onSelect={select}
+          onNew={newBrief}
+          onNewFolder={newFolder}
+          onRenameFolder={renameFolder}
+          onDeleteFolder={deleteFolder}
+        />
+      }
+      title={
+        selected ? (
+          <BriefTitle key={selected.id} b={selected} onRename={(title) => act(selected.id, { title }, (b) => ({ ...b, title }))} />
+        ) : (
+          <span className="text-ink md:hidden">{PAGE_TITLE}</span>
+        )
+      }
+      actions={
+        selected ? (
+          <div className="flex items-center gap-1">
+            <Menu
+              label="Folder"
+              triggerClassName={quiet}
+              trigger={
+                <span className="flex items-center gap-1.5">
+                  {folders.find((f) => f.id === selected.folderId)?.name ?? 'No folder'}
+                  <Chevron />
+                </span>
+              }
+              items={[
+                { label: 'No folder', checked: !selected.folderId, onSelect: () => setFolder(null) },
+                ...folders.map((f): MenuItem => ({ label: f.name, checked: selected.folderId === f.id, onSelect: () => setFolder(f.id) })),
+                { kind: 'divider' },
+                { label: 'New folder…', onSelect: () => setFolder('__new') },
+              ]}
+            />
+            <Menu
+              label="Brief actions"
+              triggerClassName={`${quiet} flex w-7 items-center justify-center !px-0`}
+              trigger={<Dots />}
+              items={[
+                {
+                  label: selected.pinned ? 'Unpin' : 'Pin to top',
+                  onSelect: () => act(selected.id, { pinned: !selected.pinned }, (b) => ({ ...b, pinned: !b.pinned })),
+                },
+                { label: 'More results on every search', disabled: !canMore, onSelect: more },
+                { kind: 'divider' },
+                { label: 'Delete brief…', onSelect: () => remove(selected) },
+              ]}
+            />
+          </div>
+        ) : (
+          <button type="button" onClick={newBrief} className={`${quiet} md:hidden`}>
+            New brief
+          </button>
+        )
+      }
+    >
+      <div className="relative flex h-full min-w-0 flex-col">
+        {selected ? (
+          <>
+            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className={`${width} pb-16 pt-4`}>
+                <motion.div key={selected.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DURATION.standard, ease: EASE_OUT }}>
+                  <Thread
+                    b={selected}
+                    planning={planningFollowUp}
+                    onSave={(r) => save(selected, r)}
+                    onSearch={(s, action) =>
+                      act(selected.id, { search: { key: s.key, action } }, (b) => ({
+                        ...b,
+                        searches:
+                          action === 'remove'
+                            ? b.searches.filter((x) => x.key !== s.key)
+                            : b.searches.map((x) => (x.key === s.key ? { ...x, status: 'queued', stage: null, error: null } : x)),
+                      }))
                     }
-                  >
-                    {inFolder.length === 0 && <li className="px-2 py-1 text-black/30">Empty</li>}
-                    {inFolder.map((q) => (
-                      <QueryRow
-                        key={q.id}
-                        q={q}
-                        active={q.id === selectedId}
-                        onSelect={() => select(q.id)}
-                      />
-                    ))}
-                  </QueryGroup>
-                );
-              })}
-              <QueryGroup
-                title="Recent"
-                actions={
-                  <button
-                    type="button"
-                    onClick={newFolder}
-                    className="hover:text-ink transition-colors duration-150 ease-out"
-                  >
-                    + Folder
-                  </button>
-                }
-              >
-                {recent.length === 0 && (
-                  <li className="px-2 py-1 text-black/30">
-                    {queries.length ? 'All filed' : 'Nothing yet'}
-                  </li>
-                )}
-                {recent.map((q) => (
-                  <QueryRow
-                    key={q.id}
-                    q={q}
-                    active={q.id === selectedId}
-                    onSelect={() => select(q.id)}
                   />
-                ))}
-              </QueryGroup>
-            </div>
-          </aside>
-
-          <section className="min-w-0 md:pt-6">
-            <AnimatePresence mode="wait" initial={false}>
-              {selected ? (
-                <motion.div
-                  key={selected.id}
-                  {...ENTER}
-                  transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-                >
-                  <QueryHeader
-                    q={selected}
-                    folders={folders}
-                    onPin={() =>
-                      act(selected.id, { pinned: !selected.pinned }, { pinned: !selected.pinned })
-                    }
-                    onFolder={async (folderId) => {
-                      if (folderId === '__new') {
-                        const f = await newFolder();
-                        if (f) act(selected.id, { folderId: f.id }, { folderId: f.id });
-                        return;
-                      }
-                      act(selected.id, { folderId }, { folderId });
-                    }}
-                    onMore={() =>
-                      act(
-                        selected.id,
-                        { action: 'more' },
-                        { status: 'queued' },
-                        'Queued for more results'
-                      )
-                    }
-                    onRetry={() =>
-                      act(
-                        selected.id,
-                        { action: 'retry' },
-                        { status: 'queued', error: null },
-                        'Queued again'
-                      )
-                    }
-                    onDelete={() => remove(selected)}
-                  />
-                  <Results q={selected} onSave={(r) => save(selected, r)} />
                 </motion.div>
-              ) : (
-                <motion.p key="empty" {...ENTER} className="mt-16 text-muted font-content italic">
-                  Search for a flow, a screen or a pattern — “onboarding”, “paywall”, “empty
-                  states”.
-                </motion.p>
-              )}
-            </AnimatePresence>
-          </section>
-        </div>
+              </div>
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-off-white via-off-white/90 to-transparent" />
+            <div className={`relative ${width} pb-5`}>
+              <Composer
+                mode="follow-up"
+                busy={Boolean(planningFollowUp)}
+                onSubmit={submitFollowUp}
+                inputRef={inputRef}
+                running={selectedRunning}
+                onStop={stop}
+                onMore={canMore ? more : undefined}
+              />
+            </div>
+          </>
+        ) : planningNew ? (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className={`${width} flex flex-col gap-5 pb-10 pt-8`}>
+                <UserMessage text={planningNew} />
+                <p className="text-shimmer">Reading your brief and planning searches</p>
+              </div>
+            </div>
+            <div className={`${width} pb-5`}>
+              <Composer mode="new" busy onSubmit={submitNew} inputRef={inputRef} />
+            </div>
+          </>
+        ) : (
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 pb-[12vh] md:px-10">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+              className="w-full max-w-[760px]"
+            >
+              <Composer mode="new" busy={false} onSubmit={submitNew} inputRef={inputRef} />
+            </motion.div>
+          </div>
+        )}
       </div>
-    </main>
+    </AppShell>
   );
 }
 
-function SearchForm({ onSearch }: { onSearch: (q: string, p: MobbinPlatform) => Promise<void> }) {
-  const [value, setValue] = useState('');
-  const [platform, setPlatform] = useState<MobbinPlatform>('ios');
-  const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+const PAGE_TITLE = 'Mobbin research';
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.key === '/' && !t.closest('input, textarea, [contenteditable]')) {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
+function Chevron() {
   return (
-    <form
-      className="mt-5 flex flex-col gap-2"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const q = value.trim();
-        if (q.length < 2 || busy) return;
-        setBusy(true);
-        try {
-          await onSearch(q, platform);
-          setValue('');
-        } catch (err) {
-          toast.error(err instanceof Error ? err.message : 'Could not queue');
-        } finally {
-          setBusy(false);
+    <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden className="text-black/40">
+      <path d="M2.5 4 5 6.5 7.5 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Dots() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+      <circle cx="3" cy="7" r="1.1" />
+      <circle cx="7" cy="7" r="1.1" />
+      <circle cx="11" cy="7" r="1.1" />
+    </svg>
+  );
+}
+
+/** The brief's title, editable in place in the top bar. */
+function BriefTitle({ b, onRename }: { b: MobbinBrief; onRename: (title: string) => void }) {
+  const [title, setTitle] = useState(b.title);
+  useEffect(() => setTitle(b.title), [b.title]);
+  return (
+    <input
+      value={title}
+      onChange={(e) => setTitle(e.target.value)}
+      onBlur={() => {
+        const t = title.trim();
+        if (t && t !== b.title) onRename(t);
+        else setTitle(b.title);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') {
+          setTitle(b.title);
+          requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
         }
       }}
-    >
-      <input
-        ref={inputRef}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Search Mobbin…"
-        aria-label="Search Mobbin"
-        spellCheck={false}
-        maxLength={120}
-        className="h-9 w-full rounded-[6px] border border-hairline bg-white px-2.5 placeholder:text-muted focus:outline-none focus:border-black/25 transition-colors duration-150 ease-out"
-      />
-      <div className="flex items-center gap-2">
-        <div
-          role="radiogroup"
-          aria-label="Platform"
-          className="relative grid flex-1 grid-cols-2 rounded-[5px] bg-off-white-dark p-0.5"
-        >
-          {(['ios', 'web'] as const).map((p) => {
-            const on = platform === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setPlatform(p)}
-                className={`relative h-7 rounded-box transition-colors duration-150 ease-out ${on ? 'text-ink' : 'text-muted hover:text-ink'}`}
-              >
-                {on && (
-                  <motion.span
-                    layoutId="mobbin-platform"
-                    className="absolute inset-0 rounded-box bg-white shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]"
-                    transition={{ type: 'spring', duration: 0.3, bounce: 0.1 }}
-                  />
-                )}
-                <span className="relative">{p === 'ios' ? 'iOS' : 'Web'}</span>
-              </button>
-            );
-          })}
-        </div>
-        <button
-          type="submit"
-          disabled={busy || value.trim().length < 2}
-          className="h-8 rounded-box bg-ink px-3 text-off-white transition-opacity duration-150 ease-out disabled:opacity-30 active:scale-[0.98]"
-        >
-          {busy ? 'Queuing…' : 'Search'}
-        </button>
-      </div>
-    </form>
+      aria-label="Brief title"
+      spellCheck={false}
+      className="-mx-1.5 w-full max-w-[560px] truncate rounded-[4px] bg-transparent px-1.5 py-0.5 text-ink transition-colors duration-150 ease-out hover:bg-black/[0.03] focus:bg-black/[0.04] focus:outline-none"
+    />
   );
 }
 
-function QueryGroup({
-  title,
-  actions,
-  children,
+function BriefList({
+  briefs,
+  folders,
+  selectedId,
+  onSelect,
+  onNew,
+  onNewFolder,
+  onRenameFolder,
+  onDeleteFolder,
 }: {
-  title: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
+  briefs: MobbinBrief[];
+  folders: MobbinFolder[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  onNewFolder: () => void;
+  onRenameFolder: (f: MobbinFolder) => void;
+  onDeleteFolder: (f: MobbinFolder) => void;
 }) {
+  const pinned = briefs.filter((b) => b.pinned);
+  const recent = briefs.filter((b) => !b.pinned && !b.folderId);
+  const row = (b: MobbinBrief) => <BriefRow key={b.id} b={b} active={b.id === selectedId} onSelect={() => onSelect(b.id)} />;
+  const { openSidebar } = useShell();
+
   return (
-    <section className="group/section">
+    <aside className="hidden h-full w-[272px] shrink-0 flex-col border-r border-hairline md:flex" aria-label="Briefs">
+      <div className="flex h-14 shrink-0 items-center gap-3 px-4">
+        <SidebarButton onClick={openSidebar} />
+        <span className="min-w-0 flex-1 truncate text-ink">{PAGE_TITLE}</span>
+        <button
+          type="button"
+          onClick={onNew}
+          className="-mr-1.5 rounded-md p-1.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink"
+          aria-label="New brief"
+          title="New brief  n"
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+            <path d="M9 4.5v9M4.5 9h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+      {pinned.length > 0 && <Group title="Pinned">{pinned.map(row)}</Group>}
+      {folders.map((f) => {
+        const inFolder = briefs.filter((b) => !b.pinned && b.folderId === f.id);
+        return (
+          <Group
+            key={f.id}
+            title={f.name}
+            action={
+              <span className="flex gap-2 opacity-0 transition-opacity duration-150 ease-out focus-within:opacity-100 group-hover/section:opacity-100">
+                <button type="button" onClick={() => onRenameFolder(f)} className="hover:text-ink">
+                  Rename
+                </button>
+                <button type="button" onClick={() => onDeleteFolder(f)} className="hover:text-ink">
+                  Delete
+                </button>
+              </span>
+            }
+          >
+            {inFolder.length === 0 && <li className="px-2 py-1 text-black/30">Empty</li>}
+            {inFolder.map(row)}
+          </Group>
+        );
+      })}
+      <Group
+        title="Recent"
+        action={
+          <button type="button" onClick={onNewFolder} className="transition-colors duration-150 ease-out hover:text-ink">
+            + Folder
+          </button>
+        }
+      >
+        {recent.length === 0 && <li className="px-2 py-1 text-black/30">{briefs.length ? 'All filed' : 'No briefs yet'}</li>}
+        {recent.map(row)}
+      </Group>
+      </div>
+    </aside>
+  );
+}
+
+function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="group/section mt-4 first:mt-2">
       <div className="mb-1 flex items-baseline justify-between gap-2 px-2 text-muted">
-        <h2 className="font-content italic truncate">{title}</h2>
-        {actions}
+        <h2 className="truncate font-content italic">{title}</h2>
+        {action}
       </div>
       <ul className="flex flex-col">{children}</ul>
     </section>
   );
 }
 
-function QueryRow({
-  q,
-  active,
-  onSelect,
-}: {
-  q: MobbinQuery;
-  active: boolean;
-  onSelect: () => void;
-}) {
-  const pending = q.status === 'queued' || q.status === 'running';
+function BriefRow({ b, active, onSelect }: { b: MobbinBrief; active: boolean; onSelect: () => void }) {
+  const running = b.searches.some((s) => s.status === 'running');
+  const queued = !running && b.searches.some((s) => s.status === 'queued');
   return (
     <li>
       <button
         type="button"
         onClick={onSelect}
         aria-current={active ? 'true' : undefined}
-        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
-          active ? 'bg-off-white-dark text-ink' : 'text-ink/80 hover:text-ink hover:bg-black/[0.02]'
+        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
+          active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
         }`}
       >
-        <span className="truncate">
-          {q.query}
-          <span className="ml-1.5 text-muted">{q.platform === 'ios' ? 'iOS' : 'Web'}</span>
-        </span>
-        <span className={`tabular-nums ${q.status === 'failed' ? 'text-accent' : 'text-muted'}`}>
-          {pending ? (
-            <span className="ingest-ellipsis">{STATUS_LABEL[q.status]}</span>
-          ) : q.status === 'failed' ? (
-            'Failed'
+        <span className="truncate">{b.title}</span>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {running ? (
+            <motion.span key="run" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Your Mac is working on this">
+              <span className="spinner" />
+            </motion.span>
+          ) : queued ? (
+            <motion.span key="queue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Waiting for your Mac">
+              <span className="h-[7px] w-[7px] rounded-full bg-black/25" />
+            </motion.span>
           ) : (
-            q.results.length
+            <motion.span key="n" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="tabular-nums text-black/30">
+              {b.results.length}
+            </motion.span>
           )}
-        </span>
+        </AnimatePresence>
       </button>
     </li>
-  );
-}
-
-function QueryHeader({
-  q,
-  folders,
-  onPin,
-  onFolder,
-  onMore,
-  onRetry,
-  onDelete,
-}: {
-  q: MobbinQuery;
-  folders: MobbinFolder[];
-  onPin: () => void;
-  onFolder: (id: string | null) => void;
-  onMore: () => void;
-  onRetry: () => void;
-  onDelete: () => void;
-}) {
-  const pending = q.status === 'queued' || q.status === 'running';
-  const saved = q.results.filter((r) => r.savedElementId && r.savedElementId !== 'pending').length;
-  const btn =
-    'h-7 rounded-box px-2 text-muted hover:text-ink hover:bg-black/[0.03] transition-colors duration-150 ease-out disabled:opacity-40';
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-hairline pb-3">
-      <div className="min-w-0">
-        <h2 className="truncate font-content text-[22px] leading-[1.2]">{q.query}</h2>
-        <p className="mt-1 text-muted">
-          {q.platform === 'ios' ? 'iOS' : 'Web'} · {q.results.length} screens
-          {saved > 0 && ` · ${saved} saved`}
-          {pending ? (
-            <>
-              {' · '}
-              <span className="ingest-ellipsis">
-                {q.status === 'running' ? 'Searching on your Mac' : 'Waiting for your Mac'}
-              </span>
-            </>
-          ) : (
-            q.completedAt && ` · ${ago(q.completedAt)}`
-          )}
-          {q.status === 'failed' && q.error && <span className="text-accent"> · {q.error}</span>}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <button type="button" onClick={onPin} className={btn} aria-pressed={q.pinned}>
-          {q.pinned ? 'Unpin' : 'Pin'}
-        </button>
-        <label className="relative">
-          <span className="sr-only">Folder</span>
-          <select
-            value={q.folderId ?? ''}
-            onChange={(e) => onFolder(e.target.value || null)}
-            className={`${btn} appearance-none bg-transparent pr-5 cursor-pointer`}
-          >
-            <option value="">No folder</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-            <option value="__new">New folder…</option>
-          </select>
-          <span
-            className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-muted"
-            aria-hidden
-          >
-            ▾
-          </span>
-        </label>
-        {q.status === 'failed' ? (
-          <button type="button" onClick={onRetry} className={btn}>
-            Retry
-          </button>
-        ) : (
-          <button type="button" onClick={onMore} disabled={pending} className={btn}>
-            More results
-          </button>
-        )}
-        <button type="button" onClick={onDelete} className={btn}>
-          Delete
-        </button>
-      </div>
-    </header>
-  );
-}
-
-function Results({ q, onSave }: { q: MobbinQuery; onSave: (r: MobbinResult) => void }) {
-  const [open, setOpen] = useState<MobbinResult | null>(null);
-  // Row order, so results read left to right in Mobbin's ranking. Screens on one platform share a shape.
-  const cols =
-    q.platform === 'ios'
-      ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start'
-      : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 items-start';
-  const pending = q.status === 'queued' || q.status === 'running';
-
-  const order = useMemo(() => q.results, [q.results]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(null);
-      const i = order.findIndex((r) => r.key === open.key);
-      if (e.key === 'ArrowRight' && i < order.length - 1) setOpen(order[i + 1]);
-      if (e.key === 'ArrowLeft' && i > 0) setOpen(order[i - 1]);
-      if (e.key === 's') onSave(open);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, order, onSave]);
-
-  if (q.results.length === 0) {
-    return (
-      <div className={`${cols} mt-5 gap-x-3 gap-y-4`}>
-        {pending ? (
-          Array.from({ length: q.platform === 'ios' ? 10 : 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="ingest-shimmer rounded-[6px] bg-off-white-dark"
-              style={{ aspectRatio: q.platform === 'ios' ? '9 / 19.5' : '16 / 10' }}
-            />
-          ))
-        ) : (
-          <p className="text-muted">No screens{q.status === 'failed' ? '' : ' found'}.</p>
-        )}
-      </div>
-    );
-  }
-
-  const live = open ? (q.results.find((r) => r.key === open.key) ?? open) : null;
-
-  return (
-    <>
-      <div className={`${cols} mt-5 gap-x-3 gap-y-4`}>
-        {q.results.map((r, i) => (
-          <motion.figure
-            key={r.key}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: DURATION.standard,
-              ease: EASE_OUT,
-              delay: Math.min(i, 12) * 0.02,
-            }}
-            className="group relative min-w-0"
-          >
-            <button
-              type="button"
-              onClick={() => setOpen(r)}
-              className="block w-full overflow-hidden rounded-[6px] bg-off-white-dark shadow-[0_0_0_1px_rgba(0,0,0,0.05)]"
-              style={{ aspectRatio: r.aspect ?? undefined }}
-              aria-label={`View ${r.appName} screen`}
-            >
-              {r.thumb && (
-                <img
-                  src={r.thumb}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </button>
-            <figcaption className="mt-1.5 flex items-baseline justify-between gap-2">
-              <span className="truncate text-ink/80">{r.appName}</span>
-              <SaveButton r={r} onSave={() => onSave(r)} />
-            </figcaption>
-          </motion.figure>
-        ))}
-      </div>
-
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <AnimatePresence>
-            {live && (
-              <motion.div
-                key="lightbox"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-                className="fixed inset-0 z-50 flex flex-col bg-off-white/95 backdrop-blur-sm"
-                onClick={() => setOpen(null)}
-              >
-                <div
-                  className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 md:px-6"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <span className="truncate">
-                    {live.appName}
-                    <span className="ml-2 text-muted tabular-nums">
-                      {q.results.findIndex((r) => r.key === live.key) + 1} / {q.results.length}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <a
-                      href={live.mobbinUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="h-7 rounded-box px-2 leading-7 text-muted hover:text-ink transition-colors duration-150 ease-out"
-                    >
-                      Open on Mobbin ↗
-                    </a>
-                    <SaveButton r={live} onSave={() => onSave(live)} solid />
-                    <button
-                      type="button"
-                      onClick={() => setOpen(null)}
-                      className="h-7 rounded-box px-2 text-muted hover:text-ink"
-                      aria-label="Close"
-                    >
-                      Esc
-                    </button>
-                  </span>
-                </div>
-                <div className="flex min-h-0 flex-1 items-center justify-center p-4 pt-0 md:p-8 md:pt-0">
-                  {live.full && (
-                    <motion.img
-                      key={live.key}
-                      src={live.full}
-                      alt={`${live.appName} screen`}
-                      initial={{ opacity: 0, scale: 0.985 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="max-h-[calc(100dvh-5.5rem)] max-w-full rounded-[8px] object-contain shadow-[0_8px_40px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.05)]"
-                    />
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
-    </>
-  );
-}
-
-function SaveButton({
-  r,
-  onSave,
-  solid,
-}: {
-  r: MobbinResult;
-  onSave: () => void;
-  solid?: boolean;
-}) {
-  const pending = r.savedElementId === 'pending';
-  const saved = Boolean(r.savedElementId) && !pending;
-  if (saved) {
-    return (
-      <Link
-        href={`/elements/${r.savedElementId}`}
-        className="shrink-0 h-7 rounded-box px-2 leading-7 text-muted hover:text-ink transition-colors duration-150 ease-out"
-        onClick={(e) => e.stopPropagation()}
-      >
-        In library ✓
-      </Link>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onSave();
-      }}
-      disabled={pending}
-      className={`shrink-0 h-7 rounded-box px-2 transition-[color,background-color,opacity] duration-150 ease-out active:scale-[0.98] disabled:opacity-50 ${
-        solid
-          ? 'bg-ink text-off-white'
-          : 'text-muted hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100'
-      }`}
-    >
-      {pending ? 'Saving…' : solid ? 'Save to library' : 'Save'}
-    </button>
   );
 }

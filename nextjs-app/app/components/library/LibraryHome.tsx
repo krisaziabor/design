@@ -21,6 +21,7 @@ import {
 import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
 import ElementDetailPanel from '@/app/components/ElementDetailPanel';
 import LibrarySidebar from './LibrarySidebar';
+import { SidebarIcon } from '@/app/components/shell/AppSidebar';
 import LibraryTile, { CAPTION_PX } from './LibraryTile';
 import MasonryGrid from './MasonryGrid';
 import LibraryList, { hostOf } from './LibraryList';
@@ -488,7 +489,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
       { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
       { id: 'go-resources', group: 'View', label: 'Go to Resources', keywords: 'links reading tools', run: () => router.push('/resources') },
-      { id: 'go-mobbin', group: 'View', label: 'Go to Mobbin searches', keywords: 'mobbin search screens apps ios web', run: () => router.push('/mobbin') },
+      { id: 'go-mobbin', group: 'View', label: 'Mobbin: plan searches from a brief', keywords: 'mobbin search screens apps ios web brief', run: () => router.push('/mobbin') },
     );
     out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.type, run: () => selectType(null) });
     data.types
@@ -947,11 +948,3 @@ function Chip({
   );
 }
 
-function SidebarIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-      <rect x="2.5" y="3.5" width="13" height="11" rx="2" stroke="currentColor" />
-      <path d="M6.5 3.5v11" stroke="currentColor" />
-    </svg>
-  );
-}

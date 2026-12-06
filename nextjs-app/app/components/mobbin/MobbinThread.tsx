@@ -1,0 +1,544 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  isPending,
+  MAC_CHECK_MINUTES,
+  type MobbinBrief,
+  type MobbinEvent,
+  type MobbinPlatformHint,
+  type MobbinResult,
+  type MobbinSearch,
+} from '@/app/lib/mobbin-types';
+import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import { Lightbox, ResultGrid } from './MobbinResults';
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+/** Next tick of the Mac's schedule (every 30 minutes, on the hour and half hour). */
+function nextCheck(now = Date.now()) {
+  const step = MAC_CHECK_MINUTES * 60_000;
+  return new Date(Math.ceil(now / step) * step);
+}
+
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/* ───────────────────────── Thread ───────────────────────── */
+
+type Turn = { key: string | null; text: string; at: string | null; searches: MobbinSearch[] };
+
+export function Thread({
+  b,
+  planning,
+  onSave,
+  onSearch,
+}: {
+  b: MobbinBrief;
+  /** A follow-up Claude is planning right now. */
+  planning: string | null;
+  onSave: (r: MobbinResult) => void;
+  onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+
+  const turns: Turn[] = useMemo(() => {
+    const known = new Set(b.turns.map((t) => t.key));
+    return [
+      { key: null, text: b.brief, at: b.createdAt, searches: b.searches.filter((s) => !s.turnKey || !known.has(s.turnKey)) },
+      ...b.turns.map((t) => ({ key: t.key, text: t.text, at: t.at, searches: b.searches.filter((s) => s.turnKey === t.key) })),
+    ];
+  }, [b]);
+
+  // Results in thread order, so the enlarged view steps through them as laid out.
+  const ordered = useMemo(() => turns.flatMap((t) => t.searches.flatMap((s) => b.results.filter((r) => r.searchKey === s.key))), [turns, b.results]);
+  const anyPending = b.searches.some(isPending);
+  // The Mac claims several searches at once but runs them in order: only the first is live.
+  const activeKey = b.searches.find((s) => s.status === 'running')?.key ?? null;
+
+  return (
+    <div className="flex flex-col gap-10">
+      {turns.map((t, i) => (
+        <TurnView
+          key={t.key ?? 'brief'}
+          turn={t}
+          b={b}
+          // Brief-level activity (pick-ups, summaries) shows under the latest turn.
+          events={b.events.filter((e) => (e.searchKey ? t.searches.some((s) => s.key === e.searchKey) : i === turns.length - 1))}
+          activeKey={activeKey}
+          onOpen={setOpen}
+          onSave={onSave}
+          onSearch={onSearch}
+        />
+      ))}
+
+      {planning && (
+        <div className="flex flex-col gap-4">
+          <UserMessage text={planning} />
+          <p className="text-shimmer">Planning more searches</p>
+        </div>
+      )}
+
+      <AnimatePresence initial={false}>
+        {b.summary && !anyPending && !planning && (
+          <motion.section
+            key="summary"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+          >
+            <p className="mb-1 text-muted">What turned up</p>
+            <p className="whitespace-pre-line font-content text-[15px] leading-[1.6]">{b.summary}</p>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      <Lightbox results={ordered} searches={b.searches} openKey={open} setOpenKey={setOpen} onSave={onSave} />
+    </div>
+  );
+}
+
+export function UserMessage({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > 420;
+  return (
+    <div className="ml-auto max-w-[88%] rounded-[14px] bg-off-white-dark px-4 py-3 text-[15px] leading-[1.55]">
+      <p className={`whitespace-pre-line ${long && !expanded ? 'line-clamp-6' : ''}`}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-muted transition-colors duration-150 ease-out hover:text-ink">
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TurnView({
+  turn,
+  b,
+  events,
+  activeKey,
+  onOpen,
+  onSave,
+  onSearch,
+}: {
+  turn: Turn;
+  b: MobbinBrief;
+  events: MobbinEvent[];
+  activeKey: string | null;
+  onOpen: (key: string) => void;
+  onSave: (r: MobbinResult) => void;
+  onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
+}) {
+  const searches = turn.searches;
+  const pending = searches.filter(isPending);
+  const done = searches.filter((s) => s.status === 'done').length;
+
+  return (
+    <section className="flex flex-col gap-5">
+      <UserMessage text={turn.text} />
+
+      {searches.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">
+            {searches.length === 1 ? 'Planned 1 search on Mobbin' : `Planned ${searches.length} searches on Mobbin`}
+            {pending.length > 0 && done > 0 && <span className="tabular-nums"> · {done} of {searches.length} done</span>}
+          </p>
+          <ol className="flex flex-col">
+            {searches.map((s) => (
+              <PlanRow
+                key={s.key}
+                s={s}
+                upNext={s.status === 'running' && s.key !== activeKey}
+                results={b.results.filter((r) => r.searchKey === s.key).length}
+                onAction={(a) => onSearch(s, a)}
+              />
+            ))}
+          </ol>
+          <LiveStatus searches={searches} activeKey={activeKey} />
+          <Activity events={events} />
+        </div>
+      )}
+
+      {searches.map((s) => {
+        const results = b.results.filter((r) => r.searchKey === s.key);
+        const incoming = s.stage === 'saving' && s.found != null ? Math.max(0, Math.min(3, s.found - (s.skipped ?? 0) - results.length)) : 0;
+        if (!results.length && !incoming) return null;
+        return (
+          <div key={s.key} className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-4 border-b border-hairline pb-2">
+              <h3 className="min-w-0 truncate">
+                {s.query}
+                <span className="ml-2 text-muted">{s.platform === 'ios' ? 'iOS' : 'Web'}</span>
+              </h3>
+              <span className="shrink-0 tabular-nums text-muted">{results.length}</span>
+            </div>
+            <ResultGrid results={results} platform={s.platform} incoming={incoming} onOpen={onOpen} onSave={onSave} />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function StatusIcon({ s, upNext }: { s: MobbinSearch; upNext?: boolean }) {
+  const box = 'mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center';
+  if (s.status === 'running' && !upNext) return <span className={box}><span className="spinner" /></span>;
+  if (s.status === 'done')
+    return (
+      <span className={`${box} text-ink`} aria-label="Done">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+          <path d="M2.5 6.2 5 8.5l4.5-5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    );
+  if (s.status === 'stopped')
+    return (
+      <span className={`${box} text-muted`} aria-label="Stopped">
+        <span className="h-[8px] w-[8px] rounded-[2px] bg-current" />
+      </span>
+    );
+  if (s.status === 'failed')
+    return (
+      <span className={`${box} text-ink`} aria-label="Failed">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+          <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  return (
+    <span className={box} aria-label="Queued">
+      <span className="h-[11px] w-[11px] rounded-full border border-black/25" />
+    </span>
+  );
+}
+
+function stageText(s: MobbinSearch, landed: number) {
+  if (s.status === 'queued') return 'Queued';
+  if (s.status === 'failed') return s.error || 'Failed';
+  if (s.status === 'stopped') return landed ? `Stopped · ${landed} ${landed === 1 ? 'screen' : 'screens'}` : 'Stopped';
+  if (s.status === 'done') {
+    const kept = s.kept ?? landed;
+    return `${kept} ${kept === 1 ? 'screen' : 'screens'}${s.skipped ? ` · ${s.skipped} set aside` : ''}`;
+  }
+  if (s.stage === 'reviewing') return `Reviewing ${s.found ?? ''} screens`.replace('  ', ' ');
+  if (s.stage === 'saving') {
+    const total = s.found != null ? s.found - (s.skipped ?? 0) : null;
+    return total != null ? `Saving ${landed} of ${total}` : `Saving ${landed}`;
+  }
+  return 'Searching Mobbin';
+}
+
+function PlanRow({
+  s,
+  upNext,
+  results,
+  onAction,
+}: {
+  s: MobbinSearch;
+  upNext: boolean;
+  results: number;
+  onAction: (a: 'more' | 'retry' | 'remove') => void;
+}) {
+  const running = s.status === 'running' && !upNext;
+  const btn = 'rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink';
+  return (
+    <li className="group/row flex gap-2.5 py-1.5">
+      <StatusIcon s={s} upNext={upNext} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-4">
+          <p className={`min-w-0 ${s.status === 'queued' || s.status === 'stopped' || upNext ? 'text-ink/70' : 'text-ink'}`}>
+            {s.query}
+            <span className="ml-2 text-muted">{s.platform === 'ios' ? 'iOS' : 'Web'}</span>
+          </p>
+          <span className="flex shrink-0 items-baseline gap-1">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.span
+                key={`${s.status}-${s.stage}-${upNext}-${running ? results : ''}`}
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                className={`tabular-nums ${running ? 'text-shimmer' : s.status === 'failed' ? 'text-ink' : 'text-muted'}`}
+              >
+                {upNext ? 'Up next' : stageText(s, results)}
+              </motion.span>
+            </AnimatePresence>
+            {(s.status === 'failed' || s.status === 'stopped') && (
+              <button type="button" onClick={() => onAction('retry')} className={btn}>
+                {s.status === 'stopped' ? 'Run' : 'Retry'}
+              </button>
+            )}
+            {s.status === 'done' && (
+              <button type="button" onClick={() => onAction('more')} className={`${btn} opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100`}>
+                More
+              </button>
+            )}
+            {(s.status === 'queued' || s.status === 'failed' || s.status === 'stopped') && results === 0 && (
+              <button
+                type="button"
+                onClick={() => onAction('remove')}
+                className={`${btn} opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100`}
+                aria-label={`Remove search “${s.query}”`}
+              >
+                Remove
+              </button>
+            )}
+          </span>
+        </div>
+        {s.why && <p className="font-content italic text-muted">{s.why}</p>}
+      </div>
+    </li>
+  );
+}
+
+/** One line saying what's happening right now, or what we're waiting on. */
+function LiveStatus({ searches, activeKey }: { searches: MobbinSearch[]; activeKey: string | null }) {
+  const now = useNow(15_000);
+  const active = searches.find((s) => s.key === activeKey);
+  const claimed = searches.filter((s) => s.status === 'running');
+  const queued = searches.filter((s) => s.status === 'queued');
+  if (!claimed.length && !queued.length) return null;
+
+  let text: string;
+  let hint: string | null = null;
+  if (active) {
+    const q = `“${active.query}”`;
+    if (active.stage === 'reviewing') text = `Looking through ${active.found ?? 'the'} screens for ${q} and noting what fits`;
+    else if (active.stage === 'saving') text = `Saving the screens that fit ${q}`;
+    else text = `Searching Mobbin for ${q}`;
+  } else if (claimed.length) {
+    text = 'Your Mac is working through the searches';
+  } else {
+    const oldest = Math.min(...queued.map((s) => (s.requestedAt ? new Date(s.requestedAt).getTime() : now)));
+    text = `Waiting for your Mac · next check around ${time(nextCheck(now).toISOString())}`;
+    if ((now - oldest) / 60_000 > MAC_CHECK_MINUTES + 10) {
+      hint = 'It hasn’t picked this up yet. Is the Claude app open on your Mac? You can also press Run now on the Mobbin bridge task.';
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={text}
+          initial={{ opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -3 }}
+          transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+          className="text-shimmer"
+        >
+          {text}
+        </motion.p>
+      </AnimatePresence>
+      {hint && <p className="text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+function Activity({ events }: { events: MobbinEvent[] }) {
+  const [open, setOpen] = useState(false);
+  if (!events.length) return null;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex items-center gap-1 text-muted transition-colors duration-150 ease-out hover:text-ink"
+      >
+        <motion.span animate={{ rotate: open ? 90 : 0 }} transition={{ duration: DURATION.fast, ease: EASE_OUT }} className="inline-block" aria-hidden>
+          ›
+        </motion.span>
+        Activity <span className="tabular-nums text-black/30">{events.length}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ol
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+            className="overflow-hidden"
+          >
+            <div className="ml-[5px] mt-2 flex flex-col gap-1.5 border-l border-hairline pl-4">
+              {events.map((e) => (
+                <li key={e.key} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2">
+                  <span className="tabular-nums text-black/35">{time(e.at)}</span>
+                  <span className="text-muted">{e.text}</span>
+                </li>
+              ))}
+            </div>
+          </motion.ol>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ───────────────────────── Composer ───────────────────────── */
+
+export function Composer({
+  mode,
+  busy,
+  onSubmit,
+  inputRef,
+  running,
+  onStop,
+  onMore,
+}: {
+  mode: 'new' | 'follow-up';
+  busy: boolean;
+  onSubmit: (text: string, platform: MobbinPlatformHint) => Promise<boolean>;
+  inputRef: React.RefObject<HTMLTextAreaElement>;
+  /** Searches are queued or running: with nothing typed, the send button becomes Stop. */
+  running?: boolean;
+  onStop?: () => void;
+  /** Re-run every finished search for screens not seen yet. */
+  onMore?: () => void;
+}) {
+  const [value, setValue] = useState('');
+  const [platform, setPlatform] = useState<MobbinPlatformHint>('any');
+  const ready = value.trim().length >= 2 && !busy;
+  const showStop = Boolean(running && onStop && !busy && !value.trim());
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 260)}px`;
+  }, [value, inputRef]);
+
+  async function go() {
+    if (!ready) return;
+    const text = value.trim();
+    setValue('');
+    const ok = await onSubmit(text, platform);
+    if (!ok) setValue(text);
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        go();
+      }}
+      className="rounded-[16px] border border-black/[0.09] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition-[border-color] duration-150 ease-out focus-within:border-black/[0.18]"
+    >
+      <textarea
+        ref={inputRef}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            go();
+          }
+        }}
+        rows={mode === 'new' ? 3 : 1}
+        maxLength={4000}
+        placeholder={
+          mode === 'new'
+            ? 'Describe what you’re designing. Claude turns it into Mobbin searches, and your Mac runs them.'
+            : 'Ask for something else to look at…'
+        }
+        aria-label={mode === 'new' ? 'Brief' : 'Follow-up'}
+        className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] leading-[1.55] placeholder:text-muted focus:outline-none"
+      />
+      <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-1">
+        {mode === 'new' ? (
+          <div role="radiogroup" aria-label="Platform" className="flex items-center gap-0.5">
+            {(['any', 'ios', 'web'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={platform === p}
+                onClick={() => setPlatform(p)}
+                className={`h-7 rounded-full px-2.5 transition-colors duration-150 ease-out ${
+                  platform === p ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {p === 'any' ? 'iOS or web' : p === 'ios' ? 'iOS' : 'Web'}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-0.5">
+            {onMore && (
+              <button
+                type="button"
+                onClick={onMore}
+                disabled={running}
+                title={running ? 'Available once these searches finish' : 'Run every search again for screens you haven’t seen'}
+                className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                  <path d="M10 6a4 4 0 1 1-1.2-2.85M10 1.8v2.4H7.6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                More results
+              </button>
+            )}
+          </div>
+        )}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {showStop ? (
+            <motion.button
+              key="stop"
+              type="button"
+              onClick={onStop}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+              aria-label="Stop searches"
+              title="Stop these searches. Screens already saved stay."
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-off-white active:scale-[0.96]"
+            >
+              <span className="h-[10px] w-[10px] rounded-[2px] bg-current" />
+            </motion.button>
+          ) : (
+            <motion.button
+              key="send"
+              type="submit"
+              disabled={!ready}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+              aria-label={mode === 'new' ? 'Plan searches' : 'Send follow-up'}
+              title="Enter"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-off-white active:scale-[0.96] disabled:opacity-25"
+            >
+              {busy ? (
+                <span className="spinner !border-white/30 !border-t-white" />
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+                  <path d="M7 11.5v-9M3 6.5l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
+    </form>
+  );
+}
+
+export function useAutoScroll(dep: unknown) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Follow new content only when already near the bottom.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [dep]);
+  return ref;
+}

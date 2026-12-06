@@ -122,7 +122,7 @@ function LibraryTile({
           onClick={() => onTogglePin(item.id)}
           className={`absolute top-2 right-2 h-6 px-2 rounded-box border backdrop-blur-sm transition-opacity duration-150 ease-out ${
             pinned
-              ? 'opacity-100 border-accent/40 bg-off-white/90 text-accent'
+              ? 'opacity-100 border-black/[0.16] bg-off-white/90 text-ink'
               : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-black/[0.08] bg-off-white/85 text-muted hover:text-ink'
           }`}
           aria-label={pinned ? 'Unpin' : 'Pin to top'}

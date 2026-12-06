@@ -348,7 +348,7 @@ function CollectionSearch({
           )}
           {total === 0 && <p className="h-7 px-1.5 flex items-center text-muted">No more collections</p>}
         </div>
-        {error && <p className="px-1.5 pb-1 text-accent">{error}</p>}
+        {error && <p className="px-1.5 pb-1 text-ink">{error}</p>}
       </div>
     </motion.div>
   );

@@ -95,8 +95,11 @@ export default function AddTray({
   existingUrls,
   onCollectionCreated,
   onSaved,
+  context,
 }: {
   ref: React.Ref<AddTrayHandle>;
+  /** Where the tray was opened; 'resources' nudges Claude toward filing as a resource. */
+  context?: 'resources';
   types: LibraryTypeDef[];
   collections: LibraryCollection[];
   existingUrls: Set<string>;
@@ -123,7 +126,7 @@ export default function AddTray({
         const res = await fetch('/api/ingest/suggest', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify(context ? { ...body, addedFrom: context } : body),
         });
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.suggestion) {
@@ -148,7 +151,7 @@ export default function AddTray({
         patch(id, (e) => ({ stage: e.stage === 'filing' ? 'ready' : e.stage, settled: true, reason: 'Couldn’t suggest a Type' }));
       }
     },
-    [patch],
+    [patch, context],
   );
 
   const addUrl = useCallback(
@@ -479,7 +482,7 @@ export default function AddTray({
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="px-3 pt-2 text-accent overflow-hidden"
+                  className="px-3 pt-2 text-ink overflow-hidden"
                 >
                   {inputError}
                 </motion.p>
@@ -637,7 +640,7 @@ function Card({
           />
           <p className="text-muted truncate">
             {e.host}
-            {e.duplicate && <span className="text-accent"> · already saved</span>}
+            {e.duplicate && <span className="text-muted"> · already saved</span>}
           </p>
           <div className="mt-auto h-5 relative overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -648,7 +651,7 @@ function Card({
                   animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                   exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
                   transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-                  className={`truncate ${e.stage === 'error' ? 'text-accent' : 'text-muted'}`}
+                  className={`truncate ${e.stage === 'error' ? 'text-ink' : 'text-muted'}`}
                 >
                   {label}
                   {working && <Ellipsis />}

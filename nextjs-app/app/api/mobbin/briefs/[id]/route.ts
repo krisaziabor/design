@@ -1,0 +1,175 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
+import Anthropic from '@anthropic-ai/sdk';
+import { getSession } from '@/app/lib/auth/server';
+import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
+import { writeClient } from '@/sanity/lib/write-client';
+import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+type Search = { _key: string; status?: string; hasResults?: boolean };
+
+/**
+ * PATCH, any of:
+ *   { pinned }                        pin or unpin
+ *   { folderId }                      file in a folder (null to unfile)
+ *   { title }                         rename
+ *   { action: 'more' | 'retry' }      re-queue every finished search, or only the failed ones
+ *   { action: 'stop' }                stop every queued or running search (the Mac checks before each step)
+ *   { search: { key, action: 'more' | 'retry' | 'remove' } }
+ *   { addSearch: { query, platform } }
+ */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { id } = await params;
+  if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
+  const body = await req.json().catch(() => ({}));
+  const doc = await writeClient.fetch<{ searches: Search[] | null } | null>(
+    `*[_type == "mobbinBrief" && _id == $id][0]{ "searches": searches[]{ _key, status, "hasResults": count(^.results[searchKey == ^._key]) > 0 } }`,
+    { id },
+  );
+  if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const searches = doc.searches ?? [];
+  const now = new Date().toISOString();
+
+  const set: Record<string, unknown> = {};
+  const unset: string[] = [];
+  let insert: Record<string, unknown> | null = null;
+  const requeue = (key: string) => {
+    set[`searches[_key=="${key}"].status`] = 'queued';
+    set[`searches[_key=="${key}"].error`] = '';
+    set[`searches[_key=="${key}"].requestedAt`] = now;
+    set.requestedAt = now;
+    unset.push(`searches[_key=="${key}"].stage`, `searches[_key=="${key}"].found`);
+  };
+
+  if (typeof body.pinned === 'boolean') set.pinned = body.pinned;
+  if (typeof body.title === 'string' && body.title.trim()) set.title = body.title.trim().slice(0, 80);
+  if ('folderId' in body) {
+    if (body.folderId === null) unset.push('folder');
+    else if (typeof body.folderId === 'string' && /^mobbinFolder-[a-f0-9-]{36}$/.test(body.folderId)) {
+      const exists = await writeClient.fetch(`defined(*[_id == $f][0]._id)`, { f: body.folderId });
+      if (!exists) return NextResponse.json({ error: 'Unknown folder' }, { status: 400 });
+      set.folder = { _type: 'reference', _ref: body.folderId };
+    } else return NextResponse.json({ error: 'Bad folder' }, { status: 400 });
+  }
+  if (body.action === 'more') searches.filter((s) => s.status === 'done' || s.status === 'failed' || s.status === 'stopped').forEach((s) => requeue(s._key));
+  let stopped = 0;
+  if (body.action === 'stop') {
+    for (const s of searches.filter((x) => x.status === 'queued' || x.status === 'running')) {
+      set[`searches[_key=="${s._key}"].status`] = 'stopped';
+      set[`searches[_key=="${s._key}"].completedAt`] = now;
+      unset.push(`searches[_key=="${s._key}"].stage`);
+      stopped++;
+    }
+    if (!stopped) return NextResponse.json({ error: 'Nothing is running' }, { status: 409 });
+  }
+  if (body.action === 'retry') searches.filter((s) => s.status === 'failed').forEach((s) => requeue(s._key));
+
+  if (body.search) {
+    const key = String(body.search.key ?? '');
+    const s = KEY_RE.test(key) ? searches.find((x) => x._key === key) : undefined;
+    if (!s) return NextResponse.json({ error: 'Unknown search' }, { status: 400 });
+    if (body.search.action === 'remove') {
+      if (s.status === 'running') return NextResponse.json({ error: 'That search is running on your Mac' }, { status: 409 });
+      if (s.hasResults) return NextResponse.json({ error: 'That search already has results' }, { status: 409 });
+      unset.push(`searches[_key=="${key}"]`);
+    } else if (body.search.action === 'more' || body.search.action === 'retry') {
+      if (s.status === 'queued' || s.status === 'running') return NextResponse.json({ error: 'Already queued' }, { status: 409 });
+      requeue(key);
+    } else return NextResponse.json({ error: 'Bad action' }, { status: 400 });
+  }
+
+  if (body.addSearch) {
+    const query = typeof body.addSearch.query === 'string' ? body.addSearch.query.trim().slice(0, 200) : '';
+    const platform = body.addSearch.platform === 'ios' ? 'ios' : 'web';
+    if (query.length < 2) return NextResponse.json({ error: 'Type a search' }, { status: 400 });
+    if (searches.length >= 24) return NextResponse.json({ error: "This brief has plenty of searches; start a new one" }, { status: 400 });
+    insert = searchItem(newKey(), { query, platform }, now);
+    set.requestedAt = now;
+  }
+
+  if (!Object.keys(set).length && !unset.length && !insert) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+
+  let p = writeClient.patch(id);
+  if (Object.keys(set).length) p = p.set(set);
+  if (unset.length) p = p.unset(unset);
+  if (insert) p = p.setIfMissing({ searches: [] }).append('searches', [insert]);
+  if (stopped) {
+    p = p.setIfMissing({ events: [] }).append('events', [
+      { _key: newKey(), _type: 'mobbinEvent', at: now, text: `You stopped ${stopped} ${stopped === 1 ? 'search' : 'searches'}` },
+    ]);
+  }
+  await p.commit();
+  revalidateTag('mobbin');
+  return NextResponse.json({ ok: true });
+}
+
+/** DELETE → removes the brief and the images of results that weren't saved to the library. */
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { id } = await params;
+  if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
+  const doc = await writeClient.fetch<{ refs: (string | null)[] | null } | null>(
+    `*[_type == "mobbinBrief" && _id == $id][0]{ "refs": results[].image.asset._ref }`,
+    { id },
+  );
+  if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  await writeClient.delete(id);
+  for (const ref of (doc.refs ?? []).filter((r): r is string => Boolean(r))) {
+    const used = await writeClient.fetch<number>(`count(*[references($ref)])`, { ref });
+    if (used === 0) await writeClient.delete(ref).catch(() => {});
+  }
+  revalidateTag('mobbin');
+  return NextResponse.json({ ok: true });
+}
+
+/** POST { text } → a follow-up: Claude plans new searches in the light of the brief; they're queued. */
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'Claude is not configured' }, { status: 503 });
+  const { id } = await params;
+  if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
+  const body = await req.json().catch(() => ({}));
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '';
+  if (text.length < 2) return NextResponse.json({ error: 'Type a follow-up' }, { status: 400 });
+
+  const doc = await writeClient.fetch<{
+    brief: string;
+    platform: string | null;
+    searches: { query: string; platform: string }[] | null;
+  } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, "searches": searches[]{ query, platform } }`, { id });
+  if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const earlier = (doc.searches ?? []).map((s) => ({ query: s.query, platform: (s.platform === 'ios' ? 'ios' : 'web') as 'ios' | 'web' }));
+  if (earlier.length >= 24) return NextResponse.json({ error: 'This brief has plenty of searches; start a new one' }, { status: 400 });
+
+  let plan;
+  try {
+    const platform = doc.platform === 'ios' || doc.platform === 'web' ? doc.platform : 'any';
+    plan = await planBrief(doc.brief, platform, { text, earlier });
+  } catch (e) {
+    if (e instanceof PlanRefusedError) return NextResponse.json({ error: e.message }, { status: 422 });
+    if (e instanceof Anthropic.APIError) {
+      console.error('mobbin follow-up', e.status, e.message);
+      return NextResponse.json({ error: 'Claude could not plan this right now. Try again.' }, { status: 502 });
+    }
+    throw e;
+  }
+
+  const now = new Date().toISOString();
+  const turnKey = newKey();
+  await writeClient
+    .patch(id)
+    .setIfMissing({ turns: [], searches: [] })
+    .append('turns', [{ _key: turnKey, _type: 'mobbinTurn', text, at: now }])
+    .append(
+      'searches',
+      plan.searches.map((s) => ({ ...searchItem(newKey(), s, now), turnKey })),
+    )
+    .set({ requestedAt: now })
+    .commit();
+  revalidateTag('mobbin');
+  return NextResponse.json({ ok: true, turnKey });
+}

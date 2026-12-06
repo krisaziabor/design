@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
     description: str(body.description),
     fileName: str(body.fileName, 300),
     mediaKind: str(body.mediaKind, 20) ?? 'link',
+    addedFrom: body.addedFrom === 'resources' ? 'resources' : null,
     image,
   };
 

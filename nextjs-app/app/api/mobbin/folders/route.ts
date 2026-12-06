@@ -31,12 +31,12 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-/** DELETE { id } → removes the folder; its searches move back to Recent. */
+/** DELETE { id } → removes the folder; its briefs move back to Recent. */
 export async function DELETE(req: NextRequest) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   if (!ID_RE.test(body.id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
-  const ids = await writeClient.fetch<string[]>(`*[_type == "mobbinQuery" && folder._ref == $id]._id`, { id: body.id });
+  const ids = await writeClient.fetch<string[]>(`*[_type == "mobbinBrief" && folder._ref == $id]._id`, { id: body.id });
   const tx = writeClient.transaction();
   for (const q of ids) tx.patch(q, (p) => p.unset(['folder']));
   tx.delete(body.id);

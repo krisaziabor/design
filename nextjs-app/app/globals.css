@@ -34,7 +34,6 @@
   --color-bg: #f8f8f8;
   --color-ink: rgba(0, 0, 0, 0.75);
   --color-muted: rgba(0, 0, 0, 0.45);
-  --color-accent: #8b6b5a;
 }
 
 /*
@@ -295,7 +294,33 @@ html[data-font="hybrid"] {
 .ingest-ellipsis span { animation: ingest-dot 1.2s ease-in-out infinite; }
 .ingest-ellipsis span:nth-child(2) { animation-delay: 0.15s; }
 .ingest-ellipsis span:nth-child(3) { animation-delay: 0.3s; }
+/* Live status text: a light band sweeps across, like a "thinking" line. */
+@keyframes text-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.text-shimmer {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.42) 40%, rgba(0, 0, 0, 0.85) 50%, rgba(0, 0, 0, 0.42) 60%, rgba(0, 0, 0, 0.42) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 1.8s linear infinite;
+}
+@keyframes spin-step {
+  to { transform: rotate(360deg); }
+}
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(0, 0, 0, 0.12);
+  border-top-color: rgba(0, 0, 0, 0.6);
+  animation: spin-step 0.8s linear infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .ingest-border, .ingest-shimmer, .ingest-ellipsis span { animation: none; }
+  .ingest-border, .ingest-shimmer, .ingest-ellipsis span, .spinner { animation: none; }
+  .text-shimmer { animation: none; color: rgba(0, 0, 0, 0.55); background: none; }
   .ingest-border { background: rgba(63, 63, 63, 0.35); }
 }

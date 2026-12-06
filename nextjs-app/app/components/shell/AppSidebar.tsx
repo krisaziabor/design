@@ -1,0 +1,159 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { DURATION, EASE_OUT } from '@/app/lib/motion';
+
+const PAGES = [
+  { href: '/', label: 'Library' },
+  { href: '/resources', label: 'Resources' },
+  { href: '/mobbin', label: 'Mobbin' },
+  { href: '/dictionary', label: 'Dictionary' },
+];
+
+/**
+ * The one sidebar every page shares: off-canvas, closed by default, toggled with the
+ * top-left icon or `[`. Pages first, then whatever the current page adds (Types and
+ * Collections on the Library, groups on Resources…), then Info and sign out.
+ */
+export default function AppSidebar({
+  open,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children?: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            key="scrim"
+            className="fixed inset-0 z-40 bg-black/[0.06]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+            onClick={onClose}
+          />
+          <motion.aside
+            key="sidebar"
+            className="fixed left-0 top-0 bottom-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-hairline bg-off-white text-[14px] leading-[1.4] shadow-[0_0_40px_-12px_rgba(0,0,0,0.15)]"
+            initial={{ x: -24, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -24, opacity: 0 }}
+            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+            aria-label="Navigation"
+          >
+            <div className="flex h-14 shrink-0 items-center justify-between px-5">
+              <span className="font-content italic text-ink">Design library</span>
+              <button type="button" onClick={onClose} className="text-muted transition-colors duration-150 ease-out hover:text-ink" title="Close  [">
+                Close
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 pb-6">
+              <SidebarSection title="Pages">
+                {PAGES.map((p) => {
+                  const active = p.href === '/' ? pathname === '/' : pathname.startsWith(p.href);
+                  return <SidebarItem key={p.href} label={p.label} href={p.href} active={active} onClick={onClose} />;
+                })}
+              </SidebarSection>
+              {children}
+            </nav>
+
+            <div className="flex shrink-0 items-center justify-between border-t border-hairline px-5 py-4 text-muted">
+              <Link href="/info" className="transition-colors duration-150 ease-out hover:text-ink">
+                Info
+              </Link>
+              <form method="post" action="/api/auth/logout">
+                <button type="submit" className="transition-colors duration-150 ease-out hover:text-ink">
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function SidebarSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="mt-4 first:mt-1">
+      <div className="mb-1 flex items-baseline justify-between px-2">
+        <p className="font-content italic text-muted">{title}</p>
+        {action}
+      </div>
+      <ul className="flex flex-col">{children}</ul>
+    </div>
+  );
+}
+
+export function SidebarItem({
+  label,
+  count,
+  active,
+  onClick,
+  href,
+  hover,
+}: {
+  label: string;
+  count?: number;
+  active: boolean;
+  onClick?: () => void;
+  href?: string;
+  hover?: React.HTMLAttributes<HTMLElement>;
+}) {
+  const cls = `flex w-full items-baseline gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
+    active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
+  }`;
+  const inner = (
+    <>
+      <span className="truncate">{label}</span>
+      {count !== undefined && <span className="ml-auto tabular-nums text-black/30">{count}</span>}
+    </>
+  );
+  return (
+    <li>
+      {href ? (
+        <Link href={href} onClick={onClick} className={cls} aria-current={active ? 'page' : undefined} {...hover}>
+          {inner}
+        </Link>
+      ) : (
+        <button type="button" onClick={onClick} className={cls} {...hover}>
+          {inner}
+        </button>
+      )}
+    </li>
+  );
+}
+
+export function SidebarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <rect x="2.5" y="3.5" width="13" height="11" rx="2" stroke="currentColor" />
+      <path d="M6.5 3.5v11" stroke="currentColor" />
+    </svg>
+  );
+}
+
+export function SidebarButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-ml-1.5 rounded-md p-1.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink"
+      aria-label="Open sidebar"
+      title="Sidebar  ["
+    >
+      <SidebarIcon />
+    </button>
+  );
+}

@@ -9,22 +9,22 @@ import { writeClient } from '@/sanity/lib/write-client';
 export const runtime = 'nodejs';
 
 /**
- * POST { queryId, key } → saves one Mobbin result into the library, reusing its image.
+ * POST { briefId, key } → saves one Mobbin result into the library, reusing its image.
  * Mobbin screens are screens from inside a product, so they file as Interfaces
  * (plus the Mobile collection for iOS); change it from the detail panel if needed.
  */
 export async function POST(req: NextRequest) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  if (typeof body.queryId !== 'string' || typeof body.key !== 'string') {
+  if (typeof body.briefId !== 'string' || typeof body.key !== 'string') {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   }
   const q = await writeClient.fetch<{
-    query: string;
+    title: string;
     result: { appName?: string; platform?: string; mobbinUrl?: string; imageRef?: string; saved?: string } | null;
   } | null>(
-    `*[_type == "mobbinQuery" && _id == $id][0]{ query, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
-    { id: body.queryId, key: body.key },
+    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
+    { id: body.briefId, key: body.key },
   );
   if (!q?.result?.imageRef) return NextResponse.json({ error: 'Result not found' }, { status: 404 });
   if (q.result.saved) return NextResponse.json({ id: q.result.saved, existing: true });
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     .create({
       _id: id,
       _type: 'elements',
-      fileName: `${appName} · ${q.query}`.slice(0, 200),
+      fileName: `${appName} · ${q.title}`.slice(0, 200),
       fileType: ext,
       eagleId: `mobbin-${id}`,
       ...(url ? { url } : {}),
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       dateAdded: now,
       dateUpdated: now,
     })
-    .patch(body.queryId, (p) =>
+    .patch(body.briefId, (p) =>
       p.set({ [`results[_key=="${body.key.replace(/[^A-Za-z0-9_-]/g, '')}"].savedElement`]: { _type: 'reference', _ref: id, _weak: true } }),
     )
     .commit();

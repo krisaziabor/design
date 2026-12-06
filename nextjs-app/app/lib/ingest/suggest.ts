@@ -22,6 +22,8 @@ export type SuggestInput = {
   fileName: string | null;
   /** 'image' | 'video' | 'gif' | 'pdf' | 'link' */
   mediaKind: string;
+  /** Set when the designer added this from the Resources page. */
+  addedFrom?: 'resources' | null;
   image: { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' } | null;
 };
 
@@ -130,6 +132,8 @@ export async function suggestFiling(
     input.fileName && `File name: ${input.fileName}`,
     `Saved as: ${input.mediaKind}`,
     input.description && `Description: ${input.description.slice(0, 1200)}`,
+    input.addedFrom === 'resources' &&
+      'Added from the Resources page: the designer most likely means it as a resource. File it under the library only if it is plainly visual reference.',
   ]
     .filter(Boolean)
     .join('\n');
