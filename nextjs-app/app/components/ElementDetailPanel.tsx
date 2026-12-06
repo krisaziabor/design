@@ -25,6 +25,8 @@ interface ElementDetailPanelProps {
   selectedFilter: SelectedFilter;
   onCollapse: () => void;
   onSelectElement: (id: string) => void;
+  /** Fill the container (sheet / overlay variants) instead of the fixed side-panel width. */
+  fill?: boolean;
 }
 
 function buildParamStr(filter: SelectedFilter): string {
@@ -40,6 +42,7 @@ export default function ElementDetailPanel({
   selectedFilter,
   onCollapse,
   onSelectElement,
+  fill = false,
 }: ElementDetailPanelProps) {
   const {
     element,
@@ -63,9 +66,9 @@ export default function ElementDetailPanel({
 
   return (
     <aside
-      className="flex flex-col h-full bg-off-white dark:bg-off-black border-l border-gray-200 dark:border-gray-800 flex-shrink-0 overflow-hidden"
+      className={`flex flex-col h-full bg-off-white dark:bg-off-black flex-shrink-0 overflow-hidden ${fill ? '' : 'border-l border-gray-200 dark:border-gray-800'}`}
       style={{
-        width: PANEL_WIDTH_PX,
+        width: fill ? '100%' : PANEL_WIDTH_PX,
         transition: `width ${PANEL_TRANSITION_MS}ms ease-out`,
       }}
     >

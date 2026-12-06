@@ -7,23 +7,39 @@ import { tileAspect } from './MasonryGrid';
 /** Only the first screenful animates in; the rest just appear (fast > fancy). */
 const ANIMATED_TILES = 24;
 const STAGGER_MS = 14;
+export const CAPTION_PX = 26;
 
+/**
+ * Radius and border strength come from CSS variables set on the grid wrapper
+ * (--tile-radius, --tile-border) so the dials can tune them without re-rendering tiles.
+ */
 function LibraryTile({
   item,
   index,
   selected,
+  cursor,
   pinned,
   canPin,
+  caption,
+  aspect,
   onOpen,
   onTogglePin,
+  onHover,
 }: {
   item: LibraryItem;
   index: number;
   selected: boolean;
+  /** Keyboard cursor is on this tile. */
+  cursor: boolean;
   pinned: boolean;
   canPin: boolean;
+  /** Show the title under the tile. */
+  caption: boolean;
+  /** Fixed aspect (uniform grid); defaults to the media's own. */
+  aspect?: number;
   onOpen: (id: string) => void;
   onTogglePin: (id: string) => void;
+  onHover: (id: string | null) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -34,21 +50,31 @@ function LibraryTile({
   }, []);
   const animate = index < ANIMATED_TILES;
   const isSvg = item.fileType === 'svg';
+  const ring = selected
+    ? 'inset 0 0 0 2px rgba(63,63,63,0.7)'
+    : cursor
+      ? 'inset 0 0 0 1.5px rgba(63,63,63,0.55)'
+      : 'inset 0 0 0 1px rgba(0,0,0,var(--tile-border,0.07))';
 
   return (
     <div
+      data-item-id={item.id}
       className={`group relative min-w-0 [content-visibility:auto] ${animate ? 'animate-tile-in' : ''}`}
       style={animate ? { animationDelay: `${index * STAGGER_MS}ms` } : undefined}
+      onMouseEnter={() => {
+        setHovered(true);
+        onHover(item.id);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        onHover(null);
+      }}
     >
       <button
         type="button"
         onClick={() => onOpen(item.id)}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setHovered(true)}
-        onBlur={() => setHovered(false)}
-        style={{ aspectRatio: tileAspect(item) }}
-        className="relative block w-full overflow-hidden rounded-tile bg-well outline-none"
+        style={{ aspectRatio: aspect ?? tileAspect(item), borderRadius: 'var(--tile-radius, 4px)' }}
+        className="relative block w-full overflow-hidden bg-well outline-none"
         aria-label={item.title}
       >
         {item.thumb ? (
@@ -78,13 +104,18 @@ function LibraryTile({
         {/* Hairline border drawn over the media so it reads on light and dark images alike. */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute inset-0 rounded-tile ring-1 ring-inset transition-shadow duration-150 ease-out ${
-            selected ? 'ring-2 ring-ink/70' : 'ring-black/[0.07] group-focus-visible:ring-ink/50'
-          }`}
+          className="pointer-events-none absolute inset-0 transition-shadow duration-150 ease-out"
+          style={{ borderRadius: 'var(--tile-radius, 4px)', boxShadow: ring }}
         />
       </button>
 
-      {/* Pin: top-right on hover; stays visible once pinned. Titles are hidden by design. */}
+      {caption && (
+        <p className="truncate pt-1.5 text-muted" style={{ height: CAPTION_PX }} title={item.title}>
+          {item.title}
+        </p>
+      )}
+
+      {/* Pin: top-right on hover; stays visible once pinned. */}
       {(pinned || canPin) && (
         <button
           type="button"
@@ -95,7 +126,7 @@ function LibraryTile({
               : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-black/[0.08] bg-off-white/85 text-muted hover:text-ink'
           }`}
           aria-label={pinned ? 'Unpin' : 'Pin to top'}
-          title={pinned ? 'Unpin' : 'Pin to top'}
+          title={pinned ? 'Unpin  p' : 'Pin to top  p'}
         >
           {pinned ? 'Pinned' : 'Pin'}
         </button>

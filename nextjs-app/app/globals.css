@@ -37,6 +37,11 @@
   --color-accent: #8b6b5a;
 }
 
+/* Font experiment: swap the whole UI to the previous sans. */
+html[data-font="sans"] {
+  --font-serif: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+}
+
 /* Easing (Emil Kowalski / animations.dev): enter/exit → ease-out */
 :root {
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -227,4 +232,16 @@
       opacity: 0.88;
     }
   }
+}
+
+/* Recent reel: the active dot fills over the auto-advance interval. */
+@keyframes reel-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Keep keyboard-selected items clear of the sticky header when scrolled into view. */
+[data-item-id] {
+  scroll-margin-top: 168px;
+  scroll-margin-bottom: 24px;
 }

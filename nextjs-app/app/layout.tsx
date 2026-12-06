@@ -3,6 +3,8 @@ import "./globals.css";
 
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
+import localFont from "next/font/local";
+import { SETTINGS_BOOT_SCRIPT } from "@/app/lib/library-settings-boot";
 import { draftMode } from "next/headers";
 import { VisualEditing, toPlainText } from "next-sanity";
 import { Toaster } from "sonner";
@@ -14,6 +16,16 @@ import * as demo from "@/sanity/lib/demo";
 import { sanityFetch } from "@/sanity/lib/live";
 import { settingsQuery } from "@/sanity/lib/queries";
 import { resolveOpenGraphImage } from "@/sanity/lib/utils";
+
+// The previous sans, kept as a switchable alternative to Lector (DialKit / ⌘K → Font).
+const grotesk = localFont({
+  src: [
+    { path: "./fonts/DieGrotesk-A-Regular.woff2", weight: "400" },
+    { path: "./fonts/DieGrotesk-A-Bold.woff2", weight: "700" },
+  ],
+  variable: "--font-grotesk",
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: "Library",
@@ -33,7 +45,10 @@ export default async function RootLayout({
   const { isEnabled: isDraftMode } = await draftMode();
 
   return (
-    <html lang="en" className="bg-off-white">
+    <html lang="en" className={`${grotesk.variable} bg-off-white`} suppressHydrationWarning>
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
+        </head>
         <body>
           {/* The <Toaster> component is responsible for rendering toast notifications used in /app/client-utils.ts and /app/components/DraftModeToast.tsx */}
           <Toaster />

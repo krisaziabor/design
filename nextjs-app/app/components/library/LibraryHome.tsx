@@ -1,18 +1,44 @@
 'use client';
 
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react';
+import { toast } from 'sonner';
 import type { ItemKind, LibraryData, LibraryItem } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import {
+  DETAIL_MODES,
+  FONTS,
+  LABELS,
+  LAYOUTS,
+  TITLE_MODES,
+  cycleSetting,
+  setSettings,
+  useLibrarySettings,
+} from '@/app/lib/library-settings';
+import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
 import ElementDetailPanel from '@/app/components/ElementDetailPanel';
 import LibrarySidebar from './LibrarySidebar';
-import LibraryTile from './LibraryTile';
+import LibraryTile, { CAPTION_PX } from './LibraryTile';
 import MasonryGrid from './MasonryGrid';
+import LibraryList, { hostOf } from './LibraryList';
+import RecentReel from './RecentReel';
+import DetailFloating from './DetailFloating';
+import CursorTooltip from './CursorTooltip';
+import CommandPalette, { type Command } from './CommandPalette';
+import ShortcutsHelp from './ShortcutsHelp';
+
+// DialKit (and its CSS) only loads when the dials are switched on.
+const LibraryDials = dynamic(() => import('./LibraryDials'), { ssr: false });
 
 const MAX_PINS = 5;
 const KIND_ORDER: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
+const REEL_SIZE = 10;
+const GRID_ASPECT = 4 / 3;
+/** After keyboard navigation scrolls the page, ignore the hover events that scrolling causes. */
+const HOVER_AFTER_KEY_MS = 400;
 
 type Filters = {
   category: string | null;
@@ -32,13 +58,22 @@ function readFilters(params: URLSearchParams): Filters {
 
 function isTypingTarget(el: EventTarget | null) {
   const t = el as HTMLElement | null;
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+}
+
+function signOut() {
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = '/api/auth/logout';
+  document.body.appendChild(form);
+  form.submit();
 }
 
 export default function LibraryHome({ data }: { data: LibraryData }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const settings = useLibrarySettings();
 
   const filters = useMemo(() => readFilters(new URLSearchParams(searchParams.toString())), [searchParams]);
   const previewId = searchParams.get('preview');
@@ -46,8 +81,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [cursorId, setCursorId] = useState<string | null>(null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const lastKeyNavAt = useRef(0);
 
   // ── URL-backed filter state ───────────────────────────────
   const setParams = useCallback(
@@ -63,11 +103,20 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [pathname, router, searchParams],
   );
 
-  const selectCategory = (id: string | null) => setParams({ category: id, subcategory: null, project: null });
+  const selectCategory = useCallback(
+    (id: string | null) => setParams({ category: id, subcategory: null, project: null }),
+    [setParams],
+  );
   const selectSubcategory = (id: string | null) => setParams({ subcategory: id });
   const selectProject = (id: string | null) => setParams({ project: id, category: null, subcategory: null });
-  const selectKind = (k: ItemKind | null) => setParams({ kind: k });
-  const openPreview = useCallback((id: string) => setParams({ preview: id }), [setParams]);
+  const selectKind = useCallback((k: ItemKind | null) => setParams({ kind: k }), [setParams]);
+  const openPreview = useCallback(
+    (id: string) => {
+      setCursorId(id);
+      setParams({ preview: id });
+    },
+    [setParams],
+  );
   const closePreview = useCallback(() => setParams({ preview: null }), [setParams]);
 
   // ── Pins ─────────────────────────────────────────────────
@@ -80,7 +129,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   const togglePin = useCallback(
     (id: string) => {
-      const next = pinnedIds.includes(id) ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id].slice(0, MAX_PINS);
+      const isPinned = pinnedIds.includes(id);
+      if (!isPinned && pinnedIds.length >= MAX_PINS) {
+        toast(`You can pin up to ${MAX_PINS} items.`);
+        return;
+      }
+      const next = isPinned ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id];
       const prev = pinnedIds;
       setPinnedIds(next);
       fetch('/api/pins', {
@@ -100,6 +154,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     data.projects.forEach((p) => m.set(p.id, p.name));
     return m;
   }, [data]);
+
+  const byId = useMemo(() => new Map(data.items.map((it) => [it.id, it])), [data.items]);
 
   const haystacks = useMemo(() => {
     const m = new Map<string, string>();
@@ -153,6 +209,19 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     return list;
   }, [baseItems, deferredQuery, filters, haystacks, pinnedIds]);
 
+  // Recent reel: the newest saves (by date, ignoring pins), then everything else as a list.
+  const { reelItems, restItems } = useMemo(() => {
+    if (settings.layout !== 'reel') return { reelItems: [] as LibraryItem[], restItems: visibleItems };
+    const reel = [...visibleItems]
+      .sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''))
+      .slice(0, REEL_SIZE);
+    const ids = new Set(reel.map((it) => it.id));
+    return { reelItems: reel, restItems: visibleItems.filter((it) => !ids.has(it.id)) };
+  }, [settings.layout, visibleItems]);
+
+  /** Items j/k walk through, in on-screen order. */
+  const navItems = settings.layout === 'reel' ? restItems : visibleItems;
+
   const activeSubcategories = useMemo(
     () => (filters.category ? data.subcategories.filter((s) => s.parentId === filters.category && s.count > 0) : []),
     [data.subcategories, filters.category],
@@ -161,33 +230,223 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const activeCategory = data.categories.find((c) => c.id === filters.category) ?? null;
   const activeProject = data.projects.find((p) => p.id === filters.project) ?? null;
 
-  // ── Keyboard: [ sidebar, / search, Esc back out ──────────
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'Escape') {
-        if (document.activeElement === searchRef.current) {
-          if (query) setQuery('');
-          else searchRef.current?.blur();
-          return;
-        }
-        if (sidebarOpen) return setSidebarOpen(false);
-        if (previewId) return closePreview();
+  // ── Item actions ─────────────────────────────────────────
+  /** The item shortcuts act on: open item, else keyboard/hover cursor. */
+  const targetItem = (previewId && byId.get(previewId)) || (cursorId && byId.get(cursorId)) || null;
+
+  const copyImage = useCallback((item: LibraryItem | null) => {
+    if (!item) return toast('Hover or select an item first.');
+    toast.promise(copyImageAsPng(item), {
+      loading: 'Copying image…',
+      success: 'Image copied as PNG',
+      error: (e: unknown) => (e instanceof Error ? e.message : 'Couldn’t copy image'),
+    });
+  }, []);
+
+  const copyLink = useCallback((item: LibraryItem | null) => {
+    if (!item) return toast('Hover or select an item first.');
+    navigator.clipboard
+      .writeText(itemLink(item))
+      .then(() => toast(item.url ? 'Source link copied' : 'Library link copied'))
+      .catch(() => toast('Couldn’t copy link'));
+  }, []);
+
+  const moveCursor = useCallback(
+    (delta: number) => {
+      if (!navItems.length) return;
+      const from = navItems.findIndex((it) => it.id === (previewId ?? cursorId));
+      const nextIndex = from < 0 ? (delta > 0 ? 0 : navItems.length - 1) : Math.min(navItems.length - 1, Math.max(0, from + delta));
+      const next = navItems[nextIndex];
+      lastKeyNavAt.current = performance.now();
+      setCursorId(next.id);
+      if (previewId) setParams({ preview: next.id });
+      requestAnimationFrame(() =>
+        document.querySelector(`[data-item-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' }),
+      );
+    },
+    [cursorId, navItems, previewId, setParams],
+  );
+
+  const onHover = useCallback((id: string | null) => {
+    setHoverId(id);
+    // Hover moves the cursor (so `c` copies what you're pointing at), unless the
+    // "hover" was just the page scrolling under a still mouse during keyboard nav.
+    if (id && performance.now() - lastKeyNavAt.current > HOVER_AFTER_KEY_MS) setCursorId(id);
+  }, []);
+
+  // ── Keyboard ─────────────────────────────────────────────
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      setHelpOpen(false);
+      setPaletteOpen((v) => !v);
+      return;
+    }
+    if (paletteOpen) return;
+    if (helpOpen) {
+      if (e.key === 'Escape' || e.key === '?') {
+        e.preventDefault();
+        setHelpOpen(false);
+      }
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (e.key === 'Escape') {
+      if (document.activeElement === searchRef.current) {
+        if (query) setQuery('');
+        else searchRef.current?.blur();
         return;
       }
-      if (isTypingTarget(e.target)) return;
-      if (e.key === '[') {
-        e.preventDefault();
+      if (sidebarOpen) return setSidebarOpen(false);
+      if (previewId) return closePreview();
+      return;
+    }
+    if (isTypingTarget(e.target)) return;
+
+    const reel = settings.layout === 'reel';
+    switch (e.key) {
+      case '[':
         setSidebarOpen((v) => !v);
-      } else if (e.key === '/') {
-        e.preventDefault();
+        break;
+      case '/':
         searchRef.current?.focus();
         searchRef.current?.select();
-      }
-    };
+        break;
+      case 'j':
+      case 'ArrowDown':
+        moveCursor(1);
+        break;
+      case 'k':
+      case 'ArrowUp':
+        moveCursor(-1);
+        break;
+      case 'ArrowRight':
+        if (reel && !previewId) return; // the reel handles ← →
+        moveCursor(1);
+        break;
+      case 'ArrowLeft':
+        if (reel && !previewId) return;
+        moveCursor(-1);
+        break;
+      case 'Enter':
+      case 'o':
+        if (!cursorId) return;
+        openPreview(cursorId);
+        break;
+      case 'c':
+        copyImage(targetItem);
+        break;
+      case 'C':
+        copyLink(targetItem);
+        break;
+      case 'p':
+        if (!targetItem) return;
+        togglePin(targetItem.id);
+        break;
+      case 'v':
+        toast(`Layout: ${LABELS.layout[cycleSetting('layout')]}`);
+        break;
+      case 't':
+        toast(`Titles: ${LABELS.titles[cycleSetting('titles')]}`);
+        break;
+      case 'd':
+        toast(`Detail: ${LABELS.detail[cycleSetting('detail')]}`);
+        break;
+      case 'f':
+        toast(`Font: ${LABELS.font[cycleSetting('font')]}`);
+        break;
+      case '.':
+        setSettings({ dials: !settings.dials });
+        break;
+      case '?':
+        setHelpOpen(true);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandler.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [closePreview, previewId, query, sidebarOpen]);
+  }, []);
+
+  // ── ⌘K commands ──────────────────────────────────────────
+  const commands = useMemo<Command[]>(() => {
+    if (!paletteOpen) return [];
+    const out: Command[] = [];
+    if (targetItem) {
+      out.push(
+        { id: 'item-copy', group: 'This item', label: 'Copy image as PNG', hint: 'c', run: () => copyImage(targetItem) },
+        { id: 'item-link', group: 'This item', label: 'Copy link', hint: '⇧c', run: () => copyLink(targetItem) },
+        {
+          id: 'item-pin',
+          group: 'This item',
+          label: pinnedIds.includes(targetItem.id) ? 'Unpin' : 'Pin to top',
+          hint: 'p',
+          run: () => togglePin(targetItem.id),
+        },
+      );
+      if (!previewId) out.push({ id: 'item-open', group: 'This item', label: 'Open', hint: '↵', run: () => openPreview(targetItem.id) });
+    }
+    LAYOUTS.forEach((l) =>
+      out.push({ id: `layout-${l}`, group: 'View', label: `Layout: ${LABELS.layout[l]}`, keywords: 'view', checked: settings.layout === l, run: () => setSettings({ layout: l }) }),
+    );
+    TITLE_MODES.forEach((m) =>
+      out.push({ id: `titles-${m}`, group: 'View', label: `Titles: ${LABELS.titles[m]}`, keywords: 'names hover tooltip captions', checked: settings.titles === m, run: () => setSettings({ titles: m }) }),
+    );
+    DETAIL_MODES.forEach((m) =>
+      out.push({ id: `detail-${m}`, group: 'View', label: `Detail view: ${LABELS.detail[m]}`, keywords: 'preview drawer sheet panel', checked: settings.detail === m, run: () => setSettings({ detail: m }) }),
+    );
+    FONTS.forEach((f) =>
+      out.push({ id: `font-${f}`, group: 'View', label: `Font: ${LABELS.font[f]}`, keywords: 'type typeface serif sans', checked: settings.font === f, run: () => setSettings({ font: f }) }),
+    );
+    out.push(
+      { id: 'dials', group: 'View', label: settings.dials ? 'Hide layout dials' : 'Show layout dials', keywords: 'dialkit tune', hint: '.', run: () => setSettings({ dials: !settings.dials }) },
+      { id: 'sidebar', group: 'View', label: 'Toggle sidebar', hint: '[', run: () => setSidebarOpen((v) => !v) },
+      { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
+    );
+    out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.category && !filters.project, run: () => selectCategory(null) });
+    data.categories
+      .filter((c) => c.count > 0)
+      .forEach((c) =>
+        out.push({ id: `cat-${c.id}`, group: 'Filter', label: c.name, keywords: `category ${c.description ?? ''}`, hint: String(c.count), checked: filters.category === c.id, run: () => selectCategory(c.id) }),
+      );
+    KIND_ORDER.forEach((k) =>
+      out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
+    );
+    out.push({ id: 'signout', group: 'Account', label: 'Sign out', run: signOut });
+    for (const it of data.items) {
+      out.push({
+        id: `item-${it.id}`,
+        group: 'Items',
+        label: it.title,
+        keywords: `${it.categoryId ? names.get(it.categoryId) ?? '' : ''} ${hostOf(it.url) ?? ''} ${it.fileType}`,
+        run: () => openPreview(it.id),
+      });
+    }
+    return out;
+  }, [
+    copyImage,
+    copyLink,
+    data,
+    filters.category,
+    filters.kind,
+    filters.project,
+    names,
+    openPreview,
+    paletteOpen,
+    pinnedIds,
+    previewId,
+    selectCategory,
+    selectKind,
+    settings,
+    targetItem,
+    togglePin,
+  ]);
 
   const selectedFilterForPanel = filters.subcategory
     ? ({ type: 'subcategory', id: filters.subcategory } as const)
@@ -197,11 +456,36 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         ? ({ type: 'project', id: filters.project } as const)
         : ({ type: 'all' } as const);
 
-  const filterKey = `${filters.category}|${filters.subcategory}|${filters.project}|${filters.kind}`;
+  const filterKey = `${filters.category}|${filters.subcategory}|${filters.project}|${filters.kind}|${settings.layout}`;
+  const showCaption = settings.titles === 'below';
+  const tooltipText =
+    settings.titles === 'tooltip' && hoverId && settings.layout !== 'list' && !paletteOpen ? byId.get(hoverId)?.title ?? null : null;
+  const sheetOpen = !!previewId && settings.detail === 'sheet';
+
+  const renderTile = (it: LibraryItem, i: number, aspect?: number) => (
+    <LibraryTile
+      item={it}
+      index={i}
+      selected={previewId === it.id}
+      cursor={cursorId === it.id}
+      pinned={pinnedIds.includes(it.id)}
+      canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
+      caption={showCaption}
+      aspect={aspect}
+      onOpen={openPreview}
+      onTogglePin={togglePin}
+      onHover={onHover}
+    />
+  );
+
+  const tileVars = {
+    '--tile-radius': `${settings.radius}px`,
+    '--tile-border': String(settings.border),
+  } as React.CSSProperties;
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="flex h-dvh overflow-hidden bg-off-white text-ink text-[14px] leading-[1.4]">
+    <div className="flex h-dvh overflow-hidden bg-off-white text-ink text-[14px] leading-[1.4]" style={tileVars}>
       <LibrarySidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -245,6 +529,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="hidden sm:block h-7 px-2 rounded-box border border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16] transition-colors duration-150 ease-out"
+              title="Command menu"
+            >
+              ⌘K
+            </button>
           </div>
 
           {/* Filters */}
@@ -276,7 +568,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                     active={filters.kind === k}
                     onClick={() => selectKind(filters.kind === k ? null : k)}
                     group="kind"
-                    small
                   />
                 ))}
                 {activeSubcategories.length > 0 && <span className="mx-1 h-3 w-px bg-hairline shrink-0" aria-hidden />}
@@ -288,7 +579,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                     active={filters.subcategory === s.id}
                     onClick={() => selectSubcategory(filters.subcategory === s.id ? null : s.id)}
                     group="sub"
-                    small
                   />
                 ))}
               </ChipRow>
@@ -299,8 +589,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           </LayoutGroup>
         </div>
 
-        {/* Grid */}
-        <div className="px-4 md:px-6 pt-2 pb-16">
+        {/* Items */}
+        <div className="px-4 md:px-6 pt-2 pb-16" style={sheetOpen ? { paddingBottom: '58vh' } : undefined}>
           {visibleItems.length === 0 ? (
             <div className="py-24 text-center text-muted">
               Nothing here{query ? <> for “{query}”</> : null}.
@@ -312,44 +602,105 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               animate={{ opacity: 1 }}
               transition={{ duration: DURATION.fast, ease: EASE_OUT }}
             >
-              <MasonryGrid
-                items={visibleItems}
-                renderItem={(it, i) => (
-                  <LibraryTile
-                    item={it}
-                    index={i}
-                    selected={previewId === it.id}
-                    pinned={pinnedIds.includes(it.id)}
-                    canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
+              {settings.layout === 'masonry' && (
+                <MasonryGrid
+                  items={visibleItems}
+                  minColumnWidth={settings.columnWidth}
+                  gap={settings.gap}
+                  captionPx={showCaption ? CAPTION_PX : 0}
+                  renderItem={(it, i) => renderTile(it, i)}
+                />
+              )}
+
+              {settings.layout === 'grid' && (
+                <div
+                  className="grid"
+                  style={{
+                    gridTemplateColumns: `repeat(auto-fill, minmax(${settings.columnWidth}px, 1fr))`,
+                    gap: settings.gap,
+                  }}
+                >
+                  {visibleItems.map((it, i) => (
+                    <React.Fragment key={it.id}>{renderTile(it, i, GRID_ASPECT)}</React.Fragment>
+                  ))}
+                </div>
+              )}
+
+              {settings.layout === 'list' && (
+                <LibraryList
+                  items={visibleItems}
+                  names={names}
+                  selectedId={previewId}
+                  cursorId={cursorId}
+                  onOpen={openPreview}
+                  onHover={onHover}
+                />
+              )}
+
+              {settings.layout === 'reel' && (
+                <>
+                  <RecentReel
+                    items={reelItems}
+                    names={names}
+                    seconds={settings.reelSeconds}
+                    keyboardActive={!previewId && !paletteOpen && !helpOpen}
                     onOpen={openPreview}
-                    onTogglePin={togglePin}
                   />
-                )}
-              />
+                  {restItems.length > 0 && (
+                    <>
+                      <p className="mb-2 italic text-muted">Earlier</p>
+                      <LibraryList
+                        items={restItems}
+                        names={names}
+                        selectedId={previewId}
+                        cursorId={cursorId}
+                        onOpen={openPreview}
+                        onHover={onHover}
+                      />
+                    </>
+                  )}
+                </>
+              )}
             </motion.div>
           )}
         </div>
       </main>
 
-      <AnimatePresence initial={false}>
-        {previewId && (
-          <motion.div
-            key="panel"
-            className="hidden md:flex h-full"
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 12 }}
-            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-          >
-            <ElementDetailPanel
-              elementId={previewId}
-              selectedFilter={selectedFilterForPanel}
-              onCollapse={closePreview}
-              onSelectElement={openPreview}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {settings.detail === 'panel' && (
+        <AnimatePresence initial={false}>
+          {previewId && (
+            <motion.div
+              key="panel"
+              className="hidden md:flex h-full"
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 12 }}
+              transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+            >
+              <ElementDetailPanel
+                elementId={previewId}
+                selectedFilter={selectedFilterForPanel}
+                onCollapse={closePreview}
+                onSelectElement={openPreview}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+      {settings.detail !== 'panel' && (
+        <DetailFloating
+          mode={settings.detail}
+          previewId={previewId}
+          selectedFilter={selectedFilterForPanel}
+          onClose={closePreview}
+          onSelect={openPreview}
+        />
+      )}
+
+      <CursorTooltip text={tooltipText} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} searchOnly={['Items']} />
+      <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+      {settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>
   );
@@ -381,7 +732,6 @@ function Chip({
   onClick: () => void;
   group: string;
   title?: string;
-  small?: boolean;
   dismissible?: boolean;
 }) {
   return (
