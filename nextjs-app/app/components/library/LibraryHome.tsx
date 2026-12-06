@@ -9,6 +9,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import ElementDetailPanel from '@/app/components/ElementDetailPanel';
 import LibrarySidebar from './LibrarySidebar';
 import LibraryTile from './LibraryTile';
+import MasonryGrid from './MasonryGrid';
 
 const MAX_PINS = 5;
 const KIND_ORDER: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
@@ -200,7 +201,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="flex h-dvh overflow-hidden bg-off-white text-ink">
+    <div className="flex h-dvh overflow-hidden bg-off-white text-ink text-[14px] leading-[1.4]">
       <LibrarySidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -238,17 +239,17 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 placeholder="Search"
                 spellCheck={false}
                 autoComplete="off"
-                className="w-full max-w-md bg-transparent text-[15px] placeholder:text-muted focus:outline-none"
+                className="w-full max-w-md bg-transparent placeholder:text-muted focus:outline-none"
               />
             </label>
-            <span className="hidden sm:block text-[13px] text-muted tabular-nums whitespace-nowrap">
+            <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
           </div>
 
           {/* Filters */}
           <LayoutGroup>
-            <div className="px-4 md:px-6 pb-2 flex flex-col gap-1">
+            <div className="px-4 md:px-6 pb-3 flex flex-col gap-2">
               <ChipRow>
                 <Chip label="All" count={data.items.length} active={!filters.category && !filters.project} onClick={() => selectCategory(null)} group="cat" />
                 {activeProject && <Chip label={activeProject.name} count={activeProject.count} active onClick={() => selectProject(null)} group="cat" dismissible />}
@@ -292,7 +293,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 ))}
               </ChipRow>
               {activeCategory?.description && (
-                <p className="text-[13px] text-muted italic max-w-2xl">{activeCategory.description}</p>
+                <p className="text-muted italic max-w-2xl pt-1">{activeCategory.description}</p>
               )}
             </div>
           </LayoutGroup>
@@ -301,7 +302,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         {/* Grid */}
         <div className="px-4 md:px-6 pt-2 pb-16">
           {visibleItems.length === 0 ? (
-            <div className="py-24 text-center text-[15px] text-muted">
+            <div className="py-24 text-center text-muted">
               Nothing here{query ? <> for “{query}”</> : null}.
             </div>
           ) : (
@@ -310,20 +311,21 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-              className="grid gap-x-3 gap-y-5 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"
             >
-              {visibleItems.map((it, i) => (
-                <LibraryTile
-                  key={it.id}
-                  item={it}
-                  index={i}
-                  selected={previewId === it.id}
-                  pinned={pinnedIds.includes(it.id)}
-                  canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
-                  onOpen={openPreview}
-                  onTogglePin={togglePin}
-                />
-              ))}
+              <MasonryGrid
+                items={visibleItems}
+                renderItem={(it, i) => (
+                  <LibraryTile
+                    item={it}
+                    index={i}
+                    selected={previewId === it.id}
+                    pinned={pinnedIds.includes(it.id)}
+                    canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
+                    onOpen={openPreview}
+                    onTogglePin={togglePin}
+                  />
+                )}
+              />
             </motion.div>
           )}
         </div>
@@ -357,12 +359,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
 function ChipRow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="-mx-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
+    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
       {children}
     </div>
   );
 }
 
+/** Pill filter: faint fill at rest, solid ink when active (the fill slides between pills). */
 function Chip({
   label,
   count,
@@ -370,7 +373,6 @@ function Chip({
   onClick,
   group,
   title,
-  small,
   dismissible,
 }: {
   label: string;
@@ -388,21 +390,23 @@ function Chip({
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`relative shrink-0 whitespace-nowrap rounded-full px-2.5 ${small ? 'py-0.5 text-[13px]' : 'py-1 text-[15px]'} transition-colors duration-150 ease-out ${
-        active ? 'text-ink' : 'text-muted hover:text-ink'
+      className={`relative shrink-0 h-7 whitespace-nowrap rounded-full px-3 transition-colors duration-150 ease-out ${
+        active ? 'text-off-white' : 'bg-black/[0.05] text-muted hover:bg-black/[0.08] hover:text-ink'
       }`}
     >
       {active && (
         <motion.span
           layoutId={`chip-${group}`}
-          className="absolute inset-0 rounded-full bg-off-white-dark"
+          className="absolute inset-0 rounded-full bg-ink"
           transition={{ duration: DURATION.standard, ease: EASE_OUT }}
         />
       )}
       <span className="relative">
         {label}
-        {typeof count === 'number' && <span className="ml-1 text-muted tabular-nums text-[0.85em]">{count}</span>}
-        {dismissible && <span className="ml-1 text-muted">×</span>}
+        {typeof count === 'number' && (
+          <span className={`ml-1.5 tabular-nums ${active ? 'text-off-white/60' : 'text-black/30'}`}>{count}</span>
+        )}
+        {dismissible && <span className="ml-1.5 text-off-white/60">×</span>}
       </span>
     </button>
   );

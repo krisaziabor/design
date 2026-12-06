@@ -41,7 +41,7 @@ export default function LibrarySidebar({
           />
           <motion.aside
             key="sidebar"
-            className="fixed left-0 top-0 bottom-0 z-50 w-[280px] max-w-[85vw] flex flex-col bg-off-white border-r border-hairline shadow-[0_0_40px_-12px_rgba(0,0,0,0.15)]"
+            className="fixed left-0 top-0 bottom-0 z-50 text-[14px] leading-[1.4] w-[280px] max-w-[85vw] flex flex-col bg-off-white border-r border-hairline shadow-[0_0_40px_-12px_rgba(0,0,0,0.15)]"
             initial={{ x: -24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -24, opacity: 0 }}
@@ -49,18 +49,18 @@ export default function LibrarySidebar({
             aria-label="Library navigation"
           >
             <div className="flex items-center justify-between px-5 h-14 shrink-0">
-              <span className="text-[15px] text-ink">Library</span>
+              <span className="text-ink">Library</span>
               <button
                 type="button"
                 onClick={onClose}
-                className="text-[13px] text-muted hover:text-ink transition-colors duration-150 ease-out"
+                className="text-muted hover:text-ink transition-colors duration-150 ease-out"
                 title="Close  ["
               >
                 Close
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 pb-6 text-[15px]">
+            <nav className="flex-1 overflow-y-auto px-3 pb-6">
               <Section title="Categories">
                 <Item label="All" count={data.items.length} active={!filters.category && !filters.project} onClick={() => onSelectCategory(null)} />
                 {data.categories
@@ -88,7 +88,7 @@ export default function LibrarySidebar({
               )}
             </nav>
 
-            <div className="flex items-center justify-between px-5 py-4 border-t border-hairline text-[13px] text-muted shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 border-t border-hairline text-muted shrink-0">
               <Link href="/info" className="hover:text-ink transition-colors duration-150 ease-out">
                 Info
               </Link>
@@ -108,7 +108,7 @@ export default function LibrarySidebar({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-4 first:mt-1">
-      <p className="px-2 mb-1 text-[12px] text-muted italic">{title}</p>
+      <p className="px-2 mb-1 text-muted italic">{title}</p>
       <ul className="flex flex-col">{children}</ul>
     </div>
   );
@@ -133,12 +133,12 @@ function Item({
         type="button"
         onClick={onClick}
         title={hint}
-        className={`w-full flex items-baseline gap-2 rounded-md px-2 py-1 text-left transition-colors duration-150 ease-out ${
-          active ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
+        className={`w-full flex items-baseline gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
+          active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
         }`}
       >
         <span className="truncate">{label}</span>
-        <span className="ml-auto text-[12px] text-muted tabular-nums">{count}</span>
+        <span className="ml-auto text-black/30 tabular-nums">{count}</span>
       </button>
     </li>
   );

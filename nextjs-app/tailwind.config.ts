@@ -11,6 +11,11 @@ export default {
       padding: "2rem",
     },
     extend: {
+      borderRadius: {
+        // Straight boxes with the slightest rounding.
+        tile: '4px',
+        box: '4px',
+      },
       boxShadow: {
         layer: "0 35px 60px -15px rgba(0, 0, 0, 0.3)",
       },
@@ -26,6 +31,7 @@ export default {
         muted: '#8C8C8C',
         hairline: '#E4E4E4',
         accent: '#8B6B5A',
+        well: '#EFEFEF', // empty media / card fill
         'default-dark': '#808080',   // light grey
         'selected-dark': '#ffffff',  // white
         cyan: {
