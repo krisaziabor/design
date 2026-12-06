@@ -75,7 +75,7 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
       <span className="text-xs text-selected-dark dark:text-selected-light">{totalElements}</span>
     </>;
   } else {
-    peekText = <span>Constellating Library</span>;
+    peekText = <span>Library</span>;
   }
 
   // Group subcategories by parentCategory._id

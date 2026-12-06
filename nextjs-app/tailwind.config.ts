@@ -2,6 +2,8 @@ import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
 
 export default {
+  // Light-only for now: `dark:` variants apply only with an explicit .dark class (never set).
+  darkMode: "class",
   content: ["./app/**/*.{ts,tsx}", "./sanity/**/*.{ts,tsx}"],
   theme: {
     container: {
@@ -16,10 +18,14 @@ export default {
         black: "#0d0e12",
         white: "#fff",
         'off-black': '#121214',
-        'default-light': '#808080', // light grey
-        'off-white': '#F6F6F6', // off white
-        'off-white-dark': '#E6E6E6', // off white dark
-        'selected-light': '#000000', // black
+        'default-light': '#8C8C8C', // metadata grey
+        'off-white': '#F8F8F8', // page background (krisaziabor.com)
+        'off-white-dark': '#ECECEC', // hover / wells
+        'selected-light': '#3F3F3F', // primary text (~75% black on #F8F8F8)
+        ink: '#3F3F3F',
+        muted: '#8C8C8C',
+        hairline: '#E4E4E4',
+        accent: '#8B6B5A',
         'default-dark': '#808080',   // light grey
         'selected-dark': '#ffffff',  // white
         cyan: {
@@ -103,7 +109,11 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)"],
+        sans: ["var(--font-serif)"],
+        serif: ["var(--font-serif)"],
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(0.215, 0.61, 0.355, 1)",
       },
     },
   },
