@@ -38,6 +38,7 @@ export default function FilingEditor({
   onCollectionCreated,
   idPrefix,
   disabled,
+  rows,
 }: {
   value: Filing;
   onChange: (next: Filing) => void;
@@ -47,6 +48,8 @@ export default function FilingEditor({
   /** Unique per editor so the sliding highlight doesn't jump between editors. */
   idPrefix: string;
   disabled?: boolean;
+  /** Label each tier on its left (the detail view's property list) instead of stacking them bare. */
+  rows?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const addBtnRef = useRef<HTMLButtonElement>(null);
@@ -57,9 +60,14 @@ export default function FilingEditor({
 
   return (
     <LayoutGroup id={idPrefix}>
-      <div className={`flex flex-col gap-2 ${disabled ? 'pointer-events-none opacity-60' : ''}`}>
+      <div className={`flex flex-col ${rows ? 'gap-2.5' : 'gap-2'} ${disabled ? 'pointer-events-none opacity-60' : ''}`}>
         {/* Tier 1: where it lives */}
-        <div role="radiogroup" aria-label="Section" className="relative grid grid-cols-2 p-0.5 rounded-[5px] bg-off-white-dark">
+        <Field rows={rows} label="Section" tall>
+        <div
+          role="radiogroup"
+          aria-label="Section"
+          className={`relative grid grid-cols-2 p-0.5 rounded-[5px] bg-off-white-dark ${rows ? 'w-[188px]' : ''}`}
+        >
           {(['library', 'resources'] as const).map((sec) => {
             const on = value.section === sec;
             return (
@@ -75,7 +83,7 @@ export default function FilingEditor({
                     resourceGroup: sec === 'resources' ? value.resourceGroup ?? 'Reading' : value.resourceGroup,
                   })
                 }
-                className={`relative h-7 rounded-box transition-colors duration-150 ease-out ${
+                className={`relative ${rows ? 'h-6' : 'h-7'} rounded-box transition-colors duration-150 ease-out ${
                   on ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
@@ -91,9 +99,11 @@ export default function FilingEditor({
             );
           })}
         </div>
+        </Field>
 
         {/* Tier 2: the Type, or the Resources group. Both sets share one grid cell, so the
             editor keeps the height of the taller set and nothing around it moves on switch. */}
+        <Field rows={rows} label={isResources ? 'Group' : 'Type'}>
         <div className="grid">
           {(['library', 'resources'] as const).map((sec) => {
             const on = value.section === sec;
@@ -130,8 +140,10 @@ export default function FilingEditor({
             );
           })}
         </div>
+        </Field>
 
         {/* Tier 3: Collections */}
+        <Field rows={rows} label="Collections">
         <div className="flex flex-wrap items-center gap-1">
           <AnimatePresence initial={false} mode="popLayout">
             {selected.map((c) => (
@@ -161,7 +173,7 @@ export default function FilingEditor({
             aria-expanded={adding}
             className="h-6 px-1.5 rounded-box text-muted hover:text-ink transition-colors duration-150 ease-out"
           >
-            + Collection
+            {rows ? 'Add…' : '+ Collection'}
           </button>
         </div>
 
@@ -181,8 +193,31 @@ export default function FilingEditor({
             />
           )}
         </AnimatePresence>
+        </Field>
       </div>
     </LayoutGroup>
+  );
+}
+
+/** One labelled row of the property list; a bare passthrough when stacked. */
+export function Field({
+  rows = true,
+  label,
+  tall,
+  children,
+}: {
+  rows?: boolean;
+  label: string;
+  /** Match a 28px control instead of 24px chips. */
+  tall?: boolean;
+  children: React.ReactNode;
+}) {
+  if (!rows) return <>{children}</>;
+  return (
+    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-start gap-3">
+      <span className={`${tall ? 'leading-7' : 'leading-6'} truncate text-muted`}>{label}</span>
+      <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
+    </div>
   );
 }
 

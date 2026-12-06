@@ -26,12 +26,22 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
     ],
   },
   {
+    group: 'Item open',
+    keys: [
+      ['↵', 'Full page'],
+      ['o', 'Open source'],
+      ['e', 'Edit title and filing'],
+      ['n', 'Add a note'],
+      ['space  m', 'Video: play / pause, mute'],
+      ['j  k', 'Previous / next in this view'],
+    ],
+  },
+  {
     group: 'View',
     keys: [
       ['⌘ k', 'Command menu'],
       ['v', 'Cycle layout'],
       ['t', 'Cycle titles'],
-      ['d', 'Cycle detail view'],
       ['f', 'Cycle font'],
       ['.', 'Layout dials'],
       ['?', 'This list'],

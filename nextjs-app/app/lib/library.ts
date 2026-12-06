@@ -39,11 +39,12 @@ const RASTER = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
 const VIDEO = new Set(['mp4', 'mov', 'webm']);
 
 /** image-<hash>-<w>x<h>-<ext> → /media/images/<hash>-<w>x<h>.<ext> (+ aspect) */
-function imageRefToMedia(ref?: string | null): { src: string; aspect: number } | null {
+function imageRefToMedia(ref?: string | null): { src: string; original: string; aspect: number } | null {
   const m = ref?.match(/^image-([A-Za-z0-9]+)-(\d+)x(\d+)-([a-z0-9]+)$/);
   if (!m) return null;
   const [, hash, w, h, ext] = m;
-  return { src: `/media/images/${hash}-${w}x${h}.${ext}?${THUMB_PARAMS}`, aspect: Number(w) / Number(h) };
+  const original = `/media/images/${hash}-${w}x${h}.${ext}`;
+  return { src: `${original}?${THUMB_PARAMS}`, original, aspect: Number(w) / Number(h) };
 }
 
 /** file-<hash>-<ext> → /media/files/<hash>.<ext> */
@@ -91,6 +92,9 @@ function toItem(r: any): LibraryItem {
     url: r.url || null,
     thumb,
     resizable: Boolean(image),
+    image: image?.original ?? null,
+    file,
+    caption: r.caption || null,
     video: VIDEO.has(fileType) ? file : null,
     aspect: image?.aspect ?? null,
     typeId: r.typeId || null,

@@ -7,10 +7,12 @@ import { SESSION_COOKIE, verifySession } from '@/app/lib/auth/session';
  */
 const PUBLIC_PATHS = new Set(['/signin', '/api/auth/login', '/robots.txt']);
 
-function withPrivacyHeaders(res: NextResponse) {
+function withPrivacyHeaders(res: NextResponse, pathname = '') {
   res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.headers.set('Referrer-Policy', 'no-referrer');
-  res.headers.set('X-Frame-Options', 'DENY');
+  // The detail view embeds the library's own PDFs; nothing else may be framed, even by us.
+  const ownPdf = pathname.startsWith('/media/files/') && pathname.endsWith('.pdf');
+  res.headers.set('X-Frame-Options', ownPdf ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('X-Content-Type-Options', 'nosniff');
   return res;
 }
@@ -35,7 +37,7 @@ export async function middleware(req: NextRequest) {
     if (!pathname.startsWith('/media/')) {
       res.headers.set('Cache-Control', 'private, no-store');
     }
-    return withPrivacyHeaders(res);
+    return withPrivacyHeaders(res, pathname);
   }
 
   if (pathname.startsWith('/api/')) {

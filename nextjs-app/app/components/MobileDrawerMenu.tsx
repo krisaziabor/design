@@ -51,8 +51,6 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
   const isHome = pathname === '/';
   const isProject = pathname.startsWith('/projects/');
   const isElement = pathname.startsWith('/elements/');
-  const isInfo = pathname === '/info';
-  const isColophon = pathname === '/colophon';
   const isSignin = pathname === '/signin';
   const isSearch = pathname === '/search';
   if (
@@ -275,8 +273,6 @@ export default function MobileDrawerMenu({ selected, onSelect }: {
           <div className="my-4 border-t border-gray-800 dark:border-gray-200" />
           {/* Bottom links */}
           <div className="flex flex-col gap-2 px-4 pb-6">
-            <Link href="/info" className="text-left text-sm text-default-light dark:text-default-dark">Information</Link>
-            <Link href="/colophon" className="text-left text-sm text-default-light dark:text-default-dark">Colophon</Link>
             <form method="post" action="/api/auth/logout">
               <button type="submit" className="text-left text-sm text-default-light dark:text-default-dark">Sign out</button>
             </form>

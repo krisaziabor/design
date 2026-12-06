@@ -16,7 +16,7 @@ const PAGES = [
 /**
  * The one sidebar every page shares: off-canvas, closed by default, toggled with the
  * top-left icon or `[`. Pages first, then whatever the current page adds (Types and
- * Collections on the Library, groups on Resources…), then Info and sign out.
+ * Collections on the Library, groups on Resources…), then the credit and sign out.
  */
 export default function AppSidebar({
   open,
@@ -51,7 +51,7 @@ export default function AppSidebar({
             aria-label="Navigation"
           >
             <div className="flex h-14 shrink-0 items-center justify-between px-5">
-              <span className="font-content italic text-ink">Design library</span>
+              <span className="font-content italic text-ink">Design Library</span>
               <button type="button" onClick={onClose} className="text-muted transition-colors duration-150 ease-out hover:text-ink" title="Close  [">
                 Close
               </button>
@@ -68,9 +68,7 @@ export default function AppSidebar({
             </nav>
 
             <div className="flex shrink-0 items-center justify-between border-t border-hairline px-5 py-4 text-muted">
-              <Link href="/info" className="transition-colors duration-150 ease-out hover:text-ink">
-                Info
-              </Link>
+              <span className="font-content italic">Atteh Kojo</span>
               <form method="post" action="/api/auth/logout">
                 <button type="submit" className="transition-colors duration-150 ease-out hover:text-ink">
                   Sign out

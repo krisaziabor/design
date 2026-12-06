@@ -10,6 +10,20 @@ export const runtime = 'nodejs';
 
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
+/** GET an item's notes (stored as `comments` on the element), newest first. */
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { id } = await params;
+  if (!ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
+  const doc = await writeClient.fetch<{ notes: { key: string; text: string; at: string | null }[] } | null>(
+    `*[_type == "elements" && _id == $id][0]{ "notes": coalesce(comments[defined(text)]{ "key": _key, text, "at": dateAdded }, []) }`,
+    { id },
+  );
+  if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const notes = [...doc.notes].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+  return NextResponse.json({ notes }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** PATCH an item's filing: { typeId?, collectionIds?, section?, resourceGroup?, title? } */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

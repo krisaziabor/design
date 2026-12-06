@@ -9,7 +9,6 @@ import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/ap
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import {
-  DETAIL_MODES,
   FONTS,
   LABELS,
   LAYOUTS,
@@ -19,14 +18,14 @@ import {
   useLibrarySettings,
 } from '@/app/lib/library-settings';
 import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
-import ElementDetailPanel from '@/app/components/ElementDetailPanel';
+import ElementView, { NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/components/element/ElementView';
+import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
 import LibraryTile, { CAPTION_PX } from './LibraryTile';
 import MasonryGrid from './MasonryGrid';
 import LibraryList, { hostOf } from './LibraryList';
 import RecentReel from './RecentReel';
-import DetailFloating from './DetailFloating';
 import CursorTooltip from './CursorTooltip';
 import CommandPalette, { type Command } from './CommandPalette';
 import ShortcutsHelp from './ShortcutsHelp';
@@ -111,15 +110,18 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   // ── URL-backed filter state ───────────────────────────────
   const setParams = useCallback(
     (patch: Record<string, string | null>) => {
-      const params = new URLSearchParams(searchParams.toString());
+      // Read the live URL, so two updates in one tick don't overwrite each other.
+      const params = new URLSearchParams(window.location.search);
       for (const [k, v] of Object.entries(patch)) {
         if (v) params.set(k, v);
         else params.delete(k);
       }
       const qs = params.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      // Filters and the open item are all client-side: update the URL without asking the
+      // server to re-render the Library (Next keeps useSearchParams in sync with this).
+      window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname);
     },
-    [pathname, router, searchParams],
+    [pathname],
   );
 
   const selectType = useCallback((slug: string | null) => setParams({ type: slug }), [setParams]);
@@ -133,6 +135,19 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [setParams],
   );
   const closePreview = useCallback(() => setParams({ preview: null }), [setParams]);
+  /** The full page keeps the filters, so its prev/next walks the same list. */
+  const fullPageHref = useCallback(
+    (id: string) => {
+      const params = new URLSearchParams();
+      for (const k of ['type', 'collection', 'kind']) {
+        const v = searchParams.get(k);
+        if (v) params.set(k, v);
+      }
+      const qs = params.toString();
+      return `/elements/${id}${qs ? `?${qs}` : ''}`;
+    },
+    [searchParams],
+  );
 
   // ── Pins ─────────────────────────────────────────────────
   useEffect(() => {
@@ -261,10 +276,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   const moveCursor = useCallback(
     (delta: number) => {
-      if (!navItems.length) return;
-      const from = navItems.findIndex((it) => it.id === (previewId ?? cursorId));
-      const nextIndex = from < 0 ? (delta > 0 ? 0 : navItems.length - 1) : Math.min(navItems.length - 1, Math.max(0, from + delta));
-      const next = navItems[nextIndex];
+      // With an item open, walk everything on screen (the reel included), in order.
+      const list = previewId ? visibleItems : navItems;
+      if (!list.length) return;
+      const from = list.findIndex((it) => it.id === (previewId ?? cursorId));
+      const nextIndex = from < 0 ? (delta > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, from + delta));
+      const next = list[nextIndex];
       lastKeyNavAt.current = performance.now();
       setCursorId(next.id);
       if (previewId) setParams({ preview: next.id });
@@ -272,7 +289,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         document.querySelector(`[data-item-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' }),
       );
     },
-    [cursorId, navItems, previewId, setParams],
+    [cursorId, navItems, previewId, setParams, visibleItems],
   );
 
   const onHover = useCallback((id: string | null) => {
@@ -346,9 +363,26 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         moveCursor(-1);
         break;
       case 'Enter':
-      case 'o':
+        if (previewId) {
+          router.push(fullPageHref(previewId));
+          break;
+        }
         if (!cursorId) return;
         openPreview(cursorId);
+        break;
+      case 'o':
+        if (previewId) {
+          const url = byId.get(previewId)?.url;
+          if (!url) return;
+          window.open(url, '_blank', 'noopener,noreferrer');
+          break;
+        }
+        if (!cursorId) return;
+        openPreview(cursorId);
+        break;
+      case 'n':
+        if (!previewId) return;
+        document.getElementById(NOTE_INPUT_ID)?.focus();
         break;
       case 'c':
         copyImage(targetItem);
@@ -365,9 +399,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         break;
       case 't':
         toast(`Titles: ${LABELS.titles[cycleSetting('titles')]}`);
-        break;
-      case 'd':
-        toast(`Detail: ${LABELS.detail[cycleSetting('detail')]}`);
         break;
       case 'f':
         toast(`Font: ${LABELS.font[cycleSetting('font')]}`);
@@ -477,9 +508,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     TITLE_MODES.forEach((m) =>
       out.push({ id: `titles-${m}`, group: 'View', label: `Titles: ${LABELS.titles[m]}`, keywords: 'names hover tooltip captions', checked: settings.titles === m, run: () => setSettings({ titles: m }) }),
     );
-    DETAIL_MODES.forEach((m) =>
-      out.push({ id: `detail-${m}`, group: 'View', label: `Detail view: ${LABELS.detail[m]}`, keywords: 'preview drawer sheet panel', checked: settings.detail === m, run: () => setSettings({ detail: m }) }),
-    );
     FONTS.forEach((f) =>
       out.push({ id: `font-${f}`, group: 'View', label: `Font: ${LABELS.font[f]}`, keywords: 'type typeface serif sans', checked: settings.font === f, run: () => setSettings({ font: f }) }),
     );
@@ -539,9 +567,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     togglePin,
   ]);
 
-  // The detail panel's prev/next still walks the whole library.
-  const selectedFilterForPanel = { type: 'all' } as const;
-
   const previewItem = previewId ? byId.get(previewId) : undefined;
   const filingNode = previewItem ? (
     <ItemFiling
@@ -560,7 +585,23 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const showCaption = settings.titles === 'below';
   const tooltipText =
     settings.titles === 'tooltip' && hoverId && settings.layout !== 'list' && !paletteOpen ? byId.get(hoverId)?.title ?? null : null;
-  const sheetOpen = !!previewId && settings.detail === 'sheet';
+
+  // ── Detail view ──────────────────────────────────────────
+  const previewIndex = previewId ? visibleItems.findIndex((it) => it.id === previewId) : -1;
+  const positionLabel =
+    [activeType?.name, activeCollection?.name, filters.kind ? KIND_LABELS[filters.kind] : null, deferredQuery.trim() ? `“${deferredQuery.trim()}”` : null]
+      .filter(Boolean)
+      .join(' · ') || null;
+  // Warm the large stills you're likely to open next: either side of the open item, else what you're pointing at.
+  usePreloadStills(
+    previewIndex >= 0
+      ? [visibleItems[previewIndex + 1], visibleItems[previewIndex - 1], visibleItems[previewIndex + 2]]
+      : [hoverId ? byId.get(hoverId) : cursorId ? byId.get(cursorId) : null],
+  );
+  const related = useMemo(
+    () => (previewItem ? relatedFor(previewItem, data.items, allCollections) : []),
+    [previewItem, data.items, allCollections],
+  );
 
   const renderTile = (it: LibraryItem, i: number, aspect?: number) => (
     <LibraryTile
@@ -719,7 +760,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         </div>
 
         {/* Items */}
-        <div className="px-4 md:px-6 pt-2 pb-16" style={sheetOpen ? { paddingBottom: '58vh' } : undefined}>
+        <div className="px-4 md:px-6 pt-2 pb-16">
           {visibleItems.length === 0 ? (
             <div className="py-24 text-center text-muted">
               Nothing here{query ? <> for “{query}”</> : null}.
@@ -795,38 +836,25 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         </div>
       </main>
 
-      {settings.detail === 'panel' && (
-        <AnimatePresence initial={false}>
-          {previewId && (
-            <motion.div
-              key="panel"
-              className="hidden md:flex h-full"
-              initial={{ opacity: 0, x: 12 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 12 }}
-              transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-            >
-              <ElementDetailPanel
-                elementId={previewId}
-                selectedFilter={selectedFilterForPanel}
-                onCollapse={closePreview}
-                onSelectElement={openPreview}
-                filing={filingNode}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
-      {settings.detail !== 'panel' && (
-        <DetailFloating
-          mode={settings.detail}
-          previewId={previewId}
-          selectedFilter={selectedFilterForPanel}
-          onClose={closePreview}
-          onSelect={openPreview}
-          filing={filingNode}
-        />
-      )}
+      <ElementDetail
+        openId={previewItem ? previewItem.id : null}
+        onClose={closePreview}
+      >
+        {previewItem && (
+            <ElementView
+              item={previewItem}
+              variant="overlay"
+              position={previewIndex >= 0 ? { index: previewIndex, total: visibleItems.length, label: positionLabel } : null}
+              onPrev={previewIndex > 0 ? () => moveCursor(-1) : null}
+              onNext={previewIndex >= 0 && previewIndex < visibleItems.length - 1 ? () => moveCursor(1) : null}
+              onClose={closePreview}
+              fullPageHref={fullPageHref(previewItem.id)}
+              filing={filingNode}
+              related={related}
+              onOpenRelated={openPreview}
+            />
+        )}
+      </ElementDetail>
 
       <CursorTooltip text={tooltipText} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} searchOnly={['Items']} />

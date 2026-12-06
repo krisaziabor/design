@@ -9,6 +9,11 @@ export type LibraryItem = {
   /** Grid image (a /media URL). Resized when `resizable`, otherwise the original file. */
   thumb: string | null;
   resizable: boolean;
+  /** Original image (a /media URL, no params) when the item has a Sanity image; add ?w= for sized copies. */
+  image: string | null;
+  /** Original uploaded file (a /media URL): video, PDF, GIF, SVG, or a still with no image asset. */
+  file: string | null;
+  caption: string | null;
   /** Playable video file, loaded only on hover. */
   video: string | null;
   /** width / height when known. */

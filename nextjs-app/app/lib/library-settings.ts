@@ -4,25 +4,22 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_FONT, FONT_VERSION, SETTINGS_KEY } from './library-settings-boot';
 
 /**
- * View settings for the library: layout experiments, type, titles, detail view.
+ * View settings for the library: layout experiments, type, titles.
  * Persisted in localStorage so they survive reloads; changed from the DialKit panel,
  * the ⌘K palette or single-key shortcuts. One store so all three stay in sync.
  */
 
 export const LAYOUTS = ['masonry', 'grid', 'list', 'reel'] as const;
 export const TITLE_MODES = ['hidden', 'tooltip', 'below'] as const;
-export const DETAIL_MODES = ['panel', 'sheet', 'overlay'] as const;
 export const FONTS = ['serif', 'sans', 'hybrid'] as const;
 
 export type Layout = (typeof LAYOUTS)[number];
 export type TitleMode = (typeof TITLE_MODES)[number];
-export type DetailMode = (typeof DETAIL_MODES)[number];
 export type FontMode = (typeof FONTS)[number];
 
 export type LibrarySettings = {
   layout: Layout;
   titles: TitleMode;
-  detail: DetailMode;
   font: FontMode;
   /** Minimum column width for masonry and grid, px. */
   columnWidth: number;
@@ -39,7 +36,6 @@ export type LibrarySettings = {
 export const DEFAULT_SETTINGS: LibrarySettings = {
   layout: 'masonry',
   titles: 'hidden',
-  detail: 'panel',
   font: DEFAULT_FONT,
   columnWidth: 220,
   gap: 12,
@@ -55,7 +51,6 @@ export { SETTINGS_KEY };
 export const LABELS = {
   layout: { masonry: 'Masonry', grid: 'Grid', list: 'List', reel: 'Recent reel' },
   titles: { hidden: 'Hidden', tooltip: 'Cursor tooltip', below: 'Below tiles' },
-  detail: { panel: 'Side panel', sheet: 'Bottom sheet', overlay: 'Overlay drawer' },
   font: { serif: 'Lector', sans: 'Die Grotesk', hybrid: 'Hybrid' },
 } as const;
 
@@ -72,7 +67,6 @@ function sanitize(raw: unknown): LibrarySettings {
   return {
     layout: pick(LAYOUTS, v.layout, d.layout),
     titles: pick(TITLE_MODES, v.titles, d.titles),
-    detail: pick(DETAIL_MODES, v.detail, d.detail),
     // A font saved before the current default was introduced is dropped once.
     font: (v as { fontV?: unknown }).fontV === FONT_VERSION ? pick(FONTS, v.font, d.font) : d.font,
     columnWidth: num(v.columnWidth, d.columnWidth, 120, 480),
@@ -116,8 +110,8 @@ export function setSettings(patch: Partial<LibrarySettings>) {
   listeners.forEach((l) => l());
 }
 
-export function cycleSetting<K extends 'layout' | 'titles' | 'detail' | 'font'>(key: K) {
-  const lists = { layout: LAYOUTS, titles: TITLE_MODES, detail: DETAIL_MODES, font: FONTS } as const;
+export function cycleSetting<K extends 'layout' | 'titles' | 'font'>(key: K) {
+  const lists = { layout: LAYOUTS, titles: TITLE_MODES, font: FONTS } as const;
   const list = lists[key] as readonly string[];
   const s = getSettings();
   const next = list[(list.indexOf(s[key]) + 1) % list.length];

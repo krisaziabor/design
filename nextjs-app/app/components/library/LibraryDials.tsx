@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { DialRoot, DialStore, useDialKit } from 'dialkit';
 import 'dialkit/styles.css';
 import {
-  DETAIL_MODES,
   FONTS,
   LABELS,
   LAYOUTS,
@@ -33,7 +32,6 @@ export default function LibraryDials() {
       layout: { type: 'select' as const, options: opts(LAYOUTS, LABELS.layout), default: s.layout },
       font: { type: 'select' as const, options: opts(FONTS, LABELS.font), default: s.font },
       titles: { type: 'select' as const, options: opts(TITLE_MODES, LABELS.titles), default: s.titles },
-      detail: { type: 'select' as const, options: opts(DETAIL_MODES, LABELS.detail), default: s.detail },
       tiles: {
         columnWidth: [s.columnWidth, 120, 480, 10] as [number, number, number, number],
         gap: [s.gap, 0, 40, 1] as [number, number, number, number],
@@ -54,7 +52,6 @@ export default function LibraryDials() {
           layout: 'masonry',
           font: 'hybrid',
           titles: 'hidden',
-          detail: 'panel',
           columnWidth: 220,
           gap: 12,
           radius: 4,
@@ -66,7 +63,7 @@ export default function LibraryDials() {
   });
 
   // Dials → store.
-  const { layout, font, titles, detail } = values;
+  const { layout, font, titles } = values;
   const { columnWidth, gap, radius, border } = values.tiles;
   const { reelSeconds } = values.reel;
   useEffect(() => {
@@ -74,14 +71,13 @@ export default function LibraryDials() {
       layout,
       font,
       titles,
-      detail,
       columnWidth,
       gap,
       radius,
       border,
       reelSeconds,
     } as Partial<LibrarySettings>);
-  }, [layout, font, titles, detail, columnWidth, gap, radius, border, reelSeconds]);
+  }, [layout, font, titles, columnWidth, gap, radius, border, reelSeconds]);
 
   // Store → dials (⌘K or a shortcut changed something while the panel is open).
   const settings = useLibrarySettings();
@@ -92,7 +88,6 @@ export default function LibraryDials() {
       layout: settings.layout,
       font: settings.font,
       titles: settings.titles,
-      detail: settings.detail,
       'tiles.columnWidth': settings.columnWidth,
       'tiles.gap': settings.gap,
       'tiles.radius': settings.radius,

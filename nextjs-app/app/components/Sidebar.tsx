@@ -396,7 +396,7 @@ export default function Sidebar({
 
         <div className="w-full mt-6 mb-4 flex-shrink-0 flex items-center justify-between">
           <div className="group">
-            <Link href="/info" className="text-sm cursor-pointer transition-colors duration-150 ease text-default-light dark:text-default-dark group-hover:text-selected-light dark:group-hover:text-selected-dark">
+            <Link href="/" className="text-sm cursor-pointer transition-colors duration-150 ease text-default-light dark:text-default-dark group-hover:text-selected-light dark:group-hover:text-selected-dark">
               Library
             </Link>
           </div>
