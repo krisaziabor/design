@@ -153,6 +153,10 @@ export default function ElementPage({
             }
             related={related}
             hrefFor={hrefFor}
+            onDeleted={() => {
+              router.replace(nextId ? hrefFor(nextId) : prevId ? hrefFor(prevId) : isResource ? '/resources' : '/');
+              router.refresh();
+            }}
           />
         </main>
       </div>

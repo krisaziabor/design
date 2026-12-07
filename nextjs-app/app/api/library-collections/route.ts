@@ -1,24 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { getSession } from '@/app/lib/auth/server';
+import { DOC_ID_RE, unlinkAndDelete, UnlinkError } from '@/app/lib/ingest/unlink';
+import { slugify } from '@/app/lib/slugify';
 import { writeClient } from '@/sanity/lib/write-client';
 
 export const runtime = 'nodejs';
 
-function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
+const unauthorized = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
 /** POST { name, description?, kind? } → creates a Collection (or returns the existing one). */
 export async function POST(req: NextRequest) {
-  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!(await getSession())) return unauthorized();
   const body = await req.json().catch(() => ({}));
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
   const slug = slugify(name);
@@ -45,18 +38,38 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ collection: { id, slug, name, description: description || null, kind, count: 0 } });
 }
 
-/** PATCH { id, name?, description? } → edits a Collection. */
+async function exists(id: unknown): Promise<boolean> {
+  if (typeof id !== 'string' || !DOC_ID_RE.test(id) || id.startsWith('drafts.')) return false;
+  const doc = await writeClient.fetch<{ _id: string } | null>(`*[_type == "collection" && _id == $id][0]{ _id }`, { id });
+  return Boolean(doc);
+}
+
+/** PATCH { id, name?, description?, kind? } → edits a Collection. The slug stays, so links keep working. */
 export async function PATCH(req: NextRequest) {
-  if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!(await getSession())) return unauthorized();
   const body = await req.json().catch(() => ({}));
-  if (typeof body.id !== 'string' || !/^collection-[a-z0-9-]+$/.test(body.id)) {
-    return NextResponse.json({ error: 'Bad id' }, { status: 400 });
-  }
+  if (!(await exists(body.id))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const set: Record<string, string> = {};
   if (typeof body.name === 'string' && body.name.trim()) set.name = body.name.trim().slice(0, 60);
   if (typeof body.description === 'string') set.description = body.description.trim().slice(0, 300);
+  if (body.kind === 'theme' || body.kind === 'project') set.kind = body.kind;
   if (!Object.keys(set).length) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
-  await writeClient.patch(body.id).set(set).commit();
+  await writeClient.patch(body.id as string).set(set).commit();
   revalidateTag('library');
   return NextResponse.json({ ok: true });
+}
+
+/** DELETE { id } → removes a Collection; its items stay, just no longer in it. */
+export async function DELETE(req: NextRequest) {
+  if (!(await getSession())) return unauthorized();
+  const body = await req.json().catch(() => ({}));
+  if (!(await exists(body.id))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const id = body.id as string;
+  try {
+    const unlinked = await unlinkAndDelete(id, { elements: [`collections[_ref == "${id}"]`] });
+    revalidateTag('library');
+    return NextResponse.json({ ok: true, unlinked });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not delete' }, { status: e instanceof UnlinkError ? 409 : 500 });
+  }
 }

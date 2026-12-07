@@ -204,17 +204,21 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     return m;
   }, [data.items, names]);
 
+  // Deleted here: hidden at once, before the refreshed data arrives.
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+
   // ── Filtering ────────────────────────────────────────────
   const activeType = data.types.find((t) => t.slug === filters.type) ?? null;
   const activeCollection = data.collections.find((c) => c.slug === filters.collection) ?? null;
 
   const baseItems = useMemo(() => {
     return data.items.filter((it) => {
+      if (deletedIds.has(it.id)) return false;
       if (activeType && it.typeId !== activeType.id) return false;
       if (activeCollection && !it.collectionIds.includes(activeCollection.id)) return false;
       return true;
     });
-  }, [data.items, activeType, activeCollection]);
+  }, [data.items, activeType, activeCollection, deletedIds]);
 
   const kindCounts = useMemo(() => {
     const counts = new Map<ItemKind, number>();
@@ -365,6 +369,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         moveCursor(-1);
         break;
       case 'Enter':
+        // A focused button or link handles its own Enter (a menu item, Edit, a note's Delete).
+        if ((e.target as HTMLElement | null)?.closest?.('button, a, [role^="menuitem"]')) return;
         if (previewId) {
           router.push(fullPageHref(previewId));
           break;
@@ -855,6 +861,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               filing={filingNode}
               related={related}
               onOpenRelated={openPreview}
+              onDeleted={(id) => {
+                const next = visibleItems[previewIndex + 1] ?? visibleItems[previewIndex - 1];
+                setDeletedIds((s) => new Set(s).add(id));
+                if (next && next.id !== id) openPreview(next.id);
+                else closePreview();
+                refreshLibrary();
+              }}
             />
         )}
       </ElementDetail>

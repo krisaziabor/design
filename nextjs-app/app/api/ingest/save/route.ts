@@ -34,6 +34,7 @@ type Payload = {
   title?: string;
   url?: string | null;
   description?: string | null;
+  claudeNote?: string | null;
   source?: string | null;
   typeId?: string | null;
   collectionIds?: string[];
@@ -114,6 +115,7 @@ export async function POST(req: NextRequest) {
   const url = typeof p.url === 'string' && /^https?:\/\//i.test(p.url) ? p.url.slice(0, 2048) : null;
   const title = (p.title ?? '').toString().trim().slice(0, 200);
   const description = (p.description ?? '').toString().trim().slice(0, 1000) || undefined;
+  const claudeNote = (p.claudeNote ?? '').toString().trim().slice(0, 2000) || undefined;
 
   try {
     // The primary media: an upload (direct or via Blob), a remote video, or a remote image.
@@ -173,6 +175,7 @@ export async function POST(req: NextRequest) {
       eagleId: `web-${id}`,
       ...(url ? { url } : {}),
       ...(description ? { caption: description } : {}),
+      ...(claudeNote ? { claudeNote } : {}),
       ...(imageField ? { image: imageField } : {}),
       ...(fileField ? { file: fileField } : {}),
       ...(thumbField ? { thumbnail: thumbField } : {}),

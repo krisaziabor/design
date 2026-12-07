@@ -57,6 +57,8 @@ type Entry = {
   host: string;
   filing: Filing;
   reason: string | null;
+  /** Claude's reasoning from a suggestion that landed (not an error), saved with the item. */
+  claudeNote?: string | null;
   /** False until a suggestion lands (or fails), so a quick save doesn't race it. */
   settled: boolean;
   duplicate: boolean;
@@ -135,6 +137,7 @@ export default function AddTray({
             stage: e.stage === 'filing' ? 'ready' : e.stage,
             settled: true,
             reason: s.reason || null,
+            claudeNote: s.reason || null,
             title: s.title || e.title,
             filing: {
               section: s.section,
@@ -283,6 +286,7 @@ export default function AddTray({
           title: e.title.trim(),
           url: e.url,
           description: e.meta?.description ?? null,
+          claudeNote: e.claudeNote ?? null,
           source: e.meta?.source ?? null,
           ...e.filing,
           remoteImageUrl: e.meta?.imageUrl ?? null,

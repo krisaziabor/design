@@ -14,6 +14,8 @@ export type LibraryItem = {
   /** Original uploaded file (a /media URL): video, PDF, GIF, SVG, or a still with no image asset. */
   file: string | null;
   caption: string | null;
+  /** What Claude wrote when it was added: its filing reasoning, or why a Mobbin screen fits. */
+  claudeNote: string | null;
   /** Playable video file, loaded only on hover. */
   video: string | null;
   /** width / height when known. */

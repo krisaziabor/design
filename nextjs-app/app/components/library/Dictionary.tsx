@@ -12,13 +12,18 @@ export default function Dictionary({
   types,
   collections,
   onPickType,
+  manage,
 }: {
   types: LibraryTypeDef[];
   collections?: LibraryCollection[];
   /** In the peek: clicking a Type filters the library to it. */
   onPickType?: (slug: string) => void;
+  /** On /dictionary: controls to add, edit and delete Types and Collections. */
+  manage?: Manage;
 }) {
-  const themes = collections?.filter((c) => c.kind === 'theme' && c.count > 0) ?? [];
+  const themes = manage
+    ? collections ?? []
+    : collections?.filter((c) => c.kind === 'theme' && c.count > 0) ?? [];
 
   return (
     <div className="text-[14px] leading-[1.5] text-ink">
@@ -26,19 +31,20 @@ export default function Dictionary({
 
       {/* Types */}
       <section className="mt-8">
-        <SectionLabel>Types</SectionLabel>
+        <SectionLabel action={manage && <AddButton onClick={manage.newType}>New Type</AddButton>}>Types</SectionLabel>
         <div className="border-t border-hairline">
-          <div className="hidden md:grid grid-cols-[180px_1fr_1fr_1.4fr] gap-6 py-2 text-muted border-b border-hairline">
+          <div className={`hidden md:grid ${manage ? 'grid-cols-[180px_1fr_1fr_1.4fr_28px]' : 'grid-cols-[180px_1fr_1fr_1.4fr]'} gap-6 py-2 text-muted border-b border-hairline`}>
             <span>Type</span>
             <span>Unit</span>
             <span>Someone…</span>
             <span>You’d reference it for</span>
+            {manage && <span />}
           </div>
           {types.map((t) => (
             <article
               key={t.id}
               id={`type-${t.slug}`}
-              className="grid gap-x-6 gap-y-2 border-b border-hairline py-4 md:grid-cols-[180px_1fr_1fr_1.4fr]"
+              className={`relative grid gap-x-6 gap-y-2 border-b border-hairline py-4 ${manage ? 'pr-9 md:pr-0 md:grid-cols-[180px_1fr_1fr_1.4fr_28px]' : 'md:grid-cols-[180px_1fr_1fr_1.4fr]'}`}
             >
               <div>
                 {onPickType ? (
@@ -63,6 +69,14 @@ export default function Dictionary({
                 {t.referenceFor}
                 {t.examples.length > 0 && <span className="mt-1.5 block text-muted">{t.examples.join(' · ')}</span>}
               </Cell>
+              {manage && (
+                <div className="absolute right-0 top-3 md:static md:-mt-1">
+                  {manage.rowMenu([
+                    { label: 'Edit…', onSelect: () => manage.editType(t) },
+                    { label: 'Delete…', onSelect: () => manage.deleteType(t) },
+                  ], `${t.name} actions`)}
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -110,18 +124,44 @@ export default function Dictionary({
             ))}
           </dl>
         </div>
-        {themes.length > 0 && (
+        {(themes.length > 0 || manage) && (
           <div>
-            <SectionLabel>Collections</SectionLabel>
-            <p className="mb-3 text-muted">Themes that cut across Types. An item can be in several.</p>
-            <dl className="grid grid-cols-[160px_1fr] gap-x-3 gap-y-1.5">
-              {themes.map((c) => (
-                <React.Fragment key={c.id}>
-                  <dt className="font-content">{c.name}</dt>
-                  <dd className="text-muted">{c.description}</dd>
-                </React.Fragment>
-              ))}
-            </dl>
+            <SectionLabel action={manage && <AddButton onClick={manage.newCollection}>New Collection</AddButton>}>Collections</SectionLabel>
+            <p className="mb-3 text-muted">
+              {manage ? 'Themes that cut across Types, and the projects things were saved for. An item can be in several.' : 'Themes that cut across Types. An item can be in several.'}
+            </p>
+            {manage ? (
+              <ul className="border-t border-hairline">
+                {themes.map((c) => (
+                  <li key={c.id} className="grid grid-cols-[1fr_28px] items-start gap-3 border-b border-hairline py-2.5">
+                    <div className="min-w-0">
+                      <a href={`/?collection=${c.slug}`} className="font-content hover:underline decoration-black/20 underline-offset-4">
+                        {c.name}
+                      </a>
+                      <span className="ml-2 tabular-nums text-muted">{c.count}</span>
+                      <span className="ml-2 text-black/35">{c.kind === 'project' ? 'Project' : 'Theme'}</span>
+                      {c.description && <p className="text-muted">{c.description}</p>}
+                    </div>
+                    <div className="-mt-0.5">
+                      {manage.rowMenu([
+                        { label: 'Edit…', onSelect: () => manage.editCollection(c) },
+                        { label: 'Delete…', onSelect: () => manage.deleteCollection(c) },
+                      ], `${c.name} actions`)}
+                    </div>
+                  </li>
+                ))}
+                {themes.length === 0 && <li className="py-2.5 text-muted">None yet.</li>}
+              </ul>
+            ) : (
+              <dl className="grid grid-cols-[160px_1fr] gap-x-3 gap-y-1.5">
+                {themes.map((c) => (
+                  <React.Fragment key={c.id}>
+                    <dt className="font-content">{c.name}</dt>
+                    <dd className="text-muted">{c.description}</dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+            )}
           </div>
         )}
       </section>
@@ -129,8 +169,36 @@ export default function Dictionary({
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-3 font-content italic text-muted">{children}</p>;
+export type Manage = {
+  newType: () => void;
+  editType: (t: LibraryTypeDef) => void;
+  deleteType: (t: LibraryTypeDef) => void;
+  newCollection: () => void;
+  editCollection: (c: LibraryCollection) => void;
+  deleteCollection: (c: LibraryCollection) => void;
+  /** A row's ⋯ menu, rendered by the client wrapper. */
+  rowMenu: (items: { label: string; onSelect: () => void }[], label: string) => React.ReactNode;
+};
+
+function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <p className="font-content italic text-muted">{children}</p>
+      {action}
+    </div>
+  );
+}
+
+function AddButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-my-1 rounded-box px-1.5 py-0.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
+    >
+      + {children}
+    </button>
+  );
 }
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {

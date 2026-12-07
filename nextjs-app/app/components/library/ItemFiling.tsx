@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { toast } from 'sonner';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import FilingEditor, { Field, type Filing } from './FilingEditor';
@@ -32,6 +33,7 @@ export default function ItemFiling({
 }) {
   const [filing, setFiling] = useState<Filing>(() => fromItem(item));
   const [title, setTitle] = useState(item.title);
+  const [url, setUrl] = useState(item.url ?? '');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const savedTimer = useRef<number>();
@@ -42,6 +44,7 @@ export default function ItemFiling({
     setEditing(false);
     setFiling(fromItem(item));
     setTitle(item.title);
+    setUrl(item.url ?? '');
     setStatus('idle');
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,7 +68,7 @@ export default function ItemFiling({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [editing]);
 
-  async function save(body: Record<string, unknown>, movedToResources = false) {
+  async function save(body: Record<string, unknown>, movedToResources = false): Promise<Record<string, any> | null> {
     setStatus('saving');
     setError(null);
     window.clearTimeout(savedTimer.current);
@@ -80,9 +83,35 @@ export default function ItemFiling({
       setStatus('saved');
       savedTimer.current = window.setTimeout(() => setStatus('idle'), 1400);
       onSaved(movedToResources);
+      return json;
     } catch (e) {
       setStatus('error');
       setError(e instanceof Error ? e.message : 'Could not save');
+      return null;
+    }
+  }
+
+  async function commitUrl() {
+    const next = url.trim();
+    if (next === (item.url ?? '')) return;
+    if (next) setStatus('saving');
+    const json = await save({ url: next });
+    if (!json) return;
+    if (json.url) setUrl(json.url);
+    const found = json.metadata?.title?.trim() as string | undefined;
+    if (found && found !== title) {
+      toast(`Found “${found}”`, {
+        description: json.metadata.siteName ?? undefined,
+        action: {
+          label: 'Use as title',
+          onClick: () => {
+            setTitle(found);
+            save({ title: found });
+          },
+        },
+      });
+    } else if (next && !json.metadata) {
+      toast('Link saved. The page didn’t share any details.');
     }
   }
 
@@ -133,7 +162,7 @@ export default function ItemFiling({
   const none = <span className="leading-6 text-black/30">None</span>;
 
   return (
-    <section className="flex flex-col gap-4 text-[14px] leading-[1.4] text-ink">
+    <section data-editing={editing || undefined} className="flex flex-col gap-4 text-[14px] leading-[1.4] text-ink">
       <div className="flex items-start gap-3">
         {editing ? (
           <textarea
@@ -194,6 +223,32 @@ export default function ItemFiling({
               onCollectionCreated={onCollectionCreated}
               rows
             />
+            <div className="mt-2.5">
+              <Field label="Source" tall>
+                <input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onBlur={commitUrl}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      (e.target as HTMLInputElement).blur();
+                    }
+                    if (e.key === 'Escape') {
+                      setUrl(item.url ?? '');
+                      requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
+                    }
+                  }}
+                  type="url"
+                  inputMode="url"
+                  placeholder="Paste a link"
+                  aria-label="Source link"
+                  spellCheck={false}
+                  className="h-7 w-full min-w-0 rounded-[4px] bg-black/[0.035] px-1.5 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:bg-black/[0.05] focus:bg-black/[0.05] focus:outline-none"
+                />
+              </Field>
+            </div>
           </motion.div>
         ) : (
           <motion.div

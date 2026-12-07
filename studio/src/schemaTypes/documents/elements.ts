@@ -107,6 +107,13 @@ export default {
       description: 'Caption of the element'
     },
     {
+      name: 'claudeNote',
+      title: 'Claude’s note',
+      type: 'text',
+      rows: 3,
+      description: 'What Claude wrote about this element when it was added (why it was filed this way, or why it fits a Mobbin brief)'
+    },
+    {
       name: 'tags',
       title: 'Tags',
       type: 'array',

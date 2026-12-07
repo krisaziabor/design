@@ -17,6 +17,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { Field } from '@/app/components/library/FilingEditor';
+import Menu from '@/app/components/shell/Menu';
+import { useDialogs } from '@/app/components/shell/Dialog';
 import { copyImageAsPng } from '@/app/lib/copy-image';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { hostOf, type RelatedGroup } from '@/app/lib/related';
@@ -69,6 +71,7 @@ export default function ElementView({
   onOpenRelated,
   hrefFor,
   leading,
+  onDeleted,
 }: {
   item: LibraryItem;
   variant: ElementVariant;
@@ -85,8 +88,31 @@ export default function ElementView({
   hrefFor?: (id: string) => string;
   /** Extra control at the start of the toolbar (the page's sidebar button). */
   leading?: React.ReactNode;
+  /** Called once the item is deleted; the parent moves on (next item, back to the grid). */
+  onDeleted?: (id: string) => void;
 }) {
   const [zoom, setZoom] = useState(false);
+  const { confirm, dialog } = useDialogs();
+
+  const remove = onDeleted
+    ? async () => {
+        const ok = await confirm({
+          title: `Delete “${item.title}”?`,
+          body: 'It leaves the library for good, along with its notes. This can’t be undone.',
+          confirmLabel: 'Delete',
+          destructive: true,
+        });
+        if (!ok) return;
+        const res = await fetch(`/api/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          toast.error(j.error ?? 'Couldn’t delete');
+          return;
+        }
+        toast('Deleted');
+        onDeleted(item.id);
+      }
+    : undefined;
   useEffect(() => setZoom(false), [item.id]);
 
   const info = (
@@ -95,6 +121,7 @@ export default function ElementView({
         {filing}
         <Properties item={item} />
       </div>
+      {item.claudeNote && <ClaudeNote text={item.claudeNote} />}
       <Notes itemId={item.id} />
       {related.length > 0 && <Related groups={related} onOpen={onOpenRelated} hrefFor={hrefFor} cols={3} />}
     </div>
@@ -123,6 +150,7 @@ export default function ElementView({
         fullPageHref={fullPageHref}
         leading={leading}
         page={variant === 'page'}
+        onDelete={remove}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <div className="relative h-[55vh] min-w-0 shrink-0 md:h-auto md:min-h-0 md:flex-1 md:shrink">{media}</div>
@@ -131,6 +159,7 @@ export default function ElementView({
         </aside>
       </div>
       <Zoom item={zoom ? item : null} onClose={() => setZoom(false)} />
+      {dialog}
     </div>
   );
 }
@@ -149,6 +178,7 @@ function Toolbar({
   fullPageHref,
   leading,
   page,
+  onDelete,
 }: {
   item: LibraryItem;
   position?: ElementPosition | null;
@@ -158,6 +188,7 @@ function Toolbar({
   fullPageHref?: string;
   leading?: React.ReactNode;
   page: boolean;
+  onDelete?: () => void;
 }) {
   const canCopy = Boolean(item.image || item.thumb) && item.kind !== 'pdf';
   const copy = () =>
@@ -203,6 +234,14 @@ function Toolbar({
         <Link href={fullPageHref} className={quiet} title="Full page  ↵" aria-label="Open full page">
           <ExpandIcon />
         </Link>
+      )}
+      {onDelete && (
+        <Menu
+          label="More actions"
+          triggerClassName={quiet}
+          trigger={<MoreIcon />}
+          items={[{ label: 'Delete…', onSelect: onDelete }]}
+        />
       )}
       {onClose && (
         <button type="button" className={quiet} onClick={onClose} title="Close  esc" aria-label="Close">
@@ -581,23 +620,26 @@ function Properties({ item }: { item: LibraryItem }) {
   const host = hostOf(item.url);
   return (
     <>
+      {/* While the filing above is being edited, its own Source field stands in for this one. */}
       {item.url && (
-        <Field label="Source">
-          <a
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex min-w-0 items-baseline gap-1 leading-6 text-ink"
-            title={item.url}
-          >
-            <span className="truncate underline decoration-black/15 underline-offset-[3px] transition-colors duration-150 ease-out group-hover:decoration-black/45">
-              {host ?? item.url}
-            </span>
-            <span className="text-muted transition-colors duration-150 ease-out group-hover:text-ink" aria-hidden>
-              ↗
-            </span>
-          </a>
-        </Field>
+        <div className="[section[data-editing]~&]:hidden">
+          <Field label="Source">
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex min-w-0 items-baseline gap-1 leading-6 text-ink"
+              title={item.url}
+            >
+              <span className="truncate underline decoration-black/15 underline-offset-[3px] transition-colors duration-150 ease-out group-hover:decoration-black/45">
+                {host ?? item.url}
+              </span>
+              <span className="text-muted transition-colors duration-150 ease-out group-hover:text-ink" aria-hidden>
+                ↗
+              </span>
+            </a>
+          </Field>
+        </div>
       )}
       <Field label="Added">
         <span className="leading-6">{formatDate(item.dateAdded)}</span>
@@ -611,6 +653,16 @@ function Properties({ item }: { item: LibraryItem }) {
         </Field>
       )}
     </>
+  );
+}
+
+/** What Claude wrote when the item was added; read-only, kept apart from your own notes. */
+function ClaudeNote({ text }: { text: string }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="text-muted">From Claude</p>
+      <p className="whitespace-pre-line rounded-box bg-black/[0.03] px-2.5 py-2 leading-[1.5] text-ink">{text}</p>
+    </section>
   );
 }
 
@@ -809,6 +861,16 @@ function ExpandIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
       <path d="M8.5 2.5h3v3M5.5 11.5h-3v-3M11.5 2.5 8 6M2.5 11.5 6 8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MoreIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+      <circle cx="3" cy="7" r="1.1" />
+      <circle cx="7" cy="7" r="1.1" />
+      <circle cx="11" cy="7" r="1.1" />
     </svg>
   );
 }

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import AppShell, { useShell } from '@/app/components/shell/AppShell';
 import { SidebarButton } from '@/app/components/shell/AppSidebar';
 import Menu, { type MenuItem } from '@/app/components/shell/Menu';
+import { useDialogs } from '@/app/components/shell/Dialog';
 import { isPending, type MobbinBrief, type MobbinData, type MobbinFolder, type MobbinPlatformHint, type MobbinResult } from '@/app/lib/mobbin-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
@@ -46,6 +47,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const [planningNew, setPlanningNew] = useState<string | null>(null);
   const [planningFollowUp, setPlanningFollowUp] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { confirm, prompt, dialog } = useDialogs();
 
   // Poll quickly while the Mac is working, slowly while it's only queued.
   const running = briefs.some((b) => b.searches.some((s) => s.status === 'running'));
@@ -123,7 +125,13 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   }
 
   async function remove(b: MobbinBrief) {
-    if (!window.confirm(`Delete “${b.title}” and its ${b.results.length} screens? Screens already saved to the library stay.`)) return;
+    const ok = await confirm({
+      title: `Delete “${b.title}”?`,
+      body: `Its ${b.results.length} screens go with it. Screens already saved to the library stay.`,
+      confirmLabel: 'Delete brief',
+      destructive: true,
+    });
+    if (!ok) return;
     setBriefs((bs) => bs.filter((x) => x.id !== b.id));
     if (selectedId === b.id) select(null);
     try {
@@ -135,7 +143,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   }
 
   async function newFolder() {
-    const name = window.prompt('Folder name')?.trim();
+    const name = await prompt({ title: 'New folder', placeholder: 'Folder name', confirmLabel: 'Create' });
     if (!name) return null;
     try {
       const json = await api('/api/mobbin/folders', 'POST', { name });
@@ -149,7 +157,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   }
 
   async function renameFolder(f: MobbinFolder) {
-    const name = window.prompt('Rename folder', f.name)?.trim();
+    const name = await prompt({ title: 'Rename folder', value: f.name, confirmLabel: 'Rename' });
     if (!name || name === f.name) return;
     setFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, name } : x)));
     try {
@@ -161,7 +169,13 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   }
 
   async function deleteFolder(f: MobbinFolder) {
-    if (!window.confirm(`Delete the folder “${f.name}”? Its briefs move back to Recent.`)) return;
+    const ok = await confirm({
+      title: `Delete the folder “${f.name}”?`,
+      body: 'Its briefs move back to Recent.',
+      confirmLabel: 'Delete folder',
+      destructive: true,
+    });
+    if (!ok) return;
     setFolders((fs) => fs.filter((x) => x.id !== f.id));
     setBriefs((bs) => bs.map((b) => (b.folderId === f.id ? { ...b, folderId: null } : b)));
     try {
@@ -352,6 +366,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
           </div>
         )}
       </div>
+      {dialog}
     </AppShell>
   );
 }
