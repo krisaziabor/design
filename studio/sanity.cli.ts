@@ -17,6 +17,7 @@ export default defineCliConfig({
   },
   studioHost: process.env.SANITY_STUDIO_STUDIO_HOST || '', // Visit https://www.sanity.io/docs/environment-variables to learn more about using environment variables for local & production.
   deployment: {
+    appId: 'l1nofq1p4kqr5ezsqlecabxa',
     autoUpdates: true,
   },
 })
