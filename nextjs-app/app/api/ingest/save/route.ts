@@ -5,6 +5,7 @@ import { del, get } from '@vercel/blob';
 import { getSession } from '@/app/lib/auth/server';
 import { fetchMedia, imageFallback } from '@/app/lib/ingest/metadata';
 import { refArray } from '@/app/lib/ingest/refs';
+import { sanitizeCreator } from '@/app/lib/creator';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import { writeClient } from '@/sanity/lib/write-client';
@@ -44,6 +45,7 @@ type Payload = {
   remoteVideoUrl?: string | null;
   blobUrl?: string | null;
   fileName?: string | null;
+  creator?: unknown;
 };
 
 type Media = { buffer: Buffer; contentType: string; filename: string };
@@ -116,6 +118,7 @@ export async function POST(req: NextRequest) {
   const title = (p.title ?? '').toString().trim().slice(0, 200);
   const description = (p.description ?? '').toString().trim().slice(0, 1000) || undefined;
   const claudeNote = (p.claudeNote ?? '').toString().trim().slice(0, 2000) || undefined;
+  const creator = sanitizeCreator(p.creator);
 
   try {
     // The primary media: an upload (direct or via Blob), a remote video, or a remote image.
@@ -179,6 +182,7 @@ export async function POST(req: NextRequest) {
       ...(url ? { url } : {}),
       ...(description ? { caption: description } : {}),
       ...(claudeNote ? { claudeNote } : {}),
+      ...(creator ? { creator: { _type: 'creator', ...creator } } : {}),
       ...(imageField ? { image: imageField } : {}),
       ...(fileField ? { file: fileField } : {}),
       ...(thumbField ? { thumbnail: thumbField } : {}),

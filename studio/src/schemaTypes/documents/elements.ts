@@ -107,6 +107,17 @@ export default {
       description: 'Caption of the element'
     },
     {
+      name: 'creator',
+      title: 'Creator',
+      type: 'object',
+      description: 'Who made it: the account behind an X video, a YouTube channel, an article’s author. Filled in from the link when saved.',
+      fields: [
+        { name: 'name', title: 'Name', type: 'string' },
+        { name: 'handle', title: 'Handle', type: 'string', description: 'With the @' },
+        { name: 'url', title: 'Profile link', type: 'url' },
+      ],
+    },
+    {
       name: 'claudeNote',
       title: 'Claude’s note',
       type: 'text',

@@ -10,6 +10,7 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
 
 const ITEM_FIELDS = `
     _id, fileType, fileName, url, caption, claudeNote, dateAdded, resourceGroup,
+    "creator": creator{ name, handle, url },
     "imageRef": image.asset._ref,
     "thumbRef": thumbnail.asset._ref,
     "fileRef": file.asset._ref,
@@ -96,6 +97,9 @@ function toItem(r: any): LibraryItem {
     file,
     caption: r.caption || null,
     claudeNote: r.claudeNote || null,
+    creator: r.creator && (r.creator.name || r.creator.handle || r.creator.url)
+      ? { name: r.creator.name || null, handle: r.creator.handle || null, url: r.creator.url || null }
+      : null,
     video: VIDEO.has(fileType) ? file : null,
     aspect: image?.aspect ?? null,
     typeId: r.typeId || null,

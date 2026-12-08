@@ -22,6 +22,8 @@ import { useDialogs } from '@/app/components/shell/Dialog';
 import { copyImageAsPng } from '@/app/lib/copy-image';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { hostOf, type RelatedGroup } from '@/app/lib/related';
+import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } from '@/app/lib/creator';
+import { useRouter } from 'next/navigation';
 
 export { hostOf, relatedFor, type RelatedGroup } from '@/app/lib/related';
 
@@ -641,6 +643,7 @@ function Properties({ item }: { item: LibraryItem }) {
           </Field>
         </div>
       )}
+      <CreatorField item={item} />
       <Field label="Added">
         <span className="leading-6">{formatDate(item.dateAdded)}</span>
       </Field>
@@ -652,6 +655,75 @@ function Properties({ item }: { item: LibraryItem }) {
           <span className="leading-6">{item.caption}</span>
         </Field>
       )}
+    </>
+  );
+}
+
+/** Who made it. Filled in from the link when saved; click to correct or add one. */
+function CreatorField({ item }: { item: LibraryItem }) {
+  const router = useRouter();
+  const { form, dialog } = useDialogs();
+  const [creator, setCreator] = useState<Creator | null>(item.creator);
+  useEffect(() => setCreator(item.creator), [item.creator]);
+
+  async function edit() {
+    const values = await form({
+      title: creator ? 'Edit creator' : 'Add creator',
+      fields: [
+        { name: 'name', label: 'Name', value: creator?.name ?? '', placeholder: 'Who made it' },
+        { name: 'handle', label: 'Handle', value: creator?.handle ?? '', placeholder: '@handle' },
+        { name: 'url', label: 'Profile link', value: creator?.url ?? '', placeholder: 'https://…', hint: 'Leave everything empty to remove the creator.' },
+      ],
+    });
+    if (!values) return;
+    const url = values.url?.trim() || null;
+    const next = sanitizeCreator({ name: values.name, handle: values.handle || (url ? handleFromProfileUrl(url) : null), url });
+    const before = creator;
+    setCreator(next);
+    try {
+      const res = await fetch(`/api/items/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ creator: next }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save');
+      router.refresh();
+    } catch (e) {
+      setCreator(before);
+      toast.error(e instanceof Error ? e.message : 'Could not save');
+    }
+  }
+
+  return (
+    <>
+      <Field label="Creator">
+        <span className="group/creator flex min-w-0 items-baseline gap-2 leading-6">
+          {creator ? (
+            creator.url ? (
+              <a
+                href={creator.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="truncate text-ink underline decoration-black/15 underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-black/45"
+              >
+                {creatorLabel(creator)}
+              </a>
+            ) : (
+              <span className="truncate text-ink">{creatorLabel(creator)}</span>
+            )
+          ) : null}
+          <button
+            type="button"
+            onClick={edit}
+            className={`shrink-0 text-muted transition-[color,opacity] duration-150 ease-out hover:text-ink ${
+              creator ? 'opacity-0 focus-visible:opacity-100 group-hover/creator:opacity-100' : ''
+            }`}
+          >
+            {creator ? 'Edit' : 'Add'}
+          </button>
+        </span>
+      </Field>
+      {dialog}
     </>
   );
 }

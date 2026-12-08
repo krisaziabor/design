@@ -195,6 +195,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       const parts = [
         it.title,
         it.url ?? '',
+        it.creator?.name ?? '',
+        it.creator?.handle ?? '',
         it.fileType,
         KIND_LABELS[it.kind],
         it.typeId ? names.get(it.typeId) ?? '' : '',

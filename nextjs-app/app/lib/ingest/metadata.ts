@@ -1,13 +1,14 @@
 import 'server-only';
 import { safeFetch } from './safe-fetch';
+import { handleFromProfileUrl, type Creator } from '@/app/lib/creator';
 
 /**
  * URL → metadata for the Add flow. A lean, serverless-friendly port of the
- * cpar-thesis pipeline: oEmbed/known APIs for X, YouTube and Vimeo, Open Graph
+ * cpar-thesis pipeline: oEmbed/known APIs for X, YouTube, Vimeo and TikTok, Open Graph
  * for everything else, and direct image links taken as the image itself.
  */
 
-export type IngestSource = 'x' | 'youtube' | 'vimeo' | 'image' | 'web';
+export type IngestSource = 'x' | 'youtube' | 'vimeo' | 'tiktok' | 'image' | 'web';
 
 export type IngestMetadata = {
   url: string;
@@ -17,6 +18,8 @@ export type IngestMetadata = {
   description: string | null;
   siteName: string | null;
   author: string | null;
+  /** Who made it, as far as the source says. */
+  creator: Creator | null;
   /** Best still image (OG image, post photo, video poster). */
   imageUrl: string | null;
   /** Direct video file, when the source exposes one (X posts). */
@@ -39,6 +42,7 @@ function classify(url: URL): IngestSource {
   if ((h === 'x.com' || h === 'twitter.com') && /\/status\/\d+/.test(url.pathname)) return 'x';
   if (h === 'youtube.com' || h === 'youtu.be' || h === 'm.youtube.com') return 'youtube';
   if (h === 'vimeo.com' || h === 'player.vimeo.com') return 'vimeo';
+  if ((h === 'tiktok.com' || h === 'vm.tiktok.com') && /\/video\/\d+|^\/\w+\/?$/.test(url.pathname)) return 'tiktok';
   if (/\.(png|jpe?g|gif|webp|avif)$/i.test(url.pathname)) return 'image';
   return 'web';
 }
@@ -88,18 +92,24 @@ export function imageFallback(url: string): string | null {
 
 // ─── X / Twitter ────────────────────────────────────────────────────────────
 
-type FxTweet = {
-  tweet?: {
-    url?: string;
-    text?: string;
-    author?: { name?: string; screen_name?: string };
-    media?: {
-      photos?: { url: string }[];
-      videos?: { url: string; thumbnail_url?: string }[];
-      all?: { type: string; url: string; thumbnail_url?: string }[];
-    };
+type FxPost = {
+  url?: string;
+  text?: string;
+  author?: { name?: string; screen_name?: string };
+  media?: {
+    photos?: { url: string }[];
+    videos?: { url: string; thumbnail_url?: string }[];
+    all?: { type: string; url: string; thumbnail_url?: string }[];
   };
+  /** The post this one quotes; often where the video actually lives. */
+  quote?: FxPost;
 };
+type FxTweet = { tweet?: FxPost };
+
+const xCreator = (a: FxPost['author']): Creator | null =>
+  a?.name || a?.screen_name
+    ? { name: a.name ?? null, handle: a.screen_name ? `@${a.screen_name}` : null, url: a.screen_name ? `https://x.com/${a.screen_name}` : null }
+    : null;
 
 async function fromX(url: URL): Promise<IngestMetadata> {
   const m = url.pathname.match(/^\/([^/]+)\/status\/(\d+)/);
@@ -107,8 +117,12 @@ async function fromX(url: URL): Promise<IngestMetadata> {
   const fx = m ? await getJson<FxTweet>(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`) : null;
   const t = fx?.tweet;
   if (t) {
-    const video = t.media?.videos?.[0];
-    const photo = t.media?.photos?.[0];
+    // A quote post with no media of its own: the media, and its maker, are in the quoted post.
+    const own = Boolean(t.media?.videos?.length || t.media?.photos?.length);
+    const from = !own && (t.quote?.media?.videos?.length || t.quote?.media?.photos?.length) ? t.quote! : t;
+    const video = from.media?.videos?.[0];
+    const photo = from.media?.photos?.[0];
+    const creator = xCreator(from.author);
     const author = t.author?.name || (t.author?.screen_name ? `@${t.author.screen_name}` : null);
     const text = (t.text || '').replace(/https?:\/\/t\.co\/\S+/g, '').trim();
     return {
@@ -119,12 +133,13 @@ async function fromX(url: URL): Promise<IngestMetadata> {
       description: text || null,
       siteName: 'X',
       author,
+      creator,
       imageUrl: twimgOriginal(photo?.url ?? video?.thumbnail_url),
       videoUrl: video?.url ?? null,
     };
   }
   // Fallback: oEmbed gives text and author but no media.
-  const o = await getJson<{ author_name?: string; html?: string }>(
+  const o = await getJson<{ author_name?: string; author_url?: string; html?: string }>(
     `https://publish.twitter.com/oembed?omit_script=1&url=${encodeURIComponent(canonical)}`,
   );
   const text = o?.html
@@ -140,9 +155,16 @@ async function fromX(url: URL): Promise<IngestMetadata> {
     description: text ? decodeEntities(text) : null,
     siteName: 'X',
     author: o?.author_name ?? null,
+    creator: o?.author_name || o?.author_url ? oembedCreator(o.author_name, o.author_url) : m ? { name: null, handle: `@${m[1]}`, url: `https://x.com/${m[1]}` } : null,
     imageUrl: null,
     videoUrl: null,
   };
+}
+
+function oembedCreator(name?: string, url?: string): Creator | null {
+  if (!name && !url) return null;
+  const href = url && /^https?:\/\//.test(url) ? url : null;
+  return { name: name || null, handle: href ? handleFromProfileUrl(href) : null, url: href };
 }
 
 // ─── YouTube / Vimeo ────────────────────────────────────────────────────────
@@ -155,7 +177,7 @@ function youTubeId(url: URL) {
 async function fromYouTube(url: URL): Promise<IngestMetadata> {
   const id = youTubeId(url);
   const canonical = id ? `https://www.youtube.com/watch?v=${id}` : url.toString();
-  const o = await getJson<{ title?: string; author_name?: string; thumbnail_url?: string }>(
+  const o = await getJson<{ title?: string; author_name?: string; author_url?: string; thumbnail_url?: string }>(
     `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(canonical)}`,
   );
   return {
@@ -166,6 +188,7 @@ async function fromYouTube(url: URL): Promise<IngestMetadata> {
     description: null,
     siteName: 'YouTube',
     author: o?.author_name ?? null,
+    creator: oembedCreator(o?.author_name, o?.author_url),
     // The oEmbed cover is 480×360; the max-res one is 1280×720 when the video has it.
     imageUrl: id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : o?.thumbnail_url ?? null,
     videoUrl: null,
@@ -173,7 +196,7 @@ async function fromYouTube(url: URL): Promise<IngestMetadata> {
 }
 
 async function fromVimeo(url: URL): Promise<IngestMetadata> {
-  const o = await getJson<{ title?: string; author_name?: string; thumbnail_url?: string; description?: string }>(
+  const o = await getJson<{ title?: string; author_name?: string; author_url?: string; thumbnail_url?: string; description?: string }>(
     `https://vimeo.com/api/oembed.json?width=1920&url=${encodeURIComponent(url.toString())}`,
   );
   return {
@@ -184,6 +207,31 @@ async function fromVimeo(url: URL): Promise<IngestMetadata> {
     description: o?.description || null,
     siteName: 'Vimeo',
     author: o?.author_name ?? null,
+    creator: oembedCreator(o?.author_name, o?.author_url),
+    imageUrl: o?.thumbnail_url ?? null,
+    videoUrl: null,
+  };
+}
+
+async function fromTikTok(url: URL): Promise<IngestMetadata> {
+  const o = await getJson<{ title?: string; author_name?: string; author_url?: string; author_unique_id?: string; thumbnail_url?: string }>(
+    `https://www.tiktok.com/oembed?url=${encodeURIComponent(url.toString())}`,
+  );
+  // Some videos come back without author fields; the link itself usually names the account.
+  const fromPath = url.pathname.match(/^\/@([\w.]{1,30})\//)?.[1] ?? o?.author_unique_id ?? null;
+  const creator =
+    oembedCreator(o?.author_name, o?.author_url) ??
+    (fromPath ? { name: null, handle: `@${fromPath}`, url: `https://www.tiktok.com/@${fromPath}` } : null);
+  if (creator && !creator.handle && fromPath) creator.handle = `@${fromPath}`;
+  return {
+    url: url.toString(),
+    host: 'tiktok.com',
+    source: 'tiktok',
+    title: o?.title ? truncate(o.title, 90) : 'TikTok video',
+    description: o?.title || null,
+    siteName: 'TikTok',
+    author: o?.author_name ?? null,
+    creator,
     imageUrl: o?.thumbnail_url ?? null,
     videoUrl: null,
   };
@@ -257,6 +305,7 @@ async function fromWeb(url: URL): Promise<IngestMetadata> {
       description: null,
       siteName: null,
       author: null,
+      creator: null,
       imageUrl: finalUrl,
       videoUrl: null,
     };
@@ -277,6 +326,22 @@ async function fromWeb(url: URL): Promise<IngestMetadata> {
   if (siteName && title.endsWith(siteName) && title.length > siteName.length + 3) {
     title = title.slice(0, -siteName.length).replace(/[\s|·—–-]+$/, '').trim();
   }
+  // Author meta is sometimes a profile URL; twitter:creator is the author's @handle.
+  const authorMeta = tags.get('author', 'article:author', 'dc.creator');
+  const authorUrl = authorMeta && /^https?:\/\//.test(authorMeta) ? authorMeta : null;
+  const authorName = authorMeta && !authorUrl ? truncate(authorMeta, 120) : null;
+  let xHandle = tags.get('twitter:creator');
+  if (xHandle && !/^@\w{1,15}$/.test(xHandle)) xHandle = null;
+  // "Title by Name" on Dribbble and Behance pages.
+  const byLine = /dribbble\.com$|behance\.net$/.test(hostOf(finalUrl)) ? title.match(/\sby\s(.{2,60})$/)?.[1] ?? null : null;
+  const creator: Creator | null =
+    authorName || authorUrl || xHandle || byLine
+      ? {
+          name: authorName ?? byLine,
+          handle: xHandle ?? (authorUrl ? handleFromProfileUrl(authorUrl) : null),
+          url: authorUrl ?? (xHandle ? `https://x.com/${xHandle.slice(1)}` : null),
+        }
+      : null;
   return {
     url: abs(tags.get('og:url')) ?? finalUrl,
     host: hostOf(finalUrl),
@@ -284,7 +349,8 @@ async function fromWeb(url: URL): Promise<IngestMetadata> {
     title: truncate(title, 120),
     description: tags.get('og:description', 'twitter:description', 'description'),
     siteName,
-    author: tags.get('author', 'article:author'),
+    author: authorName ?? byLine ?? xHandle,
+    creator,
     imageUrl: abs(tags.get('og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src')),
     videoUrl: null,
   };
@@ -299,6 +365,8 @@ export async function fetchMetadata(raw: string): Promise<IngestMetadata> {
       return fromYouTube(url);
     case 'vimeo':
       return fromVimeo(url);
+    case 'tiktok':
+      return fromTikTok(url);
     default:
       return fromWeb(url);
   }

@@ -1,3 +1,5 @@
+import type { Creator } from './creator';
+
 export type ItemKind = 'image' | 'video' | 'link' | 'pdf' | 'gif' | 'other';
 
 export type LibraryItem = {
@@ -16,6 +18,8 @@ export type LibraryItem = {
   caption: string | null;
   /** What Claude wrote when it was added: its filing reasoning, or why a Mobbin screen fits. */
   claudeNote: string | null;
+  /** Who made it: the account behind an X video, a YouTube channel, an article's author. */
+  creator: Creator | null;
   /** Playable video file, loaded only on hover. */
   video: string | null;
   /** width / height when known. */

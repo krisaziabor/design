@@ -21,6 +21,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    date: '2026-12-08',
+    title: 'Who made it',
+    changes: [
+      'Saved items now have a Creator: the account behind an X post (or the post it quotes, when that’s where the video is), the YouTube or Vimeo channel, the TikTok account, or the author a web page names.',
+      'Creators show on the item page, link to their profile, and can be added or corrected there. Searching the Library matches creator names and handles too.',
+    ],
+  },
+  {
     date: '2026-12-07',
     title: 'Research looks on Are.na too',
     changes: [

@@ -36,6 +36,7 @@ type Meta = {
   description: string | null;
   siteName: string | null;
   author: string | null;
+  creator: { name: string | null; handle: string | null; url: string | null } | null;
   imageUrl: string | null;
   videoUrl: string | null;
 };
@@ -291,6 +292,7 @@ export default function AddTray({
           ...e.filing,
           remoteImageUrl: e.meta?.imageUrl ?? null,
           remoteVideoUrl: e.meta?.videoUrl ?? null,
+          creator: e.meta?.creator ?? null,
           fileName: e.file?.name ?? null,
         };
         if (e.file) {
@@ -644,6 +646,7 @@ function Card({
           />
           <p className="text-muted truncate">
             {e.host}
+            {e.meta?.creator && <span> · {e.meta.creator.handle ?? e.meta.creator.name}</span>}
             {e.duplicate && <span className="text-muted"> · already saved</span>}
           </p>
           <div className="mt-auto h-5 relative overflow-hidden">

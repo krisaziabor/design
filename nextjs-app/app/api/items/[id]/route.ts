@@ -7,6 +7,7 @@ import { fetchMetadata, type IngestMetadata } from '@/app/lib/ingest/metadata';
 import { unlinkAndDelete, UnlinkError } from '@/app/lib/ingest/unlink';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import { writeClient } from '@/sanity/lib/write-client';
+import { sanitizeCreator } from '@/app/lib/creator';
 
 export const runtime = 'nodejs';
 
@@ -27,9 +28,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 /**
- * PATCH an item's filing: { typeId?, collectionIds?, section?, resourceGroup?, title?, url? }
+ * PATCH an item's filing: { typeId?, collectionIds?, section?, resourceGroup?, title?, url?, creator? }
  * A new `url` (the source link) is fetched for its metadata: the description fills an
- * empty caption, and the rest comes back so the client can offer the title.
+ * empty caption, the creator fills an empty creator, and the rest comes back so the
+ * client can offer the title. `creator: null` clears it.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -37,8 +39,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!ID_RE.test(id) || id.startsWith('drafts.')) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
 
-  const existing = await writeClient.fetch<{ _id: string; section?: string; caption?: string } | null>(
-    `*[_type == "elements" && _id == $id][0]{ _id, section, caption }`,
+  const existing = await writeClient.fetch<{ _id: string; section?: string; caption?: string; hasCreator?: boolean } | null>(
+    `*[_type == "elements" && _id == $id][0]{ _id, section, caption, "hasCreator": defined(creator) }`,
     { id },
   );
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -72,7 +74,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     set.fileName = body.title.trim().slice(0, 200);
   }
 
-  let metadata: Pick<IngestMetadata, 'title' | 'description' | 'siteName' | 'author'> | null = null;
+  if ('creator' in body) {
+    const c = sanitizeCreator(body.creator);
+    if (c) set.creator = { _type: 'creator', ...c };
+    else unset.push('creator');
+  }
+
+  let metadata: Pick<IngestMetadata, 'title' | 'description' | 'siteName' | 'author' | 'creator'> | null = null;
   if (typeof body.url === 'string') {
     const raw = body.url.trim();
     if (!raw) unset.push('url');
@@ -89,8 +97,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       set.url = parsed.toString();
       try {
         const m = await fetchMetadata(parsed.toString());
-        metadata = { title: m.title, description: m.description, siteName: m.siteName, author: m.author };
+        metadata = { title: m.title, description: m.description, siteName: m.siteName, author: m.author, creator: m.creator };
         if (!existing.caption?.trim() && m.description) set.caption = m.description.slice(0, 500);
+        if (!existing.hasCreator && !('creator' in body) && m.creator) set.creator = { _type: 'creator', ...m.creator };
       } catch {
         // The link is saved either way; some sites just won't describe themselves.
       }
@@ -103,7 +112,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (toUnset.length) patch = patch.unset(toUnset);
     await patch.commit();
     revalidateTag('library');
-    return NextResponse.json({ ok: true, url: set.url ?? null, metadata });
+    const creator = (set.creator as Record<string, unknown> | undefined) ?? null;
+    return NextResponse.json({
+      ok: true,
+      url: set.url ?? null,
+      metadata,
+      creator: creator ? sanitizeCreator(creator) : unset.includes('creator') ? null : undefined,
+    });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not save' }, { status: 500 });
   }
