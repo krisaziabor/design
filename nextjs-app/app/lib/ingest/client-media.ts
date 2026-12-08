@@ -34,7 +34,7 @@ export async function previewDataUrl(src: string, max = 1024): Promise<string | 
 }
 
 /** A frame from a local video (10% in), as a JPEG blob for the grid thumbnail. */
-export function videoPoster(objectUrl: string, max = 1600): Promise<Blob | null> {
+export function videoPoster(objectUrl: string, max = 2560): Promise<Blob | null> {
   return new Promise((resolve) => {
     const video = document.createElement('video');
     video.muted = true;
@@ -52,7 +52,7 @@ export function videoPoster(objectUrl: string, max = 1600): Promise<Blob | null>
     video.onseeked = () => {
       window.clearTimeout(timer);
       if (!video.videoWidth) return done(null);
-      drawScaled(video, video.videoWidth, video.videoHeight, max).toBlob((b) => done(b), 'image/jpeg', 0.88);
+      drawScaled(video, video.videoWidth, video.videoHeight, max).toBlob((b) => done(b), 'image/jpeg', 0.92);
     };
     video.onerror = () => {
       window.clearTimeout(timer);

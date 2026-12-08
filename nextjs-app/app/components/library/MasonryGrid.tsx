@@ -34,7 +34,8 @@ export default function MasonryGrid<T extends LibraryItem>({
   columns: fixedColumns = 0,
 }: {
   items: T[];
-  renderItem: (item: T, index: number) => React.ReactNode;
+  /** colWidth: how wide each tile is drawn, in CSS pixels. */
+  renderItem: (item: T, index: number, colWidth: number) => React.ReactNode;
   minColumnWidth?: number;
   gap?: number;
   /** Height of a caption row under each tile, for balancing columns. */
@@ -75,7 +76,7 @@ export default function MasonryGrid<T extends LibraryItem>({
       {layout.map((col, c) => (
         <div key={c} className="flex-1 min-w-0 flex flex-col" style={{ gap }}>
           {col.map(({ item, index }) => (
-            <React.Fragment key={item.id}>{renderItem(item, index)}</React.Fragment>
+            <React.Fragment key={item.id}>{renderItem(item, index, colWidth)}</React.Fragment>
           ))}
         </div>
       ))}

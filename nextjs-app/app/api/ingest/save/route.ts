@@ -3,7 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { uuid } from '@sanity/uuid';
 import { del, get } from '@vercel/blob';
 import { getSession } from '@/app/lib/auth/server';
-import { fetchMedia } from '@/app/lib/ingest/metadata';
+import { fetchMedia, imageFallback } from '@/app/lib/ingest/metadata';
 import { refArray } from '@/app/lib/ingest/refs';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
@@ -144,7 +144,10 @@ export async function POST(req: NextRequest) {
       else fileAsset = primary;
     }
     if (!image && !thumb && p.remoteImageUrl) {
-      const r = await fetchMedia(p.remoteImageUrl, 'image', MAX_REMOTE_IMAGE);
+      const fallback = imageFallback(p.remoteImageUrl);
+      const r =
+        (await fetchMedia(p.remoteImageUrl, 'image', MAX_REMOTE_IMAGE)) ??
+        (fallback ? await fetchMedia(fallback, 'image', MAX_REMOTE_IMAGE) : null);
       if (r && IMAGE_ASSET_TYPES.has(r.contentType)) {
         const m = { ...r, filename: `${title || 'image'}.${EXT_BY_TYPE[r.contentType]}` };
         if (fileAsset) thumb = m;

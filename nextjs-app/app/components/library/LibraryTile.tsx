@@ -9,6 +9,21 @@ const ANIMATED_TILES = 24;
 const STAGGER_MS = 14;
 export const CAPTION_PX = 26;
 
+/** Widths Sanity resizes to for grid tiles; the browser picks one from the tile's size and the screen's density. */
+const TILE_WIDTHS = [320, 480, 640, 960, 1280, 1600, 2048, 2560];
+
+/** The original's pixel width, read from its /media URL (…-1200x800.jpg). */
+const originalWidth = (src: string | null) => Number(src?.match(/-(\d+)x\d+\.[a-z0-9]+(?:\?|$)/)?.[1]) || null;
+
+/** srcset for a resizable tile: every width up to the original's, so big tiles get sharp images. */
+export function tileSrcSet(item: LibraryItem) {
+  if (!item.resizable || !item.thumb) return undefined;
+  const max = originalWidth(item.image) ?? originalWidth(item.thumb);
+  const widths = TILE_WIDTHS.filter((w) => !max || w < max);
+  if (max && max <= 2560) widths.push(max);
+  return widths.map((w) => `${item.thumb!.replace(/([?&])w=\d+/, `$1w=${w}`)} ${w}w`).join(', ');
+}
+
 /**
  * Radius and border strength come from CSS variables set on the grid wrapper
  * (--tile-radius, --tile-border) so the dials can tune them without re-rendering tiles.
@@ -22,6 +37,7 @@ function LibraryTile({
   canPin,
   caption,
   aspect,
+  displayWidth,
   onOpen,
   onTogglePin,
   onHover,
@@ -37,6 +53,8 @@ function LibraryTile({
   caption: boolean;
   /** Fixed aspect (uniform grid); defaults to the media's own. */
   aspect?: number;
+  /** How wide the tile is drawn, in CSS pixels; picks the image size. */
+  displayWidth?: number;
   onOpen: (id: string) => void;
   onTogglePin: (id: string) => void;
   onHover: (id: string | null) => void;
@@ -82,6 +100,8 @@ function LibraryTile({
           <img
             ref={imgRef}
             src={item.thumb}
+            srcSet={tileSrcSet(item)}
+            sizes={displayWidth ? `${Math.ceil(displayWidth)}px` : undefined}
             alt=""
             loading={index < 12 ? 'eager' : 'lazy'}
             decoding="async"

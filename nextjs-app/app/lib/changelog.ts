@@ -13,6 +13,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-08',
+    title: 'Sharper tiles',
+    changes: [
+      'Tiles load an image sized to how big they’re shown, so 1, 2 and 3 columns are sharp instead of blown up from a small thumbnail.',
+      'New X posts save the original-size image, new YouTube links save the 1280px cover, and uploaded videos keep a larger cover frame.',
+    ],
+  },
+  {
     date: '2026-12-07',
     title: 'Research looks on Are.na too',
     changes: [

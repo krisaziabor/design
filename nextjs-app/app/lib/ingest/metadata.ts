@@ -61,6 +61,31 @@ function truncate(s: string, max: number) {
   return `${(space > max * 0.5 ? cut.slice(0, space) : cut).trim()}…`;
 }
 
+/** X serves a downscaled image unless asked for the original. */
+function twimgOriginal(url: string | null | undefined) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (u.hostname !== 'pbs.twimg.com') return url;
+    const ext = u.pathname.match(/\.(jpe?g|png|webp)$/i)?.[1];
+    if (ext) {
+      u.pathname = u.pathname.replace(/\.(jpe?g|png|webp)$/i, '');
+      u.searchParams.set('format', ext.toLowerCase() === 'jpeg' ? 'jpg' : ext.toLowerCase());
+    }
+    u.searchParams.set('name', 'orig');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/** A smaller copy to try when the best one isn't there (not every YouTube video has a max-res cover). */
+export function imageFallback(url: string): string | null {
+  if (/^https:\/\/i\.ytimg\.com\/vi\/[\w-]+\/maxresdefault\.jpg$/.test(url)) return url.replace('maxresdefault', 'hqdefault');
+  if (url.startsWith('https://pbs.twimg.com/') && url.includes('name=orig')) return url.replace('name=orig', 'name=large');
+  return null;
+}
+
 // ─── X / Twitter ────────────────────────────────────────────────────────────
 
 type FxTweet = {
@@ -94,7 +119,7 @@ async function fromX(url: URL): Promise<IngestMetadata> {
       description: text || null,
       siteName: 'X',
       author,
-      imageUrl: photo?.url ?? video?.thumbnail_url ?? null,
+      imageUrl: twimgOriginal(photo?.url ?? video?.thumbnail_url),
       videoUrl: video?.url ?? null,
     };
   }
@@ -141,7 +166,8 @@ async function fromYouTube(url: URL): Promise<IngestMetadata> {
     description: null,
     siteName: 'YouTube',
     author: o?.author_name ?? null,
-    imageUrl: o?.thumbnail_url ?? (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null),
+    // The oEmbed cover is 480×360; the max-res one is 1280×720 when the video has it.
+    imageUrl: id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : o?.thumbnail_url ?? null,
     videoUrl: null,
   };
 }

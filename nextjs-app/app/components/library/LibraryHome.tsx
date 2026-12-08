@@ -645,7 +645,20 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [previewItem, data.items, allCollections],
   );
 
-  const renderTile = (it: LibraryItem, i: number, aspect?: number) => (
+  // The uniform grid's tile width, so tiles can ask for an image that size.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridWidth, setGridWidth] = useState(0);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setGridWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [settings.layout]);
+  const gridCols = settings.columns || Math.max(1, Math.floor((gridWidth + settings.gap) / (settings.columnWidth + settings.gap)));
+  const gridTileWidth = gridWidth ? (gridWidth - settings.gap * (gridCols - 1)) / gridCols : undefined;
+
+  const renderTile = (it: LibraryItem, i: number, aspect?: number, displayWidth?: number) => (
     <LibraryTile
       item={it}
       index={i}
@@ -655,6 +668,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
       caption={showCaption}
       aspect={aspect}
+      displayWidth={displayWidth}
       onOpen={openPreview}
       onTogglePin={togglePin}
       onHover={onHover}
@@ -823,12 +837,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                   columns={settings.columns}
                   gap={settings.gap}
                   captionPx={showCaption ? CAPTION_PX : 0}
-                  renderItem={(it, i) => renderTile(it, i)}
+                  renderItem={(it, i, colWidth) => renderTile(it, i, undefined, colWidth)}
                 />
               )}
 
               {settings.layout === 'grid' && (
                 <div
+                  ref={gridRef}
                   className="grid"
                   style={{
                     gridTemplateColumns: settings.columns
@@ -838,7 +853,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                   }}
                 >
                   {visibleItems.map((it, i) => (
-                    <React.Fragment key={it.id}>{renderTile(it, i, GRID_ASPECT)}</React.Fragment>
+                    <React.Fragment key={it.id}>{renderTile(it, i, GRID_ASPECT, gridTileWidth)}</React.Fragment>
                   ))}
                 </div>
               )}
