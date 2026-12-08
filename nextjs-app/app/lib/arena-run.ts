@@ -89,7 +89,7 @@ export async function runArenaSearches(briefId: string) {
       const t = await runOne(briefId, s, doc.brief, followUp, have);
       if (t) takeaways.push(t);
     } catch (e) {
-      const msg = (e instanceof Error ? e.message : 'Search failed').slice(0, 200);
+      const msg = friendlyError(e);
       await writeClient
         .patch(briefId)
         .set({ [at(s._key, 'status')]: 'failed', [at(s._key, 'error')]: msg, [at(s._key, 'completedAt')]: new Date().toISOString() })
@@ -169,11 +169,34 @@ async function gather(query: string, have: Set<string>): Promise<{ candidates: C
   return { candidates, hits: hits.length, channels: chosen };
 }
 
+/** What the bytes actually are. Are.na's CDN often labels a JPEG as PNG or WebP, and Claude rejects a mismatch. */
+function sniffImage(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return 'image/png';
+  if (buf.toString('ascii', 0, 4) === 'GIF8') return 'image/gif';
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
 async function download(url: string) {
   const res = await safeFetch(url, { maxBytes: MAX_IMAGE_BYTES, accept: 'image/*', timeoutMs: 20_000 });
-  const type = res.contentType.split(';')[0].trim();
-  if (!type.startsWith('image/') || res.status >= 400) throw new Error(`Not an image (${res.status})`);
+  const header = res.contentType.split(';')[0].trim();
+  if (res.status >= 400) throw new Error(`Not an image (${res.status})`);
+  const type = sniffImage(res.body) ?? header;
+  if (!type.startsWith('image/')) throw new Error('Not an image');
   return { buf: res.body, type };
+}
+
+/** A short, readable reason for the thread; the raw error goes to the server log. */
+function friendlyError(e: unknown) {
+  if (e instanceof Anthropic.APIError) {
+    console.error('Are.na review failed:', e.message);
+    if (e.status === 429 || e.status === 529) return 'Claude is busy right now. Try again in a minute.';
+    return 'Claude couldn’t review the images for this search.';
+  }
+  const msg = e instanceof Error ? e.message : 'Search failed';
+  return msg.length > 140 ? `${msg.slice(0, 137)}…` : msg;
 }
 
 const siteOf = (b: ArenaBlock) => {

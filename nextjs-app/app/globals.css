@@ -324,7 +324,7 @@ html[data-font="hybrid"] {
   to { background-position: -100% 0; }
 }
 .text-shimmer {
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.42) 40%, rgba(0, 0, 0, 0.85) 50%, rgba(0, 0, 0, 0.42) 60%, rgba(0, 0, 0, 0.42) 100%);
+  background: linear-gradient(90deg, rgb(var(--tint) / 0.42) 0%, rgb(var(--tint) / 0.42) 40%, rgb(var(--tint) / 0.85) 50%, rgb(var(--tint) / 0.42) 60%, rgb(var(--tint) / 0.42) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -339,12 +339,12 @@ html[data-font="hybrid"] {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  border: 1.5px solid rgba(0, 0, 0, 0.12);
-  border-top-color: rgba(0, 0, 0, 0.6);
+  border: 1.5px solid rgb(var(--tint) / 0.12);
+  border-top-color: rgb(var(--tint) / 0.6);
   animation: spin-step 0.8s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .ingest-border, .ingest-shimmer, .ingest-ellipsis span, .spinner { animation: none; }
-  .text-shimmer { animation: none; color: rgba(0, 0, 0, 0.55); background: none; }
+  .text-shimmer { animation: none; color: rgb(var(--tint) / 0.55); background: none; }
   .ingest-border { background: rgba(63, 63, 63, 0.35); }
 }

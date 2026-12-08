@@ -24,10 +24,11 @@ const where = (s: { source: ResearchSource; platform: MobbinPlatform }) => (s.so
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** Roughly when the hourly Mobbin task next runs (cloud tasks drift a few minutes). */
+/** The hourly Mobbin task fires at 7 past (cloud tasks can start a few minutes late). */
+const CHECK_OFFSET_MS = 7 * 60_000;
 function nextCheck(now = Date.now()) {
   const step = MAC_CHECK_MINUTES * 60_000;
-  return new Date(Math.ceil(now / step) * step);
+  return new Date(Math.ceil((now - CHECK_OFFSET_MS) / step) * step + CHECK_OFFSET_MS);
 }
 
 function useNow(ms: number) {
@@ -283,7 +284,7 @@ function plannedText(searches: MobbinSearch[]) {
 
 function stageText(s: MobbinSearch, landed: number) {
   if (s.status === 'queued') return 'Queued';
-  if (s.status === 'failed') return s.error || 'Failed';
+  if (s.status === 'failed') return 'Failed';
   if (s.status === 'stopped') return landed ? `Stopped · ${landed} ${landed === 1 ? 'screen' : 'screens'}` : 'Stopped';
   if (s.status === 'done') {
     const kept = s.kept ?? landed;
@@ -356,6 +357,7 @@ function PlanRow({
           </span>
         </div>
         {s.why && <p className="font-content italic text-muted">{s.why}</p>}
+        {s.status === 'failed' && s.error && <p className="line-clamp-2 break-words text-muted">{s.error}</p>}
       </div>
     </li>
   );

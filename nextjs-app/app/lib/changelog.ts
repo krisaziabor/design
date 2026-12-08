@@ -20,6 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Claude can search Are.na as well as Mobbin, and decides which one fits each part of a brief: Are.na for art, editorial and visual references, Mobbin for product screens. Use the Mobbin and Are.na toggles under the brief to limit it to one.',
       'Are.na searches run straight away. Mobbin searches run once an hour in the cloud, so your computer no longer has to be on.',
       'Under each set of results you can mark them Useful, Mixed or Not useful, and add a note. Claude reads recent feedback when it plans new searches.',
+      'Fixed Are.na searches failing on some images, and errors running over the search they belong to. Waiting text is readable in dark mode again.',
     ],
   },
   {
