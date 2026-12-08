@@ -7,6 +7,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import IdeaCapture from '@/app/components/shell/IdeaCapture';
+import PinnedIdeaCard from '@/app/components/shell/PinnedIdea';
+import { DOCK_CARD } from '@/app/components/shell/dock';
 import { clock } from '@/app/lib/notes';
 import type { BriefStatus, ResearchPhase } from '@/app/lib/research-status';
 import {
@@ -53,8 +56,7 @@ export function PhaseDot({ phase, className = '' }: { phase: DotPhase; className
   );
 }
 
-const card =
-  'rounded-[10px] border border-hairline bg-off-white/95 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_14px_36px_-14px_rgba(0,0,0,0.22)] backdrop-blur-md';
+const card = DOCK_CARD;
 const quiet =
   'rounded-box px-1.5 py-0.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink';
 
@@ -494,7 +496,7 @@ function Pill() {
 const arenaInFlight = new Set<string>();
 
 /**
- * Bottom right of every page: the peek composer for sending notes to Research, and a pill
+ * Bottom right of every page: the idea card, the peek composer for sending notes to Research, and a pill
  * that follows briefs while they search. It also runs waiting Are.na searches, so a brief
  * started anywhere keeps going without the Research page open.
  */
@@ -576,6 +578,8 @@ export default function ResearchDock() {
   const onResearch = pathname.startsWith('/research');
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[58] flex flex-col items-end gap-2 sm:left-auto">
+      <PinnedIdeaCard />
+      <IdeaCapture />
       <Peek />
       {!onResearch && <Pill />}
     </div>

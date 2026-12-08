@@ -9,6 +9,7 @@ import AppShell from '@/app/components/shell/AppShell';
 import Menu from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import { IDEA_SAVED_EVENT, openIdeaCapture } from '@/app/components/shell/IdeaCapture';
+import { pinIdea } from '@/app/components/shell/PinnedIdea';
 import type { Idea, IdeaStatus } from '@/app/lib/ideas';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
@@ -67,7 +68,7 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
   const router = useRouter();
   const [ideas, setIdeas] = useState(initial);
   useEffect(() => setIdeas(initial), [initial]);
-  const { confirm, form, dialog } = useDialogs();
+  const { confirm, dialog } = useDialogs();
 
   // New ideas (saved here, or on another computer) show up without a reload.
   useEffect(() => {
@@ -104,31 +105,9 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
     }
   }
 
-  async function edit(i: Idea) {
-    const v = await form({
-      title: 'Edit idea',
-      fields: [
-        { name: 'text', label: '', value: i.text, multiline: true, required: true },
-        {
-          name: 'kind',
-          label: '',
-          value: i.kind,
-          options: Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label })),
-        },
-      ],
-    });
-    if (!v) return;
-    setIdeas((list) =>
-      list.map((x) =>
-        x.id === i.id ? { ...x, text: v.text.trim(), kind: v.kind as Idea['kind'] } : x
-      )
-    );
-    try {
-      await send('PATCH', { id: i.id, text: v.text, kind: v.kind });
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Couldn’t save');
-    }
+  // Opens the idea card in the bottom right; saving there fires IDEA_SAVED_EVENT, which refreshes this list.
+  function edit(i: Idea) {
+    openIdeaCapture({ id: i.id, text: i.text, kind: i.kind, page: i.page, item: i.item });
   }
 
   async function remove(i: Idea) {
@@ -198,9 +177,11 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
               <span className="text-black/25">·</span>
               <Link
                 href={i.page}
+                onClick={() => pinIdea({ id: i.id, text: i.text, kind: i.kind, status: i.status, page: i.page, item: i.item })}
+                title={`Open ${i.page}, with this idea in the corner`}
                 className="truncate underline decoration-black/15 underline-offset-[3px] hover:text-ink hover:decoration-black/40"
               >
-                {i.page}
+                {i.item ? i.item.title : i.page}
               </Link>
             </>
           )}
@@ -256,7 +237,7 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
           )}
           <button
             type="button"
-            onClick={openIdeaCapture}
+            onClick={() => openIdeaCapture()}
             className="rounded-box px-1.5 py-0.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
             title="Leave an idea  i"
           >

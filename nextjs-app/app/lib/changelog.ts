@@ -14,6 +14,18 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'A new idea card',
+    changes: [
+      'Pressing i now opens a card in the bottom right, in the same style as the research composer, instead of a box in the middle of the screen. The page stays as it is behind it.',
+      'The card shows what the idea is saved with: the item on screen (thumbnail, title, type and collections), the Research brief you’re reading, or the page.',
+      'Pick Feature, Fix or Polish, then press ↵ to save (⇧↵ for a new line), or Esc to cancel. It says Saved to Ideas and closes on its own.',
+      'Edit… on Ideas opens the same card.',
+      'On Ideas, an idea left on an item shows the item’s title instead of a long link.',
+      'Following that link takes the idea with you: it waits in the bottom right of the page it was left on, with Edit, In progress and Done, so there’s no going back and forth. Fold it to a pill with – or Esc, close it with ×. It stays through other pages and a reload until you close it or go back to Ideas.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Notes on areas and colors, color search, research from anywhere',
     changes: [
       'Notes can point at part of an image or video. Mark area, then drag over the media: the note keeps a snapshot of that area and suggests the colors in it. On a video it also keeps the time, and clicking the time jumps back to it.',

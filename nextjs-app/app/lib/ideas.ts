@@ -1,5 +1,6 @@
 import 'server-only';
 import { writeClient } from '@/sanity/lib/write-client';
+import { imageRefToUrl } from './notes';
 
 export type IdeaKind = 'feature' | 'fix' | 'polish';
 /** Open (to do), doing (in progress, often a bigger one being tested), done. */
@@ -22,10 +23,12 @@ export type IdeaItem = {
   type: string | null;
   collections: string[];
   source: string | null;
+  /** Small /media thumbnail. */
+  thumb: string | null;
 };
 
 /** The item id a page shows: /elements/<id>, or ?preview=<id> on the Library. */
-function itemIdOf(page: string | null): string | null {
+export function itemIdOf(page: string | null): string | null {
   if (!page) return null;
   try {
     const u = new URL(page, 'https://x.invalid');
@@ -47,6 +50,14 @@ export async function getIdeas(): Promise<Idea[]> {
   const ids = [
     ...new Set(rows.map((r) => itemIdOf(r.page)).filter((id): id is string => Boolean(id))),
   ];
+  const byId = await itemsById(ids);
+  const withItems = rows.map((r) => ({ ...r, item: byId.get(itemIdOf(r.page) ?? '') ?? null }));
+  const order = { doing: 0, open: 1, done: 2 } as const;
+  return withItems.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
+}
+
+/** Library items by id, as an idea shows them. */
+export async function itemsById(ids: string[]): Promise<Map<string, IdeaItem>> {
   const items = ids.length
     ? await writeClient.fetch<
         {
@@ -56,9 +67,10 @@ export async function getIdeas(): Promise<Idea[]> {
           url?: string;
           type?: string;
           collections?: string[];
+          image?: string;
         }[]
       >(
-        `*[_type == "elements" && _id in $ids]{ _id, fileName, caption, url, "type": libraryType->name, "collections": collections[]->name }`,
+        `*[_type == "elements" && _id in $ids]{ _id, fileName, caption, url, "type": libraryType->name, "collections": collections[]->name, "image": coalesce(thumbnail.asset._ref, image.asset._ref) }`,
         { ids }
       )
     : [];
@@ -76,11 +88,18 @@ export async function getIdeas(): Promise<Idea[]> {
           type: it.type ?? null,
           collections: (it.collections ?? []).filter(Boolean),
           source: it.url ?? null,
+          thumb: imageRefToUrl(it.image) ? `${imageRefToUrl(it.image)}?w=96&auto=format` : null,
         } satisfies IdeaItem,
       ];
     })
   );
-  const withItems = rows.map((r) => ({ ...r, item: byId.get(itemIdOf(r.page) ?? '') ?? null }));
-  const order = { doing: 0, open: 1, done: 2 } as const;
-  return withItems.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
+  return byId;
+}
+
+/** The Research brief a page shows (/research?b=<id>), by title. */
+export async function briefTitleOf(page: string | null): Promise<string | null> {
+  if (!page?.startsWith('/research')) return null;
+  const id = new URL(page, 'https://x.invalid').searchParams.get('b');
+  if (!id || !/^mobbinBrief-[a-f0-9-]{36}$/.test(id)) return null;
+  return writeClient.fetch<string | null>(`*[_type == "mobbinBrief" && _id == $id][0].title`, { id });
 }

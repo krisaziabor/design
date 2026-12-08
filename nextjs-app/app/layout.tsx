@@ -13,7 +13,6 @@ import { VideoProcessingProvider } from '@/app/components/VideoProcessingProvide
 
 import DraftModeToast from "@/app/components/DraftModeToast";
 import AgentationDev from "@/app/components/AgentationDev";
-import IdeaCapture from "@/app/components/shell/IdeaCapture";
 import ResearchDock from "@/app/components/research/ResearchDock";
 import { Suspense } from "react";
 import * as demo from "@/sanity/lib/demo";
@@ -71,9 +70,6 @@ export default async function RootLayout({
           <VideoProcessingProvider>
             <main className="">{children}</main>
           </VideoProcessingProvider>
-          <Suspense fallback={null}>
-            <IdeaCapture />
-          </Suspense>
           <Suspense fallback={null}>
             <ResearchDock />
           </Suspense>
