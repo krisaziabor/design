@@ -8,7 +8,16 @@ import AppShell, { useShell } from '@/app/components/shell/AppShell';
 import { SidebarButton } from '@/app/components/shell/AppSidebar';
 import Menu, { type MenuItem } from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
-import { isPending, type MobbinBrief, type MobbinData, type MobbinFolder, type MobbinPlatformHint, type MobbinResult } from '@/app/lib/mobbin-types';
+import {
+  isPending,
+  type FeedbackRating,
+  type MobbinBrief,
+  type MobbinData,
+  type MobbinFolder,
+  type MobbinPlatformHint,
+  type MobbinResult,
+  type ResearchSource,
+} from '@/app/lib/mobbin-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
 
@@ -26,10 +35,21 @@ async function api(url: string, method: string, body?: unknown) {
 const quiet =
   'h-7 rounded-box px-2 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent';
 
+const ARENA_STALE_MS = 10 * 60 * 1000;
+
+/** Are.na searches the site should run now: queued, or claimed by a run that died. */
+const arenaWaiting = (b: MobbinBrief) =>
+  b.searches.some(
+    (s) =>
+      s.source === 'arena' &&
+      (s.status === 'queued' || (s.status === 'running' && (!s.startedAt || Date.now() - Date.parse(s.startedAt) > ARENA_STALE_MS))),
+  );
+
 /**
- * Mobbin briefs, laid out like a chat: briefs on the left, the selected brief as a
- * thread on the right. Claude plans searches from what you write; the scheduled task on
- * the Mac runs them and reports each step, so the thread fills in live.
+ * Research briefs, laid out like a chat: briefs on the left, the selected brief as a
+ * thread on the right. Claude plans searches from what you write and picks the source
+ * for each. Are.na searches run here, on the server; Mobbin searches run in the hourly
+ * scheduled task. Both report each step, so the thread fills in live.
  */
 export default function MobbinHome({ data }: { data: MobbinData }) {
   const router = useRouter();
@@ -49,7 +69,31 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { confirm, prompt, dialog } = useDialogs();
 
-  // Poll quickly while the Mac is working, slowly while it's only queued.
+  // Run waiting Are.na searches. One request per brief at a time; the run itself claims
+  // searches in Sanity, so a second tab can't double them up.
+  const arenaInFlight = useRef(new Set<string>());
+  const runArena = (id: string) => {
+    if (arenaInFlight.current.has(id)) return;
+    arenaInFlight.current.add(id);
+    fetch('/api/research/arena', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ briefId: id }) })
+      .then(async (res) => {
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          toast.error(json.error || 'Are.na searches failed');
+        }
+      })
+      .catch(() => toast.error('Are.na searches were interrupted'))
+      .finally(() => {
+        arenaInFlight.current.delete(id);
+        router.refresh();
+      });
+  };
+  useEffect(() => {
+    for (const b of briefs) if (arenaWaiting(b)) runArena(b.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefs]);
+
+  // Poll quickly while searches are running, slowly while it's only queued.
   const running = briefs.some((b) => b.searches.some((s) => s.status === 'running'));
   const queued = briefs.some((b) => b.searches.some((s) => s.status === 'queued'));
   useEffect(() => {
@@ -93,10 +137,10 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
-  async function submitNew(text: string, platform: MobbinPlatformHint) {
+  async function submitNew(text: string, platform: MobbinPlatformHint, sources: ResearchSource[]) {
     setPlanningNew(text);
     try {
-      const json = await api('/api/mobbin/briefs', 'POST', { brief: text, platform });
+      const json = await api('/api/mobbin/briefs', 'POST', { brief: text, platform, sources });
       select(json.id);
       router.refresh();
       return true;
@@ -201,6 +245,33 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
+  async function rate(b: MobbinBrief, turnKey: string | null, rating: FeedbackRating, text?: string) {
+    const local = { key: `local-${Date.now()}`, turnKey, rating, text: text ?? null, at: new Date().toISOString() };
+    patchLocal(b.id, (x) => ({ ...x, feedback: [...x.feedback, local] }));
+    try {
+      await api(`/api/mobbin/briefs/${b.id}`, 'PATCH', { feedback: { turnKey, rating, text } });
+      router.refresh();
+      if (text === undefined) {
+        toast('Thanks. Claude reads this when planning future briefs.', {
+          action: {
+            label: 'Add a note',
+            onClick: async () => {
+              const note = await prompt({
+                title: 'What worked, or didn’t?',
+                placeholder: 'e.g. too many dashboards, more editorial layouts',
+                confirmLabel: 'Save note',
+              });
+              if (note?.trim()) rate(b, turnKey, rating, note.trim());
+            },
+          },
+        });
+      }
+    } catch (e) {
+      patchLocal(b.id, (x) => ({ ...x, feedback: x.feedback.filter((f) => f.key !== local.key) }));
+      toast.error(e instanceof Error ? e.message : 'Could not save feedback');
+    }
+  }
+
   const scrollRef = useAutoScroll(selected ? `${selected.id}:${selected.results.length}:${selected.events.length}:${planningFollowUp}` : planningNew);
   const newBrief = () => {
     select(null);
@@ -216,7 +287,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
       selected.id,
       { action: 'more' },
       (b) => ({ ...b, searches: b.searches.map((s) => (isPending(s) ? s : { ...s, status: 'queued', stage: null, error: null })) }),
-      'Asked your Mac for more screens on every search',
+      'Asked for more on every search',
     );
   }
 
@@ -315,6 +386,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                     b={selected}
                     planning={planningFollowUp}
                     onSave={(r) => save(selected, r)}
+                    onFeedback={(turnKey, rating) => rate(selected, turnKey, rating)}
                     onSearch={(s, action) =>
                       act(selected.id, { search: { key: s.key, action } }, (b) => ({
                         ...b,
@@ -371,7 +443,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   );
 }
 
-const PAGE_TITLE = 'Mobbin research';
+const PAGE_TITLE = 'Research';
 
 function Chevron() {
   return (
@@ -527,11 +599,11 @@ function BriefRow({ b, active, onSelect }: { b: MobbinBrief; active: boolean; on
         <span className="truncate">{b.title}</span>
         <AnimatePresence mode="popLayout" initial={false}>
           {running ? (
-            <motion.span key="run" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Your Mac is working on this">
+            <motion.span key="run" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Working on this">
               <span className="spinner" />
             </motion.span>
           ) : queued ? (
-            <motion.span key="queue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Waiting for your Mac">
+            <motion.span key="queue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex" title="Queued">
               <span className="h-[7px] w-[7px] rounded-full bg-black/25" />
             </motion.span>
           ) : (

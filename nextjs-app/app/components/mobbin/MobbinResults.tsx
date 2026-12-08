@@ -151,13 +151,23 @@ export function Lightbox({
               {search && <span className="ml-2 text-muted">· {search.query}</span>}
             </span>
             <span className="flex shrink-0 items-center gap-1">
+              {live.sourceUrl && (
+                <a
+                  href={live.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
+                >
+                  Original ↗
+                </a>
+              )}
               <a
                 href={live.mobbinUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
               >
-                Open on Mobbin ↗
+                {live.source === 'arena' ? 'Open on Are.na ↗' : 'Open on Mobbin ↗'}
               </a>
               <SaveButton r={live} onSave={() => onSave(live)} solid />
               <button type="button" onClick={() => setOpenKey(null)} className="h-7 rounded-box px-2 text-muted hover:text-ink" aria-label="Close">
@@ -181,6 +191,11 @@ export function Lightbox({
             {live.note && (
               <p className="max-w-[560px] text-center font-content italic text-muted" onClick={(e) => e.stopPropagation()}>
                 {live.note}
+              </p>
+            )}
+            {live.context && (
+              <p className="-mt-2 max-w-[560px] text-center text-black/35" onClick={(e) => e.stopPropagation()}>
+                Found in {live.context}
               </p>
             )}
           </div>

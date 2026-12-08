@@ -3,6 +3,8 @@ import { revalidateTag } from 'next/cache';
 import Anthropic from '@anthropic-ai/sdk';
 import { getSession } from '@/app/lib/auth/server';
 import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
+import { getRecentFeedback } from '@/app/lib/research-feedback';
+import { RESEARCH_SOURCES, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
 
@@ -20,6 +22,7 @@ type Search = { _key: string; status?: string; hasResults?: boolean };
  *   { action: 'stop' }                stop every queued or running search (the Mac checks before each step)
  *   { search: { key, action: 'more' | 'retry' | 'remove' } }
  *   { addSearch: { query, platform } }
+ *   { feedback: { turnKey, rating: 'good' | 'mixed' | 'poor', text? } }   rate a turn's results
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -45,6 +48,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     unset.push(`searches[_key=="${key}"].stage`, `searches[_key=="${key}"].found`);
   };
 
+  let feedback: Record<string, unknown> | null = null;
+  if (body.feedback) {
+    const rating = ['good', 'mixed', 'poor'].includes(body.feedback.rating) ? body.feedback.rating : null;
+    if (!rating) return NextResponse.json({ error: 'Bad rating' }, { status: 400 });
+    const turnKey = typeof body.feedback.turnKey === 'string' && KEY_RE.test(body.feedback.turnKey) ? body.feedback.turnKey : null;
+    const text = typeof body.feedback.text === 'string' ? body.feedback.text.trim().slice(0, 1000) : '';
+    feedback = { _key: newKey(), _type: 'mobbinFeedback', ...(turnKey ? { turnKey } : {}), rating, ...(text ? { text } : {}), at: now };
+  }
   if (typeof body.pinned === 'boolean') set.pinned = body.pinned;
   if (typeof body.title === 'string' && body.title.trim()) set.title = body.title.trim().slice(0, 80);
   if ('folderId' in body) {
@@ -87,16 +98,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const platform = body.addSearch.platform === 'ios' ? 'ios' : 'web';
     if (query.length < 2) return NextResponse.json({ error: 'Type a search' }, { status: 400 });
     if (searches.length >= 24) return NextResponse.json({ error: "This brief has plenty of searches; start a new one" }, { status: 400 });
-    insert = searchItem(newKey(), { query, platform }, now);
+    const source = body.addSearch.source === 'arena' ? 'arena' : 'mobbin';
+    insert = searchItem(newKey(), { query, platform: source === 'arena' ? 'web' : platform, source }, now);
     set.requestedAt = now;
   }
 
-  if (!Object.keys(set).length && !unset.length && !insert) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+  if (!Object.keys(set).length && !unset.length && !insert && !feedback) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
 
   let p = writeClient.patch(id);
   if (Object.keys(set).length) p = p.set(set);
   if (unset.length) p = p.unset(unset);
   if (insert) p = p.setIfMissing({ searches: [] }).append('searches', [insert]);
+  if (feedback) p = p.setIfMissing({ feedback: [] }).append('feedback', [feedback]);
   if (stopped) {
     p = p.setIfMissing({ events: [] }).append('events', [
       { _key: newKey(), _type: 'mobbinEvent', at: now, text: `You stopped ${stopped} ${stopped === 1 ? 'search' : 'searches'}` },
@@ -139,16 +152,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const doc = await writeClient.fetch<{
     brief: string;
     platform: string | null;
-    searches: { query: string; platform: string }[] | null;
-  } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, "searches": searches[]{ query, platform } }`, { id });
+    sources: string[] | null;
+    searches: { query: string; platform: string; source?: string }[] | null;
+  } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, sources, "searches": searches[]{ query, platform, source } }`, { id });
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const earlier = (doc.searches ?? []).map((s) => ({ query: s.query, platform: (s.platform === 'ios' ? 'ios' : 'web') as 'ios' | 'web' }));
+  const earlier = (doc.searches ?? []).map((s) => ({
+    query: s.query,
+    platform: (s.platform === 'ios' ? 'ios' : 'web') as 'ios' | 'web',
+    source: (s.source === 'arena' ? 'arena' : 'mobbin') as ResearchSource,
+  }));
+  const stored: ResearchSource[] = Array.isArray(doc.sources) ? RESEARCH_SOURCES.filter((s) => doc.sources!.includes(s)) : ['mobbin'];
+  const sources = process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
+  if (!sources.length) return NextResponse.json({ error: 'Are.na is not connected yet (ARENA_ACCESS_TOKEN)' }, { status: 503 });
   if (earlier.length >= 24) return NextResponse.json({ error: 'This brief has plenty of searches; start a new one' }, { status: 400 });
 
   let plan;
   try {
     const platform = doc.platform === 'ios' || doc.platform === 'web' ? doc.platform : 'any';
-    plan = await planBrief(doc.brief, platform, { text, earlier });
+    plan = await planBrief(doc.brief, platform, { text, earlier }, { sources, feedback: await getRecentFeedback().catch(() => []) });
   } catch (e) {
     if (e instanceof PlanRefusedError) return NextResponse.json({ error: e.message }, { status: 422 });
     if (e instanceof Anthropic.APIError) {

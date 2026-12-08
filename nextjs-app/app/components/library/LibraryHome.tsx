@@ -560,7 +560,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
       { id: 'go-resources', group: 'View', label: 'Go to Resources', keywords: 'links reading tools', run: () => router.push('/resources') },
     );
-    out.push({ id: 'go-mobbin', group: 'View', label: 'Mobbin: plan searches from a brief', keywords: 'mobbin search screens apps ios web brief', run: () => router.push('/mobbin') });
+    out.push({ id: 'go-research', group: 'View', label: 'Research: plan searches from a brief', keywords: 'research mobbin arena are.na search screens references brief', run: () => router.push('/research') });
     out.push({ id: 'go-all', group: 'Filter', label: 'All', hint: String(data.items.length), checked: !filters.type, run: () => selectType(null) });
     data.types
       .filter((t) => t.count > 0)

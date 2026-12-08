@@ -1,8 +1,9 @@
 /**
- * A Mobbin brief: a few sentences describing a design problem. Claude (in the web app)
- * turns it into several Mobbin searches; a scheduled Claude task on the personal Mac
- * runs them (scripts/mobbin-bridge.mjs), notes why each screen fits the brief, and
- * copies the screens into Sanity so they outlive Mobbin's 30-day image links.
+ * A research brief (shown on /research; the type keeps its original name): a few
+ * sentences describing a design problem. Claude (in the web app) turns it into searches
+ * on Mobbin and/or Are.na. Mobbin searches run in a scheduled Claude task
+ * (scripts/mobbin-bridge.mjs); Are.na searches run on the site (app/lib/arena-run.ts).
+ * Kept results are copied into Sanity so they outlive the sources' image links.
  */
 const STATUS = ['queued', 'running', 'done', 'failed', 'stopped']
 
@@ -15,6 +16,32 @@ export default {
     {name: 'brief', title: 'Brief', type: 'text', rows: 5, validation: (Rule: any) => Rule.required()},
     {name: 'platform', title: 'Platform', type: 'string', options: {list: ['ios', 'web', 'any'], layout: 'radio'}},
     {name: 'summary', title: 'What was found', type: 'text', rows: 4},
+    {
+      name: 'sources',
+      title: 'Sources',
+      description: 'Where Claude may search for this brief',
+      type: 'array',
+      of: [{type: 'string'}],
+      options: {list: [{title: 'Mobbin', value: 'mobbin'}, {title: 'Are.na', value: 'arena'}]},
+    },
+    {
+      name: 'feedback',
+      title: 'Feedback',
+      type: 'array',
+      of: [
+        {
+          type: 'object',
+          name: 'mobbinFeedback',
+          fields: [
+            {name: 'turnKey', title: 'Follow-up', type: 'string'},
+            {name: 'rating', type: 'string', options: {list: ['good', 'mixed', 'poor']}},
+            {name: 'text', type: 'text', rows: 2},
+            {name: 'at', type: 'datetime'},
+          ],
+          preview: {select: {title: 'rating', subtitle: 'text'}},
+        },
+      ],
+    },
     {name: 'pinned', title: 'Pinned', type: 'boolean', initialValue: false},
     {name: 'folder', title: 'Folder', type: 'reference', to: [{type: 'mobbinFolder'}]},
     {name: 'requestedAt', title: 'Requested', type: 'datetime'},
@@ -60,6 +87,7 @@ export default {
           type: 'object',
           name: 'mobbinSearch',
           fields: [
+            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena']}},
             {name: 'query', type: 'string'},
             {name: 'platform', type: 'string', options: {list: ['ios', 'web']}},
             {name: 'why', title: 'Why', type: 'string'},
@@ -88,7 +116,10 @@ export default {
           name: 'mobbinResult',
           fields: [
             {name: 'searchKey', type: 'string'},
-            {name: 'mobbinId', type: 'string'},
+            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena']}},
+            {name: 'mobbinId', title: 'Source id', type: 'string'},
+            {name: 'sourceUrl', title: 'Original link', type: 'url'},
+            {name: 'context', title: 'Found in', type: 'string'},
             {name: 'appName', type: 'string'},
             {name: 'platform', type: 'string'},
             {name: 'mobbinUrl', type: 'url'},

@@ -11,7 +11,7 @@ import { toggleTheme, useTheme } from '@/app/lib/theme';
 const PAGES = [
   { href: '/', label: 'Library' },
   { href: '/resources', label: 'Resources' },
-  { href: '/mobbin', label: 'Mobbin' },
+  { href: '/research', label: 'Research' },
   { href: '/dictionary', label: 'Dictionary' },
   { href: '/ideas', label: 'Ideas' },
   { href: '/changelog', label: 'Changelog' },

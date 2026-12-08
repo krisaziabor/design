@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Mobbin bridge. Run by the scheduled Claude task on the personal Mac, which has the
-// Mobbin connector. Claude does the searching and judging; this script does the Sanity side.
+// Mobbin bridge. Run by the hourly cloud scheduled task, which has the Mobbin
+// connector (see mobbin-bridge-task.md). Claude does the searching and judging; this script does the Sanity side.
 //
 //   node scripts/mobbin-bridge.mjs pending                                # claim queued searches → JSON
 //   node scripts/mobbin-bridge.mjs progress <briefId> <searchKey> <found> # Mobbin returned <found> screens; reviewing
@@ -12,7 +12,7 @@
 // additions from Claude: "notes": { "<screen id>": "why it fits the brief" } and
 // "skip": ["<screen id>", ...] for screens that don't serve the brief.
 //
-// Reads Sanity settings from nextjs-app/.env (needs a token with write access).
+// Reads Sanity settings from the environment, or nextjs-app/.env locally (needs a token with write access).
 import nextEnv from '@next/env';
 import { createClient } from '@sanity/client';
 import { readFileSync } from 'node:fs';
@@ -34,6 +34,8 @@ const client = createClient({
 
 const MAX_PER_RUN = 6;
 const RESULTS_PER_SEARCH = 15;
+// Only Mobbin searches belong to this task; Are.na searches run on the site.
+const MOBBIN = 'coalesce(source, "mobbin") == "mobbin"';
 const STALE_MS = 20 * 60 * 1000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const ID_RE = /^mobbinBrief-[a-f0-9-]{36}$/;
@@ -67,8 +69,8 @@ async function pending() {
   // Searches left "running" by a run that died go back in the queue.
   const cutoff = new Date(Date.now() - STALE_MS).toISOString();
   const stale = await client.fetch(
-    `*[_type == "mobbinBrief" && count(searches[status == "running" && dateTime(startedAt) < dateTime($cutoff)]) > 0]{
-      _id, "keys": searches[status == "running" && dateTime(startedAt) < dateTime($cutoff)]._key }`,
+    `*[_type == "mobbinBrief" && count(searches[${MOBBIN} && status == "running" && dateTime(startedAt) < dateTime($cutoff)]) > 0]{
+      _id, "keys": searches[${MOBBIN} && status == "running" && dateTime(startedAt) < dateTime($cutoff)]._key }`,
     { cutoff },
   );
   for (const b of stale) {
@@ -77,10 +79,10 @@ async function pending() {
   }
 
   const briefs = await client.fetch(
-    `*[_type == "mobbinBrief" && count(searches[status == "queued"]) > 0]{
+    `*[_type == "mobbinBrief" && count(searches[${MOBBIN} && status == "queued"]) > 0]{
       _id, title, brief, "exclude": results[].mobbinId,
       "turns": turns[]{ _key, text },
-      "queued": searches[status == "queued"]{ _key, query, platform, why, turnKey, requestedAt }
+      "queued": searches[${MOBBIN} && status == "queued"]{ _key, query, platform, why, turnKey, requestedAt }
     }`,
   );
   const jobs = briefs
@@ -99,7 +101,7 @@ async function pending() {
       set[at(k, 'startedAt')] = startedAt;
     }
     const n = keys.length;
-    await withEvent(client.patch(id).set(set), `Your Mac picked up ${n} ${n === 1 ? 'search' : 'searches'}`).commit();
+    await withEvent(client.patch(id).set(set), `Picked up ${n} Mobbin ${n === 1 ? 'search' : 'searches'}`).commit();
   }
 
   console.log(

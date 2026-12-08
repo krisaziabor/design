@@ -5,18 +5,26 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   isPending,
   MAC_CHECK_MINUTES,
+  RESEARCH_SOURCES,
+  SOURCE_LABELS,
+  type FeedbackRating,
   type MobbinBrief,
   type MobbinEvent,
+  type MobbinPlatform,
   type MobbinPlatformHint,
   type MobbinResult,
   type MobbinSearch,
+  type ResearchSource,
 } from '@/app/lib/mobbin-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Lightbox, ResultGrid } from './MobbinResults';
 
+/** “iOS” / “Web” for Mobbin searches, “Are.na” for Are.na ones. */
+const where = (s: { source: ResearchSource; platform: MobbinPlatform }) => (s.source === 'arena' ? 'Are.na' : s.platform === 'ios' ? 'iOS' : 'Web');
+
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** Next tick of the Mac's schedule (every 30 minutes, on the hour and half hour). */
+/** Roughly when the hourly Mobbin task next runs (cloud tasks drift a few minutes). */
 function nextCheck(now = Date.now()) {
   const step = MAC_CHECK_MINUTES * 60_000;
   return new Date(Math.ceil(now / step) * step);
@@ -40,12 +48,14 @@ export function Thread({
   planning,
   onSave,
   onSearch,
+  onFeedback,
 }: {
   b: MobbinBrief;
   /** A follow-up Claude is planning right now. */
   planning: string | null;
   onSave: (r: MobbinResult) => void;
   onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
+  onFeedback: (turnKey: string | null, rating: FeedbackRating) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
 
@@ -76,6 +86,7 @@ export function Thread({
           onOpen={setOpen}
           onSave={onSave}
           onSearch={onSearch}
+          onFeedback={onFeedback}
         />
       ))}
 
@@ -128,6 +139,7 @@ function TurnView({
   onOpen,
   onSave,
   onSearch,
+  onFeedback,
 }: {
   turn: Turn;
   b: MobbinBrief;
@@ -136,8 +148,11 @@ function TurnView({
   onOpen: (key: string) => void;
   onSave: (r: MobbinResult) => void;
   onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
+  onFeedback: (turnKey: string | null, rating: FeedbackRating) => void;
 }) {
   const searches = turn.searches;
+  const landed = b.results.filter((r) => searches.some((s) => s.key === r.searchKey)).length;
+  const given = b.feedback.filter((f) => f.turnKey === turn.key);
   const pending = searches.filter(isPending);
   const done = searches.filter((s) => s.status === 'done').length;
 
@@ -148,7 +163,7 @@ function TurnView({
       {searches.length > 0 && (
         <div className="flex flex-col gap-3">
           <p className="text-muted">
-            {searches.length === 1 ? 'Planned 1 search on Mobbin' : `Planned ${searches.length} searches on Mobbin`}
+            {plannedText(searches)}
             {pending.length > 0 && done > 0 && <span className="tabular-nums"> · {done} of {searches.length} done</span>}
           </p>
           <ol className="flex flex-col">
@@ -176,7 +191,7 @@ function TurnView({
             <div className="flex items-baseline justify-between gap-4 border-b border-hairline pb-2">
               <h3 className="min-w-0 truncate">
                 {s.query}
-                <span className="ml-2 text-muted">{s.platform === 'ios' ? 'iOS' : 'Web'}</span>
+                <span className="ml-2 text-muted">{where(s)}</span>
               </h3>
               <span className="shrink-0 tabular-nums text-muted">{results.length}</span>
             </div>
@@ -184,6 +199,8 @@ function TurnView({
           </div>
         );
       })}
+
+      {landed > 0 && pending.length === 0 && <FeedbackRow given={given} onRate={(r) => onFeedback(turn.key, r)} />}
     </section>
   );
 }
@@ -220,20 +237,65 @@ function StatusIcon({ s, upNext }: { s: MobbinSearch; upNext?: boolean }) {
   );
 }
 
+const RATINGS: { value: FeedbackRating; label: string }[] = [
+  { value: 'good', label: 'Useful' },
+  { value: 'mixed', label: 'Mixed' },
+  { value: 'poor', label: 'Not useful' },
+];
+
+/** How were these results? Ratings and comments are kept and shape later planning. */
+function FeedbackRow({ given, onRate }: { given: MobbinBrief['feedback']; onRate: (r: FeedbackRating) => void }) {
+  const last = given[given.length - 1];
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-hairline pt-3">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+        <span className="mr-1.5 text-muted">{last ? 'Your feedback' : 'How were these results?'}</span>
+        {RATINGS.map((r) => (
+          <button
+            key={r.value}
+            type="button"
+            onClick={() => onRate(r.value)}
+            aria-pressed={last?.rating === r.value}
+            className={`h-7 rounded-full px-2.5 transition-colors duration-150 ease-out ${
+              last?.rating === r.value ? 'bg-off-white-dark text-ink' : 'text-muted hover:bg-black/[0.03] hover:text-ink'
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {given
+        .filter((f) => f.text)
+        .map((f) => (
+          <p key={f.key} className="font-content italic text-muted">
+            “{f.text}”
+          </p>
+        ))}
+    </div>
+  );
+}
+
+function plannedText(searches: MobbinSearch[]) {
+  const n = searches.length;
+  const on = [...new Set(searches.map((s) => s.source))].map((x) => (x === 'arena' ? 'Are.na' : 'Mobbin')).join(' and ');
+  return `Planned ${n} ${n === 1 ? 'search' : 'searches'} on ${on}`;
+}
+
 function stageText(s: MobbinSearch, landed: number) {
   if (s.status === 'queued') return 'Queued';
   if (s.status === 'failed') return s.error || 'Failed';
   if (s.status === 'stopped') return landed ? `Stopped · ${landed} ${landed === 1 ? 'screen' : 'screens'}` : 'Stopped';
   if (s.status === 'done') {
     const kept = s.kept ?? landed;
-    return `${kept} ${kept === 1 ? 'screen' : 'screens'}${s.skipped ? ` · ${s.skipped} set aside` : ''}`;
+    const unit = s.source === 'arena' ? (kept === 1 ? 'find' : 'finds') : kept === 1 ? 'screen' : 'screens';
+    return `${kept} ${unit}${s.skipped ? ` · ${s.skipped} set aside` : ''}`;
   }
-  if (s.stage === 'reviewing') return `Reviewing ${s.found ?? ''} screens`.replace('  ', ' ');
+  if (s.stage === 'reviewing') return `Reviewing ${s.found ?? ''} ${s.source === 'arena' ? 'finds' : 'screens'}`.replace('  ', ' ');
   if (s.stage === 'saving') {
     const total = s.found != null ? s.found - (s.skipped ?? 0) : null;
     return total != null ? `Saving ${landed} of ${total}` : `Saving ${landed}`;
   }
-  return 'Searching Mobbin';
+  return s.source === 'arena' ? 'Searching Are.na' : 'Searching Mobbin';
 }
 
 function PlanRow({
@@ -256,7 +318,7 @@ function PlanRow({
         <div className="flex items-baseline justify-between gap-4">
           <p className={`min-w-0 ${s.status === 'queued' || s.status === 'stopped' || upNext ? 'text-ink/70' : 'text-ink'}`}>
             {s.query}
-            <span className="ml-2 text-muted">{s.platform === 'ios' ? 'iOS' : 'Web'}</span>
+            <span className="ml-2 text-muted">{where(s)}</span>
           </p>
           <span className="flex shrink-0 items-baseline gap-1">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -311,16 +373,19 @@ function LiveStatus({ searches, activeKey }: { searches: MobbinSearch[]; activeK
   let hint: string | null = null;
   if (active) {
     const q = `“${active.query}”`;
-    if (active.stage === 'reviewing') text = `Looking through ${active.found ?? 'the'} screens for ${q} and noting what fits`;
-    else if (active.stage === 'saving') text = `Saving the screens that fit ${q}`;
-    else text = `Searching Mobbin for ${q}`;
+    const arena = active.source === 'arena';
+    if (active.stage === 'reviewing') text = `Looking through ${active.found ?? 'the'} ${arena ? 'finds' : 'screens'} for ${q} and noting what fits`;
+    else if (active.stage === 'saving') text = `Saving the ${arena ? 'finds' : 'screens'} that fit ${q}`;
+    else text = arena ? `Searching Are.na for ${q} and the channels it lives in` : `Searching Mobbin for ${q}`;
   } else if (claimed.length) {
-    text = 'Your Mac is working through the searches';
+    text = 'Working through the searches';
+  } else if (queued.some((s) => s.source === 'arena')) {
+    text = 'Starting the Are.na searches';
   } else {
     const oldest = Math.min(...queued.map((s) => (s.requestedAt ? new Date(s.requestedAt).getTime() : now)));
-    text = `Waiting for your Mac · next check around ${time(nextCheck(now).toISOString())}`;
-    if ((now - oldest) / 60_000 > MAC_CHECK_MINUTES + 10) {
-      hint = 'It hasn’t picked this up yet. Is the Claude app open on your Mac? You can also press Run now on the Mobbin bridge task.';
+    text = `Mobbin searches run hourly · next check around ${time(nextCheck(now).toISOString())}`;
+    if ((now - oldest) / 60_000 > MAC_CHECK_MINUTES + 15) {
+      hint = 'They haven’t been picked up yet. Check the Mobbin research task in Claude, or press Run now there.';
     }
   }
 
@@ -396,7 +461,7 @@ export function Composer({
 }: {
   mode: 'new' | 'follow-up';
   busy: boolean;
-  onSubmit: (text: string, platform: MobbinPlatformHint) => Promise<boolean>;
+  onSubmit: (text: string, platform: MobbinPlatformHint, sources: ResearchSource[]) => Promise<boolean>;
   inputRef: React.RefObject<HTMLTextAreaElement>;
   /** Searches are queued or running: with nothing typed, the send button becomes Stop. */
   running?: boolean;
@@ -406,6 +471,16 @@ export function Composer({
 }) {
   const [value, setValue] = useState('');
   const [platform, setPlatform] = useState<MobbinPlatformHint>('any');
+  // Both on: Claude decides per search. Turn one off to keep a brief to the other.
+  const [sources, setSources] = useState<ResearchSource[]>(RESEARCH_SOURCES);
+  const toggleSource = (x: ResearchSource) =>
+    setSources((list) =>
+      list.includes(x)
+        ? list.length > 1
+          ? list.filter((y) => y !== x)
+          : list
+        : RESEARCH_SOURCES.filter((y) => y === x || list.includes(y)),
+    );
   const ready = value.trim().length >= 2 && !busy;
   const showStop = Boolean(running && onStop && !busy && !value.trim());
 
@@ -420,7 +495,7 @@ export function Composer({
     if (!ready) return;
     const text = value.trim();
     setValue('');
-    const ok = await onSubmit(text, platform);
+    const ok = await onSubmit(text, platform, sources);
     if (!ok) setValue(text);
   }
 
@@ -446,7 +521,7 @@ export function Composer({
         maxLength={4000}
         placeholder={
           mode === 'new'
-            ? 'Describe what you’re designing. Claude turns it into Mobbin searches, and your Mac runs them.'
+            ? 'Describe what you’re designing. Claude decides where to look and plans the searches.'
             : 'Ask for something else to look at…'
         }
         aria-label={mode === 'new' ? 'Brief' : 'Follow-up'}
@@ -454,21 +529,50 @@ export function Composer({
       />
       <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-1">
         {mode === 'new' ? (
-          <div role="radiogroup" aria-label="Platform" className="flex items-center gap-0.5">
-            {(['any', 'ios', 'web'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={platform === p}
-                onClick={() => setPlatform(p)}
-                className={`h-7 rounded-full px-2.5 transition-colors duration-150 ease-out ${
-                  platform === p ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
-                }`}
-              >
-                {p === 'any' ? 'iOS or web' : p === 'ios' ? 'iOS' : 'Web'}
-              </button>
-            ))}
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+            <div role="group" aria-label="Sources" className="flex items-center gap-0.5">
+              {RESEARCH_SOURCES.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  aria-pressed={sources.includes(x)}
+                  onClick={() => toggleSource(x)}
+                  title={sources.length > 1 ? 'Claude decides which to use for each search' : undefined}
+                  className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 transition-colors duration-150 ease-out ${
+                    sources.includes(x) ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className={`h-[7px] w-[7px] rounded-full border transition-colors duration-150 ease-out ${
+                      sources.includes(x) ? 'border-ink bg-ink' : 'border-black/30'
+                    }`}
+                  />
+                  {SOURCE_LABELS[x]}
+                </button>
+              ))}
+            </div>
+            {sources.includes('mobbin') && (
+              <>
+                <span className="mx-1.5 h-3.5 w-px bg-hairline" aria-hidden />
+                <div role="radiogroup" aria-label="Mobbin platform" className="flex items-center gap-0.5">
+                  {(['any', 'ios', 'web'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={platform === p}
+                      onClick={() => setPlatform(p)}
+                      className={`h-7 rounded-full px-2.5 transition-colors duration-150 ease-out ${
+                        platform === p ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {p === 'any' ? 'iOS or web' : p === 'ios' ? 'iOS' : 'Web'}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-0.5">

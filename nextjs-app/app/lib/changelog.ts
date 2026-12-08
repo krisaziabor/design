@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-07',
+    title: 'Research looks on Are.na too',
+    changes: [
+      'Mobbin is now Research, at /research (old links still work).',
+      'Claude can search Are.na as well as Mobbin, and decides which one fits each part of a brief: Are.na for art, editorial and visual references, Mobbin for product screens. Use the Mobbin and Are.na toggles under the brief to limit it to one.',
+      'Are.na searches run straight away. Mobbin searches run once an hour in the cloud, so your computer no longer has to be on.',
+      'Under each set of results you can mark them Useful, Mixed or Not useful, and add a note. Claude reads recent feedback when it plans new searches.',
+    ],
+  },
+  {
+    date: '2026-12-07',
     title: 'Bigger tiles and dark mode',
     changes: [
       'Press 1, 2 or 3 in the Library for that many columns, to see things bigger without opening them. The same number again (or 0) fits the window as before.',

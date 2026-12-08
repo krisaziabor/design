@@ -21,36 +21,47 @@ export async function POST(req: NextRequest) {
   }
   const q = await writeClient.fetch<{
     title: string;
-    result: { appName?: string; platform?: string; mobbinUrl?: string; note?: string; imageRef?: string; saved?: string } | null;
+    result: {
+      appName?: string;
+      platform?: string;
+      mobbinUrl?: string;
+      note?: string;
+      source?: string;
+      sourceUrl?: string;
+      imageRef?: string;
+      saved?: string;
+    } | null;
   } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, source, sourceUrl, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
     { id: body.briefId, key: body.key },
   );
   if (!q?.result?.imageRef) return NextResponse.json({ error: 'Result not found' }, { status: 404 });
   if (q.result.saved) return NextResponse.json({ id: q.result.saved, existing: true });
 
+  const arena = q.result.source === 'arena';
   const { types, collections } = await getTaxonomy();
-  const typeId = types.find((t) => t.slug === 'interfaces')?.id ?? null;
+  // Are.na finds span every kind of thing, so they're left for you to file.
+  const typeId = arena ? null : types.find((t) => t.slug === 'interfaces')?.id ?? null;
   const mobile = q.result.platform === 'ios' ? collections.find((c) => c.slug === 'mobile')?.id : undefined;
   const ext = q.result.imageRef.split('-').pop() ?? 'webp';
   let url: string | undefined;
   try {
-    const u = new URL(q.result.mobbinUrl ?? '');
-    u.search = '';
+    const u = new URL((arena ? q.result.sourceUrl || q.result.mobbinUrl : q.result.mobbinUrl) ?? '');
+    if (!arena) u.search = '';
     url = u.toString();
   } catch {}
 
   const id = uuid();
   const now = new Date().toISOString();
-  const appName = q.result.appName || 'Mobbin screen';
+  const appName = q.result.appName || (arena ? 'Are.na find' : 'Mobbin screen');
   await writeClient
     .transaction()
     .create({
       _id: id,
       _type: 'elements',
-      fileName: `${appName} · ${q.title}`.slice(0, 200),
+      fileName: (arena ? appName : `${appName} · ${q.title}`).slice(0, 200),
       fileType: ext,
-      eagleId: `mobbin-${id}`,
+      eagleId: `${arena ? 'arena' : 'mobbin'}-${id}`,
       ...(url ? { url } : {}),
       ...(q.result.note?.trim() ? { claudeNote: q.result.note.trim().slice(0, 2000) } : {}),
       image: { _type: 'image', asset: { _type: 'reference', _ref: q.result.imageRef } },
@@ -58,7 +69,7 @@ export async function POST(req: NextRequest) {
       section: 'library',
       ...(typeId ? { libraryType: { _type: 'reference', _ref: typeId } } : {}),
       collections: refArray(mobile ? [mobile] : []),
-      tags: ['mobbin'],
+      tags: [arena ? 'arena' : 'mobbin'],
       dateAdded: now,
       dateUpdated: now,
     })

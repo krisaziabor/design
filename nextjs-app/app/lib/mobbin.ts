@@ -1,14 +1,15 @@
 import 'server-only';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
-import type { MobbinBrief, MobbinData, MobbinStatus } from './mobbin-types';
+import { RESEARCH_SOURCES, type MobbinBrief, type MobbinData, type MobbinStatus, type ResearchSource } from './mobbin-types';
 
 const QUERY = `{
   "briefs": *[_type == "mobbinBrief"] | order(coalesce(requestedAt, _createdAt) desc) {
-    _id, _createdAt, title, brief, platform, summary, pinned, "folderId": folder._ref, requestedAt,
+    _id, _createdAt, title, brief, platform, summary, sources, pinned,
+    "feedback": feedback[]{ _key, turnKey, rating, text, at }, "folderId": folder._ref, requestedAt,
     "turns": turns[]{ _key, text, at },
     "events": events[]{ _key, at, text, searchKey },
-    "searches": searches[]{ _key, turnKey, query, platform, why, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
-    "results": results[]{ _key, searchKey, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
+    "searches": searches[]{ _key, source, turnKey, query, platform, why, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
+    "results": results[]{ _key, searchKey, source, sourceUrl, context, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
   },
   "folders": *[_type == "mobbinFolder"] | order(lower(name) asc) { _id, name }
 }`;
@@ -22,6 +23,7 @@ function media(ref: string | null | undefined, params: string) {
 
 const STATUSES: MobbinStatus[] = ['queued', 'running', 'done', 'failed', 'stopped'];
 const platformOf = (p: unknown) => (p === 'ios' ? 'ios' : 'web');
+const sourceOf = (s: unknown): ResearchSource => (s === 'arena' ? 'arena' : 'mobbin');
 
 export async function getMobbinData(): Promise<MobbinData> {
   const raw = await clientNoCdn.fetch(QUERY, {}, { next: { revalidate: 0, tags: ['mobbin'] } });
@@ -33,6 +35,11 @@ export async function getMobbinData(): Promise<MobbinData> {
         brief: b.brief ?? '',
         platform: b.platform === 'ios' || b.platform === 'web' ? b.platform : 'any',
         summary: b.summary || null,
+        // Briefs from before Are.na were Mobbin-only.
+        sources: Array.isArray(b.sources) ? RESEARCH_SOURCES.filter((s) => b.sources.includes(s)) : ['mobbin'],
+        feedback: (b.feedback ?? [])
+          .filter((f: any) => f.rating && f.at)
+          .map((f: any) => ({ key: f._key, turnKey: f.turnKey ?? null, rating: f.rating, text: f.text || null, at: f.at })),
         pinned: Boolean(b.pinned),
         folderId: b.folderId ?? null,
         requestedAt: b.requestedAt ?? null,
@@ -43,6 +50,7 @@ export async function getMobbinData(): Promise<MobbinData> {
           .map((e: any) => ({ key: e._key, at: e.at, text: e.text, searchKey: e.searchKey ?? null })),
         searches: (b.searches ?? []).map((s: any) => ({
           key: s._key,
+          source: sourceOf(s.source),
           turnKey: s.turnKey ?? null,
           query: s.query ?? '',
           platform: platformOf(s.platform),
@@ -62,6 +70,9 @@ export async function getMobbinData(): Promise<MobbinData> {
           return {
             key: r._key,
             searchKey: r.searchKey ?? null,
+            source: sourceOf(r.source),
+            sourceUrl: r.sourceUrl || null,
+            context: r.context || null,
             mobbinId: r.mobbinId,
             appName: r.appName ?? 'Unknown app',
             platform: platformOf(r.platform),
