@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
+import plugin from "tailwindcss/plugin";
 
 export default {
   // Dark mode is a .dark class on <html>, set before paint from the saved theme (see theme.ts).
@@ -133,5 +134,13 @@ export default {
   future: {
     hoverOnlyWhenSupported: true,
   },
-  plugins: [typography],
+  plugins: [
+    typography,
+    // `can-hover:` for a mouse, `touch:` for a finger. Controls that only appear on hover
+    // stay visible on touch screens, where there's no hover to reveal them.
+    plugin(({ addVariant }) => {
+      addVariant("can-hover", "@media (hover: hover) and (pointer: fine)");
+      addVariant("touch", "@media (hover: none)");
+    }),
+  ],
 } satisfies Config;

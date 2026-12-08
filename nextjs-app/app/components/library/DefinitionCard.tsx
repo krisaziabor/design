@@ -154,7 +154,7 @@ function TypeBody({ type, onOpenDictionary }: { type: LibraryTypeDef; onOpenDict
         <span className="tabular-nums text-muted">{type.count}</span>
       </div>
       {type.summary && <p className="mt-1 text-muted">{type.summary}</p>}
-      <dl className="mt-3 grid grid-cols-[76px_1fr] gap-x-3 gap-y-1.5">
+      <dl className="mt-3 grid grid-cols-[88px_1fr] gap-x-3 gap-y-1.5">
         {type.unit && <Row label="Unit" value={type.unit} />}
         {type.verb && <Row label="Someone…" value={type.verb} />}
         {type.referenceFor && <Row label="For" value={type.referenceFor} />}

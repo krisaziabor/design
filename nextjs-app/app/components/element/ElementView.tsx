@@ -716,7 +716,7 @@ function CreatorField({ item }: { item: LibraryItem }) {
             type="button"
             onClick={edit}
             className={`shrink-0 text-muted transition-[color,opacity] duration-150 ease-out hover:text-ink ${
-              creator ? 'opacity-0 focus-visible:opacity-100 group-hover/creator:opacity-100' : ''
+              creator ? 'can-hover:opacity-0 focus-visible:opacity-100 group-hover/creator:opacity-100' : ''
             }`}
           >
             {creator ? 'Edit' : 'Add'}
@@ -843,7 +843,7 @@ function Notes({ itemId }: { itemId: string }) {
                 <button
                   type="button"
                   onClick={() => setConfirmKey(n.key)}
-                  className="opacity-0 transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+                  className="transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 can-hover:opacity-0"
                 >
                   Delete…
                 </button>

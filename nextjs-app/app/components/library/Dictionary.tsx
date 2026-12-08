@@ -203,7 +203,7 @@ function AddButton({ onClick, children }: { onClick: () => void; children: React
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[76px_1fr] gap-3 md:block">
+    <div className="grid grid-cols-[88px_1fr] gap-3 md:block">
       <span className="text-muted md:hidden">{label}</span>
       <span>{children}</span>
     </div>

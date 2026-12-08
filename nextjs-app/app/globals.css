@@ -348,3 +348,13 @@ html[data-font="hybrid"] {
   .text-shimmer { animation: none; color: rgb(var(--tint) / 0.55); background: none; }
   .ingest-border { background: rgba(63, 63, 63, 0.35); }
 }
+
+/* iOS zooms the whole page into any field under 16px when it's tapped, and stays zoomed.
+   On touch screens, fields use 16px so typing keeps the page as it was. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

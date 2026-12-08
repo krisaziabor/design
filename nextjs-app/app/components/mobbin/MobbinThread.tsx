@@ -340,7 +340,7 @@ function PlanRow({
               </button>
             )}
             {s.status === 'done' && (
-              <button type="button" onClick={() => onAction('more')} className={`${btn} opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100`}>
+              <button type="button" onClick={() => onAction('more')} className={`${btn} transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 can-hover:opacity-0`}>
                 More
               </button>
             )}
@@ -348,7 +348,7 @@ function PlanRow({
               <button
                 type="button"
                 onClick={() => onAction('remove')}
-                className={`${btn} opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100`}
+                className={`${btn} transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 can-hover:opacity-0`}
                 aria-label={`Remove search “${s.query}”`}
               >
                 Remove

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell, { useShell } from '@/app/components/shell/AppShell';
-import { SidebarButton } from '@/app/components/shell/AppSidebar';
+import { SidebarButton, SidebarItem, SidebarSection } from '@/app/components/shell/AppSidebar';
 import Menu, { type MenuItem } from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import {
@@ -312,21 +312,28 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   }
 
   const width = 'mx-auto w-full max-w-[1040px] px-5 md:px-10';
+  const listProps: BriefListProps = {
+    briefs,
+    folders,
+    selectedId,
+    onSelect: select,
+    onNew: newBrief,
+    onNewFolder: newFolder,
+    onRenameFolder: renameFolder,
+    onDeleteFolder: deleteFolder,
+  };
 
   return (
     <AppShell
       fill
-      panel={
-        <BriefList
-          briefs={briefs}
-          folders={folders}
-          selectedId={selectedId}
-          onSelect={select}
-          onNew={newBrief}
-          onNewFolder={newFolder}
-          onRenameFolder={renameFolder}
-          onDeleteFolder={deleteFolder}
-        />
+      panel={<BriefList {...listProps} />}
+      sidebar={
+        <div className="md:hidden">
+          <SidebarSection title="Briefs">
+            <SidebarItem label="New brief" active={false} onClick={newBrief} />
+          </SidebarSection>
+          <BriefGroups {...listProps} />
+        </div>
       }
       title={
         selected ? (
@@ -490,16 +497,7 @@ function BriefTitle({ b, onRename }: { b: MobbinBrief; onRename: (title: string)
   );
 }
 
-function BriefList({
-  briefs,
-  folders,
-  selectedId,
-  onSelect,
-  onNew,
-  onNewFolder,
-  onRenameFolder,
-  onDeleteFolder,
-}: {
+type BriefListProps = {
   briefs: MobbinBrief[];
   folders: MobbinFolder[];
   selectedId: string | null;
@@ -508,11 +506,12 @@ function BriefList({
   onNewFolder: () => void;
   onRenameFolder: (f: MobbinFolder) => void;
   onDeleteFolder: (f: MobbinFolder) => void;
-}) {
-  const pinned = briefs.filter((b) => b.pinned);
-  const recent = briefs.filter((b) => !b.pinned && !b.folderId);
-  const row = (b: MobbinBrief) => <BriefRow key={b.id} b={b} active={b.id === selectedId} onSelect={() => onSelect(b.id)} />;
+};
+
+/** The briefs column, from md up. On phones the same groups live in the sidebar. */
+function BriefList(props: BriefListProps) {
   const { openSidebar } = useShell();
+  const { onNew } = props;
 
   return (
     <aside className="hidden h-full w-[272px] shrink-0 flex-col border-r border-hairline md:flex" aria-label="Briefs">
@@ -532,6 +531,18 @@ function BriefList({
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+        <BriefGroups {...props} />
+      </div>
+    </aside>
+  );
+}
+
+function BriefGroups({ briefs, folders, selectedId, onSelect, onNewFolder, onRenameFolder, onDeleteFolder }: BriefListProps) {
+  const pinned = briefs.filter((b) => b.pinned);
+  const recent = briefs.filter((b) => !b.pinned && !b.folderId);
+  const row = (b: MobbinBrief) => <BriefRow key={b.id} b={b} active={b.id === selectedId} onSelect={() => onSelect(b.id)} />;
+  return (
+    <>
       {pinned.length > 0 && <Group title="Pinned">{pinned.map(row)}</Group>}
       {folders.map((f) => {
         const inFolder = briefs.filter((b) => !b.pinned && b.folderId === f.id);
@@ -540,7 +551,7 @@ function BriefList({
             key={f.id}
             title={f.name}
             action={
-              <span className="flex gap-2 opacity-0 transition-opacity duration-150 ease-out focus-within:opacity-100 group-hover/section:opacity-100">
+              <span className="flex gap-2 transition-opacity duration-150 ease-out focus-within:opacity-100 group-hover/section:opacity-100 can-hover:opacity-0">
                 <button type="button" onClick={() => onRenameFolder(f)} className="hover:text-ink">
                   Rename
                 </button>
@@ -566,8 +577,7 @@ function BriefList({
         {recent.length === 0 && <li className="px-2 py-1 text-black/30">{briefs.length ? 'All filed' : 'No briefs yet'}</li>}
         {recent.map(row)}
       </Group>
-      </div>
-    </aside>
+    </>
   );
 }
 
@@ -592,7 +602,7 @@ function BriefRow({ b, active, onSelect }: { b: MobbinBrief; active: boolean; on
         type="button"
         onClick={onSelect}
         aria-current={active ? 'true' : undefined}
-        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-box px-2 py-1 text-left transition-colors duration-150 ease-out ${
+        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-box px-2 py-1 touch:py-1.5 text-left transition-colors duration-150 ease-out ${
           active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
         }`}
       >

@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'Better on a phone',
+    changes: [
+      'Research briefs and folders are in the sidebar on a phone, with New brief at the top. Before, there was no way to open an old brief on a small screen.',
+      'Tapping a search box or text field on an iPhone no longer zooms the page in.',
+      'Buttons that only appeared on hover now show on touch screens: Edit on Creator, Delete on notes, More and Remove on Research searches, and Rename and Delete on brief folders. Tile Pin buttons stay off on touch, so tapping a corner never pins by accident.',
+      'Sidebar rows are a little taller and the Ideas tick boxes are easier to hit with a finger.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Sharper tiles',
     changes: [
       'Tiles load an image sized to how big they’re shown, so 1, 2 and 3 columns are sharp instead of blown up from a small thumbnail.',

@@ -102,7 +102,7 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
         aria-checked={i.status === 'done'}
         aria-label={i.status === 'done' ? 'Reopen' : 'Mark done'}
         onClick={() => toggle(i)}
-        className={`mt-[3px] flex h-[15px] w-[15px] items-center justify-center rounded-[4px] border transition-colors duration-150 ease-out ${
+        className={`relative mt-[3px] flex h-[15px] w-[15px] items-center before:absolute before:-inset-3 before:content-[''] can-hover:before:-inset-1 justify-center rounded-[4px] border transition-colors duration-150 ease-out ${
           i.status === 'done' ? 'border-ink bg-ink text-off-white' : 'border-black/25 hover:border-black/50'
         }`}
       >
