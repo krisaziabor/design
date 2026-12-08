@@ -14,6 +14,18 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'Search filters, copyable ideas',
+    changes: [
+      'Search takes filters: project:GS, collection:, type:motion, kind:video, by:@handle and site:mobbin.com, alone or together with plain words. Start typing one and a list of what it can take opens, with counts; ↑ ↓ and ↵ or Tab to pick. Names with spaces go in quotes, like project:"Bus Stops".',
+      'Each idea has a copy button that copies it as Markdown, with the full link to the page it was left on, the item that page showed (title, Type, Collections, source) and its id. Copy all copies every open idea.',
+      'Leave an idea is gone from the sidebar. Press i anywhere, or + New idea on Ideas.',
+      'Pin to top is in the ··· menu on the item preview and the item page, so pinning works on a phone too.',
+      'The item preview loads an image sized to how big it’s drawn, up to the full original, instead of a fixed 2000px copy that looked soft on large retina screens.',
+      'The old Search and Projects pages from the previous site are gone.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Better on a phone',
     changes: [
       'Research briefs and folders are in the sidebar on a phone, with New brief at the top. Before, there was no way to open an old brief on a small screen.',

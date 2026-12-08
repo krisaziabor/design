@@ -20,7 +20,7 @@ function isTyping(el: EventTarget | null) {
 }
 
 /**
- * Leave a note for later, from any page: `i` (or the sidebar's Idea button) opens a small
+ * Leave a note for later, from any page: `i` (or + New idea on /ideas) opens a small
  * form; it's saved with the page it came from and listed on /ideas, to pick up on
  * another computer.
  */

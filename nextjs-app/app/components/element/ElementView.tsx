@@ -43,6 +43,20 @@ function stillSrc(item: LibraryItem, width: number) {
   return item.file && item.kind === 'image' ? item.file : item.thumb;
 }
 
+const STILL_WIDTHS = [1280, 1600, 2000, 2560, 3200, 3840];
+
+/**
+ * srcset for the large still: widths up to the original's, so a wide panel on a retina
+ * screen gets the full-size image rather than a stretched 2000px copy.
+ */
+function stillSrcSet(item: LibraryItem) {
+  if (!item.image || item.kind === 'gif' || item.fileType === 'svg') return undefined;
+  const max = Number(item.image.match(/-(\d+)x\d+\.[a-z0-9]+$/)?.[1]) || null;
+  const widths = STILL_WIDTHS.filter((w) => !max || w < max);
+  if (max && max <= 3840) widths.push(max);
+  return widths.map((w) => `${item.image}?w=${w}&fit=max&auto=format&q=90 ${w}w`).join(', ');
+}
+
 /** Full-resolution source for the zoom view. */
 function originalSrc(item: LibraryItem) {
   if (item.kind === 'gif' || item.fileType === 'svg') return item.file ?? item.image;
@@ -74,6 +88,7 @@ export default function ElementView({
   hrefFor,
   leading,
   onDeleted,
+  pin,
 }: {
   item: LibraryItem;
   variant: ElementVariant;
@@ -92,6 +107,8 @@ export default function ElementView({
   leading?: React.ReactNode;
   /** Called once the item is deleted; the parent moves on (next item, back to the grid). */
   onDeleted?: (id: string) => void;
+  /** Pin to the top of the Library (the ··· menu). */
+  pin?: { pinned: boolean; toggle: () => void };
 }) {
   const [zoom, setZoom] = useState(false);
   const { confirm, dialog } = useDialogs();
@@ -153,6 +170,7 @@ export default function ElementView({
         leading={leading}
         page={variant === 'page'}
         onDelete={remove}
+        pin={pin}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <div className="relative h-[55vh] min-w-0 shrink-0 md:h-auto md:min-h-0 md:flex-1 md:shrink">{media}</div>
@@ -181,6 +199,7 @@ function Toolbar({
   leading,
   page,
   onDelete,
+  pin,
 }: {
   item: LibraryItem;
   position?: ElementPosition | null;
@@ -191,6 +210,7 @@ function Toolbar({
   leading?: React.ReactNode;
   page: boolean;
   onDelete?: () => void;
+  pin?: { pinned: boolean; toggle: () => void };
 }) {
   const canCopy = Boolean(item.image || item.thumb) && item.kind !== 'pdf';
   const copy = () =>
@@ -237,12 +257,15 @@ function Toolbar({
           <ExpandIcon />
         </Link>
       )}
-      {onDelete && (
+      {(onDelete || pin) && (
         <Menu
           label="More actions"
           triggerClassName={quiet}
           trigger={<MoreIcon />}
-          items={[{ label: 'Delete…', onSelect: onDelete }]}
+          items={[
+            ...(pin ? [{ label: pin.pinned ? 'Unpin' : 'Pin to top', onSelect: pin.toggle }] : []),
+            ...(onDelete ? [{ label: 'Delete…', onSelect: onDelete }] : []),
+          ]}
         />
       )}
       {onClose && (
@@ -293,6 +316,16 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
   const [src, setSrc] = useState<string | null>(() => stillSrc(item, STILL_W));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  // How wide the still is drawn, so the browser picks a sharp enough size from the srcset.
+  const [drawnW, setDrawnW] = useState(0);
+  const boxRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setDrawnW(Math.ceil(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [item.id, src, failed]);
   useEffect(() => {
     setSrc(stillSrc(item, STILL_W));
     setLoaded(false);
@@ -333,7 +366,7 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
     if (item.aspect) {
       return (
         <Fitted aspect={item.aspect} className="cursor-zoom-in">
-          <button type="button" onClick={onZoom} className="absolute inset-0 block h-full w-full" aria-label="Zoom image">
+          <button ref={boxRef} type="button" onClick={onZoom} className="absolute inset-0 block h-full w-full" aria-label="Zoom image">
             {item.thumb && item.thumb !== src && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={item.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
@@ -342,6 +375,8 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
             <img
               key={src}
               src={src}
+              srcSet={drawnW && src === stillSrc(item, STILL_W) ? stillSrcSet(item) : undefined}
+              sizes={drawnW ? `${drawnW}px` : undefined}
               alt={item.title}
               decoding="async"
               fetchPriority="high"

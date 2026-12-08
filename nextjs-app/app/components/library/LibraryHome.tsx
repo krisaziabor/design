@@ -20,6 +20,7 @@ import {
 } from '@/app/lib/library-settings';
 import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
 import ElementView, { NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/components/element/ElementView';
+import { MAX_PINS, usePins } from '@/app/lib/use-pins';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
@@ -34,6 +35,8 @@ import DefinitionCard, { useDefinitionHover } from './DefinitionCard';
 import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
+import SearchField from './SearchField';
+import { matchesName, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
@@ -41,7 +44,6 @@ const LibraryDials = dynamic(() => import('./LibraryDials'), { ssr: false });
 /** DialKit is a design tool: on localhost only, never in the deployed app. */
 const DEV = process.env.NODE_ENV === 'development';
 
-const MAX_PINS = 5;
 const KIND_ORDER: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
 const REEL_SIZE = 10;
 const GRID_ASPECT = 4 / 3;
@@ -92,7 +94,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const definition = useDefinitionHover();
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [cursorId, setCursorId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -153,31 +154,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   );
 
   // ── Pins ─────────────────────────────────────────────────
-  useEffect(() => {
-    fetch('/api/pins')
-      .then((r) => r.json())
-      .then((d) => setPinnedIds(Array.isArray(d.pinnedIds) ? d.pinnedIds : []))
-      .catch(() => {});
-  }, []);
-
-  const togglePin = useCallback(
-    (id: string) => {
-      const isPinned = pinnedIds.includes(id);
-      if (!isPinned && pinnedIds.length >= MAX_PINS) {
-        toast(`You can pin up to ${MAX_PINS} items.`);
-        return;
-      }
-      const next = isPinned ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id];
-      const prev = pinnedIds;
-      setPinnedIds(next);
-      fetch('/api/pins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pinnedIds: next }),
-      }).catch(() => setPinnedIds(prev));
-    },
-    [pinnedIds],
-  );
+  const { pinnedIds, togglePin } = usePins();
 
   // ── Lookups + search index ───────────────────────────────
   const names = useMemo(() => {
@@ -188,6 +165,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   }, [data]);
 
   const byId = useMemo(() => new Map(data.items.map((it) => [it.id, it])), [data.items]);
+  const collectionById = useMemo(() => new Map(data.collections.map((c) => [c.id, c])), [data.collections]);
+  const typeById = useMemo(() => new Map(data.types.map((t) => [t.id, t])), [data.types]);
 
   const haystacks = useMemo(() => {
     const m = new Map<string, string>();
@@ -230,23 +209,44 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   }, [baseItems]);
 
   const visibleItems = useMemo(() => {
-    const terms = deferredQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const { terms, filters: searchFilters } = parseSearch(deferredQuery);
+    const match = (it: LibraryItem, f: SearchFilter) => {
+      switch (f.key) {
+        case 'project':
+        case 'collection':
+          return it.collectionIds.some((id) => {
+            const c = collectionById.get(id);
+            return c ? matchesName(f.value, c.name, c.slug) : false;
+          });
+        case 'type': {
+          const t = it.typeId ? typeById.get(it.typeId) : null;
+          return t ? matchesName(f.value, t.name, t.slug) : false;
+        }
+        case 'kind':
+          return matchesName(f.value, it.kind, KIND_LABELS[it.kind], it.fileType);
+        case 'by':
+          return matchesName(f.value.replace(/^@/, ''), it.creator?.handle?.replace(/^@/, ''), it.creator?.name);
+        case 'site':
+          return (hostOf(it.url) ?? '').includes(f.value.toLowerCase().replace(/^https?:\/\/(www\.)?/, ''));
+      }
+    };
     let list = baseItems.filter((it) => {
       if (filters.kind && it.kind !== filters.kind) return false;
+      if (!searchFilters.every((f) => match(it, f))) return false;
       if (terms.length) {
         const hay = haystacks.get(it.id) ?? '';
         return terms.every((t) => hay.includes(t));
       }
       return true;
     });
-    const unfiltered = !filters.type && !filters.collection && !filters.kind && !terms.length;
+    const unfiltered = !filters.type && !filters.collection && !filters.kind && !terms.length && !searchFilters.length;
     if (unfiltered && pinnedIds.length) {
       const pinned = pinnedIds.map((id) => list.find((it) => it.id === id)).filter(Boolean) as LibraryItem[];
       const set = new Set(pinnedIds);
       list = [...pinned, ...list.filter((it) => !set.has(it.id))];
     }
     return list;
-  }, [baseItems, deferredQuery, filters, haystacks, pinnedIds]);
+  }, [baseItems, deferredQuery, filters, haystacks, pinnedIds, collectionById, typeById]);
 
   // Recent reel: the newest saves (by date, ignoring pins), then everything else as a list.
   const { reelItems, restItems } = useMemo(() => {
@@ -718,18 +718,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             >
               <SidebarIcon />
             </button>
-            <label className="flex-1 min-w-0 flex items-center gap-2">
-              <span className="sr-only">Search</span>
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search"
-                spellCheck={false}
-                autoComplete="off"
-                className="w-full max-w-md bg-transparent placeholder:text-muted focus:outline-none"
-              />
-            </label>
+            <SearchField value={query} onChange={setQuery} inputRef={searchRef} data={data} />
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
@@ -913,6 +902,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               onNext={previewIndex >= 0 && previewIndex < visibleItems.length - 1 ? () => moveCursor(1) : null}
               onClose={closePreview}
               fullPageHref={fullPageHref(previewItem.id)}
+              pin={{ pinned: pinnedIds.includes(previewItem.id), toggle: () => togglePin(previewItem.id) }}
               filing={filingNode}
               related={related}
               onOpenRelated={openPreview}

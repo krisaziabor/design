@@ -10,16 +10,77 @@ export type Idea = {
   status: 'open' | 'done';
   createdAt: string;
   doneAt: string | null;
+  /** The library item the page was showing (an item page, or ?preview= on the grid). */
+  item: IdeaItem | null;
 };
+
+export type IdeaItem = {
+  id: string;
+  title: string;
+  type: string | null;
+  collections: string[];
+  source: string | null;
+};
+
+/** The item id a page shows: /elements/<id>, or ?preview=<id> on the Library. */
+function itemIdOf(page: string | null): string | null {
+  if (!page) return null;
+  try {
+    const u = new URL(page, 'https://x.invalid');
+    return u.pathname.match(/^\/elements\/([\w.-]+)/)?.[1] ?? u.searchParams.get('preview');
+  } catch {
+    return null;
+  }
+}
 
 export const IDEA_KINDS: IdeaKind[] = ['feature', 'fix', 'polish'];
 
 /** Every idea, open ones first, newest first. Uncached: it's a short list you act on. */
 export async function getIdeas(): Promise<Idea[]> {
-  const rows = await writeClient.fetch<Idea[]>(
+  const rows = await writeClient.fetch<Omit<Idea, 'item'>[]>(
     `*[_type == "idea" && !(_id in path("drafts.**"))] | order(createdAt desc) {
       "id": _id, text, "kind": coalesce(kind, "feature"), page, "status": coalesce(status, "open"), createdAt, doneAt
-    }`,
+    }`
   );
-  return [...rows.filter((r) => r.status === 'open'), ...rows.filter((r) => r.status !== 'open')];
+  const ids = [
+    ...new Set(rows.map((r) => itemIdOf(r.page)).filter((id): id is string => Boolean(id))),
+  ];
+  const items = ids.length
+    ? await writeClient.fetch<
+        {
+          _id: string;
+          fileName?: string;
+          caption?: string;
+          url?: string;
+          type?: string;
+          collections?: string[];
+        }[]
+      >(
+        `*[_type == "elements" && _id in $ids]{ _id, fileName, caption, url, "type": libraryType->name, "collections": collections[]->name }`,
+        { ids }
+      )
+    : [];
+  const byId = new Map(
+    items.map((it) => {
+      const name = it.fileName
+        ?.replace(/\.[a-z0-9]{2,5}$/i, '')
+        .replace(/^copy_/, '')
+        .trim();
+      return [
+        it._id,
+        {
+          id: it._id,
+          title: name || it.caption || it.url || 'Untitled',
+          type: it.type ?? null,
+          collections: (it.collections ?? []).filter(Boolean),
+          source: it.url ?? null,
+        } satisfies IdeaItem,
+      ];
+    })
+  );
+  const withItems = rows.map((r) => ({ ...r, item: byId.get(itemIdOf(r.page) ?? '') ?? null }));
+  return [
+    ...withItems.filter((r) => r.status === 'open'),
+    ...withItems.filter((r) => r.status !== 'open'),
+  ];
 }

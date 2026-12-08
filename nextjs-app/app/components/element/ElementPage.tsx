@@ -9,6 +9,7 @@ import AppSidebar, { SidebarButton } from '@/app/components/shell/AppSidebar';
 import ItemFiling from '@/app/components/library/ItemFiling';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { copyImageAsPng } from '@/app/lib/copy-image';
+import { usePins } from '@/app/lib/use-pins';
 import ElementView, { NOTE_INPUT_ID, usePreloadStills, type ElementPosition, type RelatedGroup } from './ElementView';
 
 function isTyping(el: EventTarget | null) {
@@ -43,6 +44,7 @@ export default function ElementPage({
 }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { pinnedIds, togglePin } = usePins();
   const [extraCollections, setExtraCollections] = useState<LibraryCollection[]>([]);
   const allCollections = [...collections, ...extraCollections.filter((c) => !collections.some((d) => d.id === c.id))];
 
@@ -153,6 +155,7 @@ export default function ElementPage({
             }
             related={related}
             hrefFor={hrefFor}
+            pin={isResource ? undefined : { pinned: pinnedIds.includes(item.id), toggle: () => togglePin(item.id) }}
             onDeleted={() => {
               router.replace(nextId ? hrefFor(nextId) : prevId ? hrefFor(prevId) : isResource ? '/resources' : '/');
               router.refresh();
