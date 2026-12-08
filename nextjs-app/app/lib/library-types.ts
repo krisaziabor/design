@@ -27,6 +27,10 @@ export type LibraryItem = {
   /** Library Type (one per item); null for Resources items or anything unfiled. */
   typeId: string | null;
   collectionIds: string[];
+  /** The image's main colors (Sanity's palette), as hex. */
+  colors: string[];
+  /** Colors picked in this item's notes. */
+  picked: string[];
   /** Resources page group, for items in the Resources section. */
   resourceGroup: string | null;
   dateAdded: string | null;

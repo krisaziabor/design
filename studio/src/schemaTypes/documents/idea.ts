@@ -13,7 +13,7 @@ export default {
       initialValue: 'feature',
     },
     {name: 'page', title: 'Page', type: 'string', description: 'Where it was written'},
-    {name: 'status', title: 'Status', type: 'string', options: {list: ['open', 'done'], layout: 'radio'}, initialValue: 'open'},
+    {name: 'status', title: 'Status', type: 'string', options: {list: [{title: 'Open', value: 'open'}, {title: 'In progress', value: 'doing'}, {title: 'Done', value: 'done'}], layout: 'radio'}, initialValue: 'open'},
     {name: 'createdAt', title: 'Created', type: 'datetime'},
     {name: 'doneAt', title: 'Done', type: 'datetime'},
   ],

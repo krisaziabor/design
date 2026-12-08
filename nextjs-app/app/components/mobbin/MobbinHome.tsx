@@ -20,6 +20,7 @@ import {
 } from '@/app/lib/mobbin-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
+import { refreshResearch, RESEARCH_RAN_EVENT } from '@/app/components/research/store';
 
 async function api(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -35,15 +36,6 @@ async function api(url: string, method: string, body?: unknown) {
 const quiet =
   'h-7 rounded-box px-2 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent';
 
-const ARENA_STALE_MS = 10 * 60 * 1000;
-
-/** Are.na searches the site should run now: queued, or claimed by a run that died. */
-const arenaWaiting = (b: MobbinBrief) =>
-  b.searches.some(
-    (s) =>
-      s.source === 'arena' &&
-      (s.status === 'queued' || (s.status === 'running' && (!s.startedAt || Date.now() - Date.parse(s.startedAt) > ARENA_STALE_MS))),
-  );
 
 /**
  * Research briefs, laid out like a chat: briefs on the left, the selected brief as a
@@ -69,29 +61,15 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { confirm, prompt, dialog } = useDialogs();
 
-  // Run waiting Are.na searches. One request per brief at a time; the run itself claims
-  // searches in Sanity, so a second tab can't double them up.
-  const arenaInFlight = useRef(new Set<string>());
-  const runArena = (id: string) => {
-    if (arenaInFlight.current.has(id)) return;
-    arenaInFlight.current.add(id);
-    fetch('/api/research/arena', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ briefId: id }) })
-      .then(async (res) => {
-        if (!res.ok) {
-          const json = await res.json().catch(() => ({}));
-          toast.error(json.error || 'Are.na searches failed');
-        }
-      })
-      .catch(() => toast.error('Are.na searches were interrupted'))
-      .finally(() => {
-        arenaInFlight.current.delete(id);
-        router.refresh();
-      });
-  };
+  // Waiting Are.na searches are run by the ResearchDock (on every page, so a brief keeps
+  // going wherever you are); refresh when one of its runs finishes, and tell it about changes.
   useEffect(() => {
-    for (const b of briefs) if (arenaWaiting(b)) runArena(b.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [briefs]);
+    const onRan = () => router.refresh();
+    window.addEventListener(RESEARCH_RAN_EVENT, onRan);
+    return () => window.removeEventListener(RESEARCH_RAN_EVENT, onRan);
+  }, [router]);
+  const briefIds = briefs.map((b) => b.id).join();
+  useEffect(() => refreshResearch(), [briefIds]);
 
   // Poll quickly while searches are running, slowly while it's only queued.
   const running = briefs.some((b) => b.searches.some((s) => s.status === 'running'));

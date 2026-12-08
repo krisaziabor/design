@@ -1,10 +1,13 @@
 /**
- * Library search with filters: `project:GS type:motion by:@rauno site:mobbin.com hover states`.
+ * Library search with filters: `project:GS type:motion by:@rauno site:mobbin.com color:#ff5a1f hover states`.
  * Known `key:value` tokens filter; everything else is free text. Values with spaces go in
  * quotes (`project:"Bus Stops"`) or with dashes (`project:bus-stops`).
  */
 
-export type SearchKey = 'project' | 'collection' | 'type' | 'kind' | 'by' | 'site';
+import { colorDistance } from './color';
+import type { LibraryItem } from './library-types';
+
+export type SearchKey = 'project' | 'collection' | 'type' | 'kind' | 'by' | 'site' | 'color';
 
 export const SEARCH_KEYS: { key: SearchKey; hint: string; aliases: string[] }[] = [
   { key: 'project', hint: 'Items in a project', aliases: ['proj', 'p'] },
@@ -13,6 +16,7 @@ export const SEARCH_KEYS: { key: SearchKey; hint: string; aliases: string[] }[] 
   { key: 'kind', hint: 'Image, video, link, GIF or PDF', aliases: ['is', 'format'] },
   { key: 'by', hint: 'Who made it', aliases: ['creator', 'author'] },
   { key: 'site', hint: 'Where it came from', aliases: ['from', 'source'] },
+  { key: 'color', hint: 'Items in a color, like #ff5a1f', aliases: ['colour'] },
 ];
 
 const KEY_OF = new Map<string, SearchKey>(
@@ -80,3 +84,15 @@ export function tokenAt(input: string, caret: number) {
 export function filterToken(key: SearchKey, value: string) {
   return `${key}:${/\s/.test(value) ? `"${value}"` : value}`;
 }
+
+/** How close an item is to a color: colors picked in its notes count most, then its main colors. */
+export function colorScore(it: Pick<LibraryItem, 'colors' | 'picked'>, hex: string) {
+  let best = Infinity;
+  it.picked.forEach((c) => (best = Math.min(best, colorDistance(hex, c) - 4)));
+  // The palette's first swatch is the dominant one; later ones cover less of the image.
+  it.colors.forEach((c, i) => (best = Math.min(best, colorDistance(hex, c) + i * 1.5)));
+  return best;
+}
+
+/** Scores under this count as "in that color". */
+export const COLOR_MATCH = 18;

@@ -91,7 +91,12 @@ export async function planBrief(
   brief: string,
   platform: MobbinPlatformHint,
   followUp?: { text: string; earlier: { query: string; platform: MobbinPlatform; source?: ResearchSource }[] },
-  options: { sources?: ResearchSource[]; feedback?: PastFeedback[] } = {},
+  options: {
+    sources?: ResearchSource[];
+    feedback?: PastFeedback[];
+    /** Pictures the brief is about (a note's marked area, or the item it was left on), as JPEG. */
+    images?: { data: string; mediaType: 'image/jpeg' | 'image/png' }[];
+  } = {},
 ): Promise<Plan> {
   const sources: ResearchSource[] = options.sources?.length ? options.sources : ['mobbin'];
   const allowed = `Sources allowed: ${sources.map((s) => (s === 'arena' ? 'Are.na' : 'Mobbin')).join(' and ')}.`;
@@ -117,7 +122,17 @@ export async function planBrief(
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: contentWithFeedback }],
+    messages: [
+      {
+        role: 'user',
+        content: options.images?.length
+          ? [
+              ...options.images.map((img) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: img.mediaType, data: img.data } })),
+              { type: 'text' as const, text: contentWithFeedback },
+            ]
+          : contentWithFeedback,
+      },
+    ],
   });
 
   if (response.stop_reason === 'refusal') throw new PlanRefusedError('Claude declined to plan this brief');

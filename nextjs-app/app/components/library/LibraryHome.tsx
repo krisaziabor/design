@@ -36,7 +36,8 @@ import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
 import SearchField from './SearchField';
-import { matchesName, parseSearch, type SearchFilter } from '@/app/lib/search-query';
+import { COLOR_MATCH, colorScore, matchesName, parseSearch, type SearchFilter } from '@/app/lib/search-query';
+import { normalizeHex } from '@/app/lib/color';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
@@ -87,7 +88,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const filters = useMemo(() => readFilters(new URLSearchParams(searchParams.toString())), [searchParams]);
   const previewId = searchParams.get('preview');
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  // A link like /?q=color:%23ff5a1f fills the search once; the box owns it from then on.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('q')) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('q');
+    const qs = params.toString();
+    window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+  }, []);
   const deferredQuery = useDeferredValue(query);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -228,6 +237,10 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           return matchesName(f.value.replace(/^@/, ''), it.creator?.handle?.replace(/^@/, ''), it.creator?.name);
         case 'site':
           return (hostOf(it.url) ?? '').includes(f.value.toLowerCase().replace(/^https?:\/\/(www\.)?/, ''));
+        case 'color': {
+          const hex = normalizeHex(f.value);
+          return hex ? colorScore(it, hex) < COLOR_MATCH : false;
+        }
       }
     };
     let list = baseItems.filter((it) => {
@@ -239,6 +252,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       }
       return true;
     });
+    // Searching by color: closest first.
+    const hexes = searchFilters.filter((f) => f.key === 'color').map((f) => normalizeHex(f.value)).filter((h): h is string => Boolean(h));
+    if (hexes.length) {
+      const score = new Map(list.map((it) => [it.id, Math.max(...hexes.map((h) => colorScore(it, h)))]));
+      list = [...list].sort((a, b) => score.get(a.id)! - score.get(b.id)!);
+    }
     const unfiltered = !filters.type && !filters.collection && !filters.kind && !terms.length && !searchFilters.length;
     if (unfiltered && pinnedIds.length) {
       const pinned = pinnedIds.map((id) => list.find((it) => it.id === id)).filter(Boolean) as LibraryItem[];
@@ -903,6 +922,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               onClose={closePreview}
               fullPageHref={fullPageHref(previewItem.id)}
               pin={{ pinned: pinnedIds.includes(previewItem.id), toggle: () => togglePin(previewItem.id) }}
+              labels={{
+                type: previewItem.typeId ? names.get(previewItem.typeId) ?? null : null,
+                collections: previewItem.collectionIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n)),
+              }}
+              onFindColor={(hex) => {
+                setQuery(`color:${hex} `);
+                closePreview();
+              }}
               filing={filingNode}
               related={related}
               onOpenRelated={openPreview}

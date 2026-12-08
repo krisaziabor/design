@@ -2,12 +2,14 @@ import 'server-only';
 import { writeClient } from '@/sanity/lib/write-client';
 
 export type IdeaKind = 'feature' | 'fix' | 'polish';
+/** Open (to do), doing (in progress, often a bigger one being tested), done. */
+export type IdeaStatus = 'open' | 'doing' | 'done';
 export type Idea = {
   id: string;
   text: string;
   kind: IdeaKind;
   page: string | null;
-  status: 'open' | 'done';
+  status: IdeaStatus;
   createdAt: string;
   doneAt: string | null;
   /** The library item the page was showing (an item page, or ?preview= on the grid). */
@@ -79,8 +81,6 @@ export async function getIdeas(): Promise<Idea[]> {
     })
   );
   const withItems = rows.map((r) => ({ ...r, item: byId.get(itemIdOf(r.page) ?? '') ?? null }));
-  return [
-    ...withItems.filter((r) => r.status === 'open'),
-    ...withItems.filter((r) => r.status !== 'open'),
-  ];
+  const order = { doing: 0, open: 1, done: 2 } as const;
+  return withItems.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
 }

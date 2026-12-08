@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ id });
 }
 
-/** PATCH { id, status?, text?, kind? } → marks done / reopens, or edits. */
+/** PATCH { id, status?, text?, kind? } → open / doing (in progress) / done, or edits. */
 export async function PATCH(req: NextRequest) {
   if (!(await getSession())) return unauthorized();
   const body = await req.json().catch(() => ({}));
@@ -43,8 +43,8 @@ export async function PATCH(req: NextRequest) {
   if (body.status === 'done') {
     set.status = 'done';
     set.doneAt = new Date().toISOString();
-  } else if (body.status === 'open') {
-    set.status = 'open';
+  } else if (body.status === 'open' || body.status === 'doing') {
+    set.status = body.status;
     unset.push('doneAt');
   }
   if (typeof body.text === 'string' && body.text.trim()) set.text = body.text.trim().slice(0, 4000);

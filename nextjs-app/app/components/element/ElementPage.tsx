@@ -155,6 +155,10 @@ export default function ElementPage({
             }
             related={related}
             hrefFor={hrefFor}
+            labels={{
+              type: types.find((t) => t.id === item.typeId)?.name ?? null,
+              collections: item.collectionIds.map((id) => allCollections.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n)),
+            }}
             pin={isResource ? undefined : { pinned: pinnedIds.includes(item.id), toggle: () => togglePin(item.id) }}
             onDeleted={() => {
               router.replace(nextId ? hrefFor(nextId) : prevId ? hrefFor(prevId) : isResource ? '/resources' : '/');

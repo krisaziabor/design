@@ -14,7 +14,7 @@ Ideas left on the site (press `i` on any page) are stored as `idea` documents in
 node nextjs-app/scripts/ideas.mjs
 ```
 
-When one is shipped, tick it off with `node nextjs-app/scripts/ideas.mjs --done <id>`.
+When work starts on one, move it to In progress with `node nextjs-app/scripts/ideas.mjs --doing <id>`. When it's shipped, tick it off with `--done <id>`.
 
 ## Schema changes
 

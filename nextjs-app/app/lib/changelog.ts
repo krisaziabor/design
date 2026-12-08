@@ -14,6 +14,22 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'Notes on areas and colors, color search, research from anywhere',
+    changes: [
+      'Notes can point at part of an image or video. Mark area, then drag over the media: the note keeps a snapshot of that area and suggests the colors in it. On a video it also keeps the time, and clicking the time jumps back to it.',
+      'Pick colors, then click the media to add up to 8 swatches to a note. A loupe shows the color under the cursor. Esc puts the tool away without closing the item.',
+      'A note can be just an area or just colors. Text is optional.',
+      'Each note’s ··· menu has Copy as prompt, which copies it as Markdown with the item’s title, type, collections, link and the marked area.',
+      'Research this… in the same menu opens a small composer in the bottom right with the note as a card. Add more notes from other items, write anything else to look for, then press ↵ to send, or × or Esc to drop it. Nothing goes to Claude until you send.',
+      'Research briefs now run from any page. A pill in the bottom right follows them: grey while searching, yellow when some results are in and more are coming (say Are.na is done and Mobbin waits for its hourly run), green when everything is in, red if something failed. Hover it for each source’s progress and an Open button.',
+      'Research in the sidebar has the same dot when a brief needs a look. Hover it for the details.',
+      'Toasts now appear at the bottom center, out of the way of the research pill.',
+      'Search by color with color:#e4f222. Results are ordered by how close they are, and colors you picked in notes count most. Type color: to choose from the colors used across the library. Clicking a swatch on a note searches for it.',
+      'Ideas has an In progress section between Open and Done. Move an idea there from its ··· menu.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Search filters, copyable ideas',
     changes: [
       'Search takes filters: project:GS, collection:, type:motion, kind:video, by:@handle and site:mobbin.com, alone or together with plain words. Start typing one and a list of what it can take opens, with counts; ↑ ↓ and ↵ or Tab to pick. Names with spaces go in quotes, like project:"Bus Stops".',

@@ -9,7 +9,7 @@ import AppShell from '@/app/components/shell/AppShell';
 import Menu from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import { IDEA_SAVED_EVENT, openIdeaCapture } from '@/app/components/shell/IdeaCapture';
-import type { Idea } from '@/app/lib/ideas';
+import type { Idea, IdeaStatus } from '@/app/lib/ideas';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
 const KIND_LABEL = { feature: 'Feature', fix: 'Fix', polish: 'Polish' } as const;
@@ -80,11 +80,14 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
     };
   }, [router]);
 
+  const doing = ideas.filter((i) => i.status === 'doing');
   const open = ideas.filter((i) => i.status === 'open');
   const done = ideas.filter((i) => i.status === 'done');
 
-  async function toggle(i: Idea) {
-    const status = i.status === 'open' ? 'done' : 'open';
+  /** The tick box: done, or back to open. */
+  const toggle = (i: Idea) => setStatus(i, i.status === 'done' ? 'open' : 'done');
+
+  async function setStatus(i: Idea, status: IdeaStatus) {
     setIdeas((list) =>
       list.map((x) =>
         x.id === i.id
@@ -167,6 +170,7 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
             : 'border-black/25 hover:border-black/50'
         }`}
       >
+        {i.status === 'doing' && <span className="h-[5px] w-[5px] rounded-full bg-ink/70" aria-hidden />}
         {i.status === 'done' && (
           <svg width="9" height="9" viewBox="0 0 12 12" fill="none" aria-hidden>
             <path
@@ -215,6 +219,10 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
         <Menu
           label="Idea actions"
           items={[
+            i.status === 'doing'
+              ? { label: 'Back to Open', onSelect: () => setStatus(i, 'open') }
+              : { label: 'Move to In progress', onSelect: () => setStatus(i, 'doing') },
+            { kind: 'divider' },
             { label: 'Edit…', onSelect: () => edit(i) },
             { label: 'Delete…', onSelect: () => remove(i) },
           ]}
@@ -236,12 +244,12 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
       title="Ideas"
       actions={
         <div className="flex items-center gap-1">
-          {open.length > 1 && (
+          {doing.length + open.length > 1 && (
             <button
               type="button"
-              onClick={() => copyIdeas(open)}
+              onClick={() => copyIdeas([...doing, ...open])}
               className="rounded-box px-1.5 py-0.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
-              title="Copy every open idea as Markdown"
+              title="Copy every idea not yet done as Markdown"
             >
               Copy all
             </button>
@@ -262,7 +270,17 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
           Notes for later, left from anywhere on the site with{' '}
           <kbd className="font-sans text-ink">i</kbd>. Each keeps the page it was written on.
         </p>
-        <section className="mt-8">
+        {doing.length > 0 && (
+          <section className="mt-8">
+            <p className="mb-3 font-content italic text-muted">
+              In progress <span className="not-italic tabular-nums text-black/30">{doing.length}</span>
+            </p>
+            <ul className="border-t border-hairline">
+              <AnimatePresence initial={false}>{doing.map(row)}</AnimatePresence>
+            </ul>
+          </section>
+        )}
+        <section className={doing.length ? 'mt-10' : 'mt-8'}>
           <p className="mb-3 font-content italic text-muted">
             Open <span className="not-italic tabular-nums text-black/30">{open.length}</span>
           </p>

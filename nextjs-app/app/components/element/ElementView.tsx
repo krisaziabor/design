@@ -24,6 +24,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { hostOf, type RelatedGroup } from '@/app/lib/related';
 import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } from '@/app/lib/creator';
 import { useRouter } from 'next/navigation';
+import { AnnotationLayer, NotesPanel, useAnnotate } from './Annotations';
 
 export { hostOf, relatedFor, type RelatedGroup } from '@/app/lib/related';
 
@@ -89,6 +90,8 @@ export default function ElementView({
   leading,
   onDeleted,
   pin,
+  labels,
+  onFindColor,
 }: {
   item: LibraryItem;
   variant: ElementVariant;
@@ -109,8 +112,15 @@ export default function ElementView({
   onDeleted?: (id: string) => void;
   /** Pin to the top of the Library (the ··· menu). */
   pin?: { pinned: boolean; toggle: () => void };
+  /** The item's Type and Collection names, for notes copied as prompts. */
+  labels?: { type: string | null; collections: string[] };
+  /** A note's color was clicked: show items in that color. Defaults to the Library search. */
+  onFindColor?: (hex: string) => void;
 }) {
   const [zoom, setZoom] = useState(false);
+  const annotate = useAnnotate(item);
+  const router = useRouter();
+  const findColor = onFindColor ?? ((hex: string) => router.push(`/?q=${encodeURIComponent(`color:${hex}`)}`));
   const { confirm, dialog } = useDialogs();
 
   const remove = onDeleted
@@ -141,7 +151,20 @@ export default function ElementView({
         <Properties item={item} />
       </div>
       {item.claudeNote && <ClaudeNote text={item.claudeNote} />}
-      <Notes itemId={item.id} />
+      <NotesPanel
+        a={annotate}
+        inputId={NOTE_INPUT_ID}
+        context={{
+          id: item.id,
+          title: item.title,
+          type: labels?.type ?? null,
+          collections: labels?.collections ?? [],
+          source: item.url,
+          isVideo: Boolean(item.video),
+        }}
+        onFindColor={findColor}
+        confirm={confirm}
+      />
       {related.length > 0 && <Related groups={related} onOpen={onOpenRelated} hrefFor={hrefFor} cols={3} />}
     </div>
   );
@@ -154,7 +177,7 @@ export default function ElementView({
       transition={{ duration: DURATION.fast, ease: EASE_OUT }}
       className="flex h-full w-full items-center justify-center p-4 md:p-8"
     >
-      <Media item={item} onZoom={() => setZoom(true)} />
+      <Media item={item} onZoom={() => setZoom(true)} overlay={annotate.canAnnotate ? <AnnotationLayer a={annotate} /> : null} mediaRef={annotate.setMediaEl} annotating={Boolean(annotate.tool)} />
     </motion.div>
   );
 
@@ -312,7 +335,20 @@ function Fitted({
   );
 }
 
-function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
+function Media({
+  item,
+  onZoom,
+  overlay,
+  mediaRef,
+  annotating,
+}: {
+  item: LibraryItem;
+  onZoom: () => void;
+  annotating?: boolean;
+  /** Marked areas and the annotation tools, laid exactly over the image or video. */
+  overlay?: React.ReactNode;
+  mediaRef?: (el: HTMLImageElement | HTMLVideoElement | null) => void;
+}) {
   const [src, setSrc] = useState<string | null>(() => stillSrc(item, STILL_W));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -350,7 +386,7 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
   }
 
   if (item.video && !failed) {
-    return <VideoPlayer key={item.video} item={item} src={item.video} onError={() => setFailed(true)} />;
+    return <VideoPlayer key={item.video} item={item} src={item.video} onError={() => setFailed(true)} overlay={overlay} mediaRef={mediaRef} annotating={annotating} />;
   }
 
   if (item.kind === 'pdf' && item.file) {
@@ -365,7 +401,7 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
     // Known shape: show the cached grid thumbnail at once, then fade the full image in over it.
     if (item.aspect) {
       return (
-        <Fitted aspect={item.aspect} className="cursor-zoom-in">
+        <Fitted aspect={item.aspect} className="group/media cursor-zoom-in">
           <button ref={boxRef} type="button" onClick={onZoom} className="absolute inset-0 block h-full w-full" aria-label="Zoom image">
             {item.thumb && item.thumb !== src && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -373,6 +409,7 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
             )}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={mediaRef}
               key={src}
               src={src}
               srcSet={drawnW && src === stillSrc(item, STILL_W) ? stillSrcSet(item) : undefined}
@@ -385,6 +422,7 @@ function Media({ item, onZoom }: { item: LibraryItem; onZoom: () => void }) {
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ease-out ${loaded || !item.thumb ? 'opacity-100' : 'opacity-0'}`}
             />
           </button>
+          {overlay}
         </Fitted>
       );
     }
@@ -422,8 +460,23 @@ const clock = (secs: number) => {
  * Pause, Restart and Mute on the right; a hairline progress you can click to jump.
  * Click the video or press Space to play / pause, `m` to mute. Starts muted and looping.
  */
-function VideoPlayer({ item, src, onError }: { item: LibraryItem; src: string; onError: () => void }) {
-  const ref = useRef<HTMLVideoElement>(null);
+function VideoPlayer({
+  item,
+  src,
+  onError,
+  overlay,
+  mediaRef,
+  annotating,
+}: {
+  item: LibraryItem;
+  src: string;
+  onError: () => void;
+  overlay?: React.ReactNode;
+  mediaRef?: (el: HTMLVideoElement | null) => void;
+  /** A tool is on: show the paused frame at full strength. */
+  annotating?: boolean;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState(0);
@@ -514,9 +567,12 @@ function VideoPlayer({ item, src, onError }: { item: LibraryItem; src: string; o
   );
 
   return (
-    <Fitted aspect={aspect} below={controls}>
+    <Fitted aspect={aspect} below={controls} className="group/media">
       <video
-        ref={ref}
+        ref={(el) => {
+          ref.current = el;
+          mediaRef?.(el);
+        }}
         src={src}
         poster={item.thumb ?? undefined}
         autoPlay
@@ -535,8 +591,9 @@ function VideoPlayer({ item, src, onError }: { item: LibraryItem; src: string; o
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onError={onError}
-        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-200 ease-out ${playing ? '' : 'opacity-60'}`}
+        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-200 ease-out ${playing || annotating ? '' : 'opacity-60'}`}
       />
+      {overlay}
     </Fitted>
   );
 }
@@ -769,124 +826,6 @@ function ClaudeNote({ text }: { text: string }) {
     <section className="flex flex-col gap-2">
       <p className="text-muted">From Claude</p>
       <p className="whitespace-pre-line rounded-box bg-black/[0.03] px-2.5 py-2 leading-[1.5] text-ink">{text}</p>
-    </section>
-  );
-}
-
-type Note = { key: string; text: string; at: string | null };
-
-function Notes({ itemId }: { itemId: string }) {
-  const [notes, setNotes] = useState<Note[] | null>(null);
-  const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [confirmKey, setConfirmKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    setNotes(null);
-    setDraft('');
-    setConfirmKey(null);
-    fetch(`/api/items/${encodeURIComponent(itemId)}`)
-      .then((r) => (r.ok ? r.json() : { notes: [] }))
-      .then((j) => live && setNotes(j.notes ?? []))
-      .catch(() => live && setNotes([]));
-    return () => {
-      live = false;
-    };
-  }, [itemId]);
-
-  async function add() {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    try {
-      const res = await fetch('/api/comments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ elementId: itemId, text }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Couldn’t save note');
-      setNotes((list) => [{ key: j.comment._key, text: j.comment.text, at: j.comment.dateAdded }, ...(list ?? [])]);
-      setDraft('');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Couldn’t save note');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(key: string) {
-    const before = notes;
-    setNotes((list) => list?.filter((n) => n.key !== key) ?? null);
-    setConfirmKey(null);
-    const res = await fetch('/api/comments', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ elementId: itemId, commentKey: key }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      setNotes(before);
-      toast('Couldn’t delete note');
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-2">
-      <p className="text-muted">Notes</p>
-      <input
-        id={NOTE_INPUT_ID}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter') add();
-          if (e.key === 'Escape') {
-            setDraft('');
-            (e.target as HTMLInputElement).blur();
-          }
-        }}
-        disabled={busy}
-        placeholder="Add a note…"
-        spellCheck
-        className="h-8 w-full rounded-[6px] border border-black/[0.08] bg-surface/50 px-2 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:border-black/[0.14] focus:border-black/[0.2] focus:bg-surface focus:outline-none"
-      />
-      <AnimatePresence initial={false}>
-        {(notes ?? []).map((n) => (
-          <motion.div
-            key={n.key}
-            layout="position"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-            className="group flex flex-col gap-0.5 pt-1"
-          >
-            <p className="whitespace-pre-wrap font-content">{n.text}</p>
-            <div className="flex items-baseline gap-3 text-muted">
-              <span>{n.at ? formatDate(n.at) : ''}</span>
-              {confirmKey === n.key ? (
-                <span className="flex gap-2">
-                  <button type="button" onClick={() => remove(n.key)} className="text-ink">
-                    Delete
-                  </button>
-                  <button type="button" onClick={() => setConfirmKey(null)} className="hover:text-ink">
-                    Keep
-                  </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmKey(n.key)}
-                  className="transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 can-hover:opacity-0"
-                >
-                  Delete…
-                </button>
-              )}
-            </div>
-          </motion.div>
-        ))}
-      </AnimatePresence>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { toggleTheme, useTheme } from '@/app/lib/theme';
+import { ResearchDot } from '@/app/components/research/ResearchDock';
 
 const PAGES = [
   { href: '/', label: 'Library' },
@@ -65,7 +66,16 @@ export default function AppSidebar({
               <SidebarSection title="Pages">
                 {PAGES.map((p) => {
                   const active = p.href === '/' ? pathname === '/' : pathname.startsWith(p.href);
-                  return <SidebarItem key={p.href} label={p.label} href={p.href} active={active} onClick={onClose} />;
+                  return (
+                    <SidebarItem
+                      key={p.href}
+                      label={p.label}
+                      href={p.href}
+                      active={active}
+                      onClick={onClose}
+                      aside={p.href === '/research' ? <ResearchDot onNavigate={onClose} /> : undefined}
+                    />
+                  );
                 })}
               </SidebarSection>
               {children}
@@ -114,6 +124,7 @@ export function SidebarItem({
   onClick,
   href,
   hover,
+  aside,
 }: {
   label: string;
   count?: number;
@@ -121,6 +132,8 @@ export function SidebarItem({
   onClick?: () => void;
   href?: string;
   hover?: React.HTMLAttributes<HTMLElement>;
+  /** Sits at the row's right edge, outside the link (a status dot with its own hover card). */
+  aside?: React.ReactNode;
 }) {
   const cls = `flex w-full items-baseline gap-2 rounded-box px-2 py-1 touch:py-1.5 text-left transition-colors duration-150 ease-out ${
     active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
@@ -132,7 +145,7 @@ export function SidebarItem({
     </>
   );
   return (
-    <li>
+    <li className={aside ? 'relative' : undefined}>
       {href ? (
         <Link href={href} onClick={onClick} className={cls} aria-current={active ? 'page' : undefined} {...hover}>
           {inner}
@@ -142,6 +155,7 @@ export function SidebarItem({
           {inner}
         </button>
       )}
+      {aside && <span className="absolute right-1 top-1/2 -translate-y-1/2">{aside}</span>}
     </li>
   );
 }

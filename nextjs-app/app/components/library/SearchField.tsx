@@ -5,11 +5,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { ItemKind, LibraryData } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
-import { SEARCH_KEYS, filterToken, norm, tokenAt, type SearchKey } from '@/app/lib/search-query';
+import { COLOR_MATCH, SEARCH_KEYS, colorScore, filterToken, norm, tokenAt, type SearchKey } from '@/app/lib/search-query';
+import { colorDistance, isLight, normalizeHex } from '@/app/lib/color';
 import { hostOf } from './LibraryList';
 
-type Value = { value: string; label: string; count: number };
-type Suggestion = { id: string; label: string; detail: string; insert: string; opensValues: boolean };
+type Value = { value: string; label: string; count: number; swatch?: string };
+type Suggestion = { id: string; label: string; detail: string; insert: string; opensValues: boolean; swatch?: string };
 
 const KINDS: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
 const MAX_ROWS = 8;
@@ -32,6 +33,15 @@ function useValues(data: LibraryData): Record<SearchKey, Value[]> {
     const kinds = tally(data.items, (it) => it.kind);
     const creators = tally(data.items, (it) => it.creator?.handle || it.creator?.name);
     const sites = tally(data.items, (it) => hostOf(it.url));
+    // Colors: ones picked in notes first, then the library's most common main colors.
+    const picked = tally(data.items.flatMap((it) => it.picked), (c) => c);
+    const dominant = tally(data.items, (it) => it.colors[0]);
+    const colors: string[] = [];
+    for (const c of [...[...picked].sort((a, b) => b[1] - a[1]).map(([c]) => c), ...[...dominant].sort((a, b) => b[1] - a[1]).map(([c]) => c)]) {
+      if (colors.every((x) => colorDistance(x, c) > 20)) colors.push(c);
+      if (colors.length >= 12) break;
+    }
+    const matching = (hex: string) => data.items.filter((it) => colorScore(it, hex) < COLOR_MATCH).length;
     return {
       project: (projects.length ? projects : collections).map((c) => ({ value: c.name, label: c.name, count: c.count })).sort(byCount),
       collection: collections.map((c) => ({ value: c.name, label: c.name, count: c.count })).sort(byCount),
@@ -39,12 +49,13 @@ function useValues(data: LibraryData): Record<SearchKey, Value[]> {
       kind: KINDS.filter((k) => kinds.get(k)).map((k) => ({ value: k, label: KIND_LABELS[k], count: kinds.get(k) ?? 0 })),
       by: [...creators].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
       site: [...sites].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
+      color: colors.map((c) => ({ value: c, label: picked.has(c) ? `${c} · from your notes` : c, count: matching(c), swatch: c })),
     };
   }, [data]);
 }
 
 /**
- * The Library's search box. Typing a filter (`project:`, `type:`, `kind:`, `by:`, `site:`)
+ * The Library's search box. Typing a filter (`project:`, `type:`, `kind:`, `by:`, `site:`, `color:`)
  * opens a list of what it can take; ↑ ↓ to move, ↵ or Tab to pick, esc to close.
  */
 export default function SearchField({
@@ -69,12 +80,16 @@ export default function SearchField({
     if (token.key) {
       const v = norm(token.value);
       const list = values[token.key].filter((x) => !v || norm(x.label).includes(v) || norm(x.value).includes(v));
-      return list.slice(0, MAX_ROWS).map((x) => ({
+      // A typed hex: offer it as is, ahead of the near matches.
+      const typed = token.key === 'color' ? normalizeHex(token.value) : null;
+      const rows: Value[] = typed && !list.some((x) => x.value === typed) ? [{ value: typed, label: typed, count: -1, swatch: typed }, ...list] : list;
+      return rows.slice(0, MAX_ROWS).map((x) => ({
         id: `${token.key}:${x.value}`,
         label: x.label,
-        detail: x.count.toLocaleString(),
+        detail: x.count < 0 ? 'Use this' : x.count.toLocaleString(),
         insert: `${filterToken(token.key!, x.value)} `,
         opensValues: false,
+        swatch: x.swatch,
       }));
     }
     const t = token.text.toLowerCase();
@@ -185,6 +200,13 @@ export default function SearchField({
                   i === activeIndex ? 'bg-black/[0.05] text-ink' : 'text-ink/80'
                 }`}
               >
+                {s.swatch && (
+                  <span
+                    className={`h-3.5 w-3.5 shrink-0 self-center rounded-full ${isLight(s.swatch) ? 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]' : ''}`}
+                    style={{ background: s.swatch }}
+                    aria-hidden
+                  />
+                )}
                 <span className="min-w-0 truncate">{s.label}</span>
                 <span className={`ml-auto shrink-0 text-muted ${s.opensValues ? '' : 'tabular-nums'}`}>{s.detail}</span>
               </li>

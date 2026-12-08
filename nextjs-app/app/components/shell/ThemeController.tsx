@@ -21,5 +21,5 @@ export default function ThemeController() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  return <Toaster theme={theme} />;
+  return <Toaster theme={theme} position="bottom-center" />;
 }

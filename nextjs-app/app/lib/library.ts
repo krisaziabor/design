@@ -15,7 +15,11 @@ const ITEM_FIELDS = `
     "thumbRef": thumbnail.asset._ref,
     "fileRef": file.asset._ref,
     "typeId": libraryType._ref,
-    "collectionIds": collections[]._ref`;
+    "collectionIds": collections[]._ref,
+    "palette": coalesce(image.asset, thumbnail.asset)->metadata.palette{
+      "s": [dominant, vibrant, muted, darkVibrant, darkMuted, lightVibrant, lightMuted][population > 0].background
+    }.s,
+    "picked": comments[].colors[]`;
 
 /** Library section: everything not explicitly moved to Resources. */
 const LIBRARY_FILTER = `_type == "elements" && fileUploaded == true && section != "resources"`;
@@ -104,6 +108,8 @@ function toItem(r: any): LibraryItem {
     aspect: image?.aspect ?? null,
     typeId: r.typeId || null,
     collectionIds: (r.collectionIds || []).filter(Boolean),
+    colors: [...new Set<string>((r.palette || []).filter((c: unknown) => typeof c === 'string'))],
+    picked: [...new Set<string>((r.picked || []).filter((c: unknown) => typeof c === 'string'))],
     resourceGroup: r.resourceGroup || null,
     dateAdded: r.dateAdded || null,
   };
