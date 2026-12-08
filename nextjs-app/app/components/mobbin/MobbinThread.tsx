@@ -59,6 +59,15 @@ export function Thread({
   onFeedback: (turnKey: string | null, rating: FeedbackRating) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // Result sections folded away, by search key. Reset per brief.
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  useEffect(() => setFolded(new Set()), [b.id]);
+  const fold = (keys: string[], v: boolean) =>
+    setFolded((cur) => {
+      const next = new Set(cur);
+      keys.forEach((k) => (v ? next.add(k) : next.delete(k)));
+      return next;
+    });
 
   const turns: Turn[] = useMemo(() => {
     const known = new Set(b.turns.map((t) => t.key));
@@ -74,6 +83,8 @@ export function Thread({
   // The Mac claims several searches at once but runs them in order: only the first is live.
   const activeKey = b.searches.find((s) => s.status === 'running')?.key ?? null;
 
+  const showSummary = Boolean(b.summary && !anyPending && !planning);
+
   return (
     <div className="flex flex-col gap-10">
       {turns.map((t, i) => (
@@ -84,6 +95,10 @@ export function Thread({
           // Brief-level activity (pick-ups, summaries) shows under the latest turn.
           events={b.events.filter((e) => (e.searchKey ? t.searches.some((s) => s.key === e.searchKey) : i === turns.length - 1))}
           activeKey={activeKey}
+          // The response (an overview of everything found) answers the latest turn.
+          summary={i === turns.length - 1 && showSummary ? b.summary : null}
+          folded={folded}
+          onFold={fold}
           onOpen={setOpen}
           onSave={onSave}
           onSearch={onSearch}
@@ -97,20 +112,6 @@ export function Thread({
           <p className="text-shimmer">Planning more searches</p>
         </div>
       )}
-
-      <AnimatePresence initial={false}>
-        {b.summary && !anyPending && !planning && (
-          <motion.section
-            key="summary"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-          >
-            <p className="mb-1 text-muted">What turned up</p>
-            <p className="whitespace-pre-line font-content text-[15px] leading-[1.6]">{b.summary}</p>
-          </motion.section>
-        )}
-      </AnimatePresence>
 
       <Lightbox results={ordered} searches={b.searches} openKey={open} setOpenKey={setOpen} onSave={onSave} />
     </div>
@@ -137,6 +138,9 @@ function TurnView({
   b,
   events,
   activeKey,
+  summary,
+  folded,
+  onFold,
   onOpen,
   onSave,
   onSearch,
@@ -146,6 +150,9 @@ function TurnView({
   b: MobbinBrief;
   events: MobbinEvent[];
   activeKey: string | null;
+  summary: string | null;
+  folded: Set<string>;
+  onFold: (keys: string[], folded: boolean) => void;
   onOpen: (key: string) => void;
   onSave: (r: MobbinResult) => void;
   onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
@@ -156,17 +163,31 @@ function TurnView({
   const given = b.feedback.filter((f) => f.turnKey === turn.key);
   const pending = searches.filter(isPending);
   const done = searches.filter((s) => s.status === 'done').length;
+  const withResults = searches.filter((s) => b.results.some((r) => r.searchKey === s.key)).map((s) => s.key);
+  const allFolded = withResults.length > 0 && withResults.every((k) => folded.has(k));
+  const planId = `plan-${turn.key ?? 'brief'}`;
+  const [flash, setFlash] = useState<string | null>(null);
+
+  // A search phrase in the plan jumps down to its results (opening them if folded).
+  const jump = (key: string) => {
+    onFold([key], false);
+    requestAnimationFrame(() => document.getElementById(`search-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    setFlash(key);
+    window.setTimeout(() => setFlash((f) => (f === key ? null : f)), 1200);
+  };
 
   return (
     <section className="flex flex-col gap-5">
       <UserMessage text={turn.text} />
 
       {searches.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <p className="text-muted">
-            {plannedText(searches)}
-            {pending.length > 0 && done > 0 && <span className="tabular-nums"> · {done} of {searches.length} done</span>}
-          </p>
+        <div id={planId} className="flex scroll-mt-4 flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-muted">
+              {plannedText(searches)}
+              {pending.length > 0 && done > 0 && <span className="tabular-nums"> · {done} of {searches.length} done</span>}
+            </p>
+          </div>
           <ol className="flex flex-col">
             {searches.map((s) => (
               <PlanRow
@@ -174,6 +195,7 @@ function TurnView({
                 s={s}
                 upNext={s.status === 'running' && s.key !== activeKey}
                 results={b.results.filter((r) => r.searchKey === s.key).length}
+                onJump={() => jump(s.key)}
                 onAction={(a) => onSearch(s, a)}
               />
             ))}
@@ -183,20 +205,85 @@ function TurnView({
         </div>
       )}
 
+      {/* Prompt, thinking, then the response; the per-search breakdowns follow it. */}
+      <AnimatePresence initial={false}>
+        {summary && (
+          <motion.div
+            key="summary"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+          >
+            <p className="whitespace-pre-line font-content text-[16px] leading-[1.6]">{summary}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {withResults.length > 1 && (
+        <div className="-mb-2 mt-2 flex items-baseline justify-between gap-4">
+          <p className="font-content italic text-muted">By search</p>
+          <button
+            type="button"
+            onClick={() => onFold(withResults, !allFolded)}
+            className="shrink-0 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink"
+          >
+            {allFolded ? 'Expand all' : 'Collapse all'}
+          </button>
+        </div>
+      )}
+
       {searches.map((s) => {
         const results = b.results.filter((r) => r.searchKey === s.key);
         const incoming = s.stage === 'saving' && s.found != null ? Math.max(0, Math.min(3, s.found - (s.skipped ?? 0) - results.length)) : 0;
         if (!results.length && !incoming) return null;
+        const isFolded = folded.has(s.key);
         return (
-          <div key={s.key} className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-4 border-b border-hairline pb-2">
-              <h3 className="min-w-0 truncate">
-                {s.query}
-                <span className="ml-2 text-muted">{where(s)}</span>
-              </h3>
+          <div key={s.key} id={`search-${s.key}`} className="flex scroll-mt-4 flex-col gap-3">
+            <div className="group/head flex items-baseline gap-3 border-b border-hairline pb-2">
+              <button
+                type="button"
+                onClick={() => onFold([s.key], !isFolded)}
+                aria-expanded={!isFolded}
+                className="flex min-w-0 flex-1 items-baseline gap-2 text-left"
+              >
+                <motion.span
+                  animate={{ rotate: isFolded ? 0 : 90 }}
+                  transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                  className="inline-block w-2 shrink-0 text-muted"
+                  aria-hidden
+                >
+                  ›
+                </motion.span>
+                <h3 className={`min-w-0 truncate transition-colors duration-500 ease-out ${flash === s.key ? 'text-yellow-500' : ''}`}>
+                  {s.query}
+                  <span className="ml-2 text-muted">{where(s)}</span>
+                </h3>
+              </button>
+              <button
+                type="button"
+                onClick={() => document.getElementById(planId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="shrink-0 rounded-box px-1.5 text-muted transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover/head:opacity-100 can-hover:opacity-0"
+                aria-label="Back to the searches"
+                title="Back to the searches"
+              >
+                ↑
+              </button>
               <span className="shrink-0 tabular-nums text-muted">{results.length}</span>
             </div>
-            <ResultGrid results={results} platform={s.platform} incoming={incoming} onOpen={onOpen} onSave={onSave} />
+            <AnimatePresence initial={false}>
+              {!isFolded && (
+                <motion.div
+                  key="grid"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+                  className="overflow-hidden"
+                >
+                  <ResultGrid results={results} platform={s.platform} incoming={incoming} onOpen={onOpen} onSave={onSave} />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         );
       })}
@@ -303,11 +390,13 @@ function PlanRow({
   s,
   upNext,
   results,
+  onJump,
   onAction,
 }: {
   s: MobbinSearch;
   upNext: boolean;
   results: number;
+  onJump: () => void;
   onAction: (a: 'more' | 'retry' | 'remove') => void;
 }) {
   const running = s.status === 'running' && !upNext;
@@ -318,7 +407,18 @@ function PlanRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-4">
           <p className={`min-w-0 ${s.status === 'queued' || s.status === 'stopped' || upNext ? 'text-ink/70' : 'text-ink'}`}>
-            {s.query}
+            {results > 0 ? (
+              <button
+                type="button"
+                onClick={onJump}
+                title="Go to these results"
+                className="text-left underline decoration-transparent underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-black/30"
+              >
+                {s.query}
+              </button>
+            ) : (
+              s.query
+            )}
             <span className="ml-2 text-muted">{where(s)}</span>
           </p>
           <span className="flex shrink-0 items-baseline gap-1">

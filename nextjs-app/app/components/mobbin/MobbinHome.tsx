@@ -69,7 +69,9 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     return () => window.removeEventListener(RESEARCH_RAN_EVENT, onRan);
   }, [router]);
   const briefIds = briefs.map((b) => b.id).join();
-  useEffect(() => refreshResearch(), [briefIds]);
+  useEffect(() => {
+    refreshResearch();
+  }, [briefIds]);
 
   // Poll quickly while searches are running, slowly while it's only queued.
   const running = briefs.some((b) => b.searches.some((s) => s.status === 'running'));

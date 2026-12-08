@@ -14,6 +14,18 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'Research reads like a chat',
+    changes: [
+      'Each turn of a brief now reads in order: what you asked, the searches Claude planned and their progress, Claude’s answer, then the results for each search.',
+      'Click a search in the plan to jump to its results. Each search’s results fold away with the arrow by its name, Collapse all folds them all, and ↑ goes back up to the plan.',
+      'Enlarged results give Claude’s note its own column beside the image, in larger type, with the search it came from underneath. On a phone it sits below the image.',
+      'The notes under each result are a little larger and show a line more.',
+      'The top bar of an enlarged result fits on a phone.',
+      'Fixed a crash (“Application error”) when leaving Research or when its list of briefs changed, for example after following an idea’s link to a brief and going back to Ideas.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'A new idea card',
     changes: [
       'Pressing i now opens a card in the bottom right, in the same style as the research composer, instead of a box in the middle of the screen. The page stays as it is behind it.',

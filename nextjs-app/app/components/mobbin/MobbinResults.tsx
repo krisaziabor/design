@@ -52,7 +52,7 @@ export function ResultGrid({
               <span className="truncate text-ink/80">{r.appName}</span>
               <SaveButton r={r} onSave={() => onSave(r)} />
             </div>
-            {r.note && <p className="mt-0.5 line-clamp-3 font-content text-[13px] leading-[1.4] text-muted">{r.note}</p>}
+            {r.note && <p className="mt-0.5 line-clamp-4 font-content text-[14px] leading-[1.45] text-muted">{r.note}</p>}
           </figcaption>
         </motion.figure>
       ))}
@@ -143,7 +143,7 @@ export function Lightbox({
           onClick={() => setOpenKey(null)}
         >
           <div className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 md:px-6" onClick={(e) => e.stopPropagation()}>
-            <span className="min-w-0 truncate">
+            <span className="min-w-0 flex-1 truncate">
               {live.appName}
               <span className="ml-2 tabular-nums text-muted">
                 {index + 1} / {results.length}
@@ -167,36 +167,57 @@ export function Lightbox({
                 rel="noopener noreferrer"
                 className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
               >
-                {live.source === 'arena' ? 'Open on Are.na ↗' : 'Open on Mobbin ↗'}
+                <span className="hidden sm:inline">Open on </span>
+                {live.source === 'arena' ? 'Are.na ↗' : 'Mobbin ↗'}
               </a>
               <SaveButton r={live} onSave={() => onSave(live)} solid />
               <button type="button" onClick={() => setOpenKey(null)} className="h-7 rounded-box px-2 text-muted hover:text-ink" aria-label="Close">
-                Esc
+                <span className="hidden sm:inline">Esc</span>
+                <span className="text-[16px] leading-none sm:hidden">×</span>
               </button>
             </span>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 pb-4 md:px-8 md:pb-6">
-            {live.full && (
-              <motion.img
-                key={live.key}
-                src={live.full}
-                alt={`${live.appName} screen`}
-                initial={{ opacity: 0, scale: 0.985 }}
-                animate={{ opacity: 1, scale: 1 }}
+          {/* The image takes what's left; Claude's note gets its own column beside it (below on a phone). */}
+          <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 md:flex-row md:gap-8 md:px-8 md:pb-6">
+            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
+              {live.full && (
+                <motion.img
+                  key={live.key}
+                  src={live.full}
+                  alt={`${live.appName} screen`}
+                  initial={{ opacity: 0, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="max-h-full max-w-full rounded-[8px] object-contain shadow-[0_8px_40px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.05)]"
+                />
+              )}
+            </div>
+            {(live.note || live.context || search?.why) && (
+              <motion.aside
+                key={`${live.key}-note`}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: DURATION.standard, ease: EASE_OUT }}
                 onClick={(e) => e.stopPropagation()}
-                className={`${live.note ? 'max-h-[calc(100dvh-9rem)]' : 'max-h-[calc(100dvh-5.5rem)]'} max-w-full rounded-[8px] object-contain shadow-[0_8px_40px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.05)]`}
-              />
-            )}
-            {live.note && (
-              <p className="max-w-[560px] text-center font-content italic text-muted" onClick={(e) => e.stopPropagation()}>
-                {live.note}
-              </p>
-            )}
-            {live.context && (
-              <p className="-mt-2 max-w-[560px] text-center text-black/35" onClick={(e) => e.stopPropagation()}>
-                Found in {live.context}
-              </p>
+                className="max-h-[34dvh] shrink-0 overflow-y-auto md:max-h-full md:w-[320px] md:self-center lg:w-[360px]"
+              >
+                {live.note && (
+                  <>
+                    <p className="mb-1.5 font-content italic text-muted">Why it fits</p>
+                    <p className="font-content text-[17px] leading-[1.55] text-ink">{live.note}</p>
+                  </>
+                )}
+                {search && (
+                  <div className={live.note ? 'mt-5 border-t border-hairline pt-4' : ''}>
+                    <p className="text-muted">
+                      From “{search.query}” <span className="text-black/35">· {search.source === 'arena' ? 'Are.na' : search.platform === 'ios' ? 'iOS' : 'Web'}</span>
+                    </p>
+                    {search.why && <p className="mt-0.5 font-content italic text-muted">{search.why}</p>}
+                  </div>
+                )}
+                {live.context && <p className="mt-3 text-muted">Found in {live.context}</p>}
+              </motion.aside>
             )}
           </div>
         </motion.div>

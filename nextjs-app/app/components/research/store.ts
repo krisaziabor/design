@@ -141,7 +141,10 @@ let refreshNow: () => void = () => {};
 export const onRefresh = (fn: () => void) => {
   refreshNow = fn;
 };
-export const refreshResearch = () => refreshNow();
+/** Returns nothing on purpose: it's called from effects, where a return value is taken as cleanup. */
+export const refreshResearch = (): void => {
+  refreshNow();
+};
 
 /** Send the draft: plan the brief in the background and show it in the pill meanwhile. */
 export async function sendDraft(): Promise<string | null> {

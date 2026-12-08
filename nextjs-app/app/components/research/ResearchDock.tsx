@@ -577,7 +577,12 @@ export default function ResearchDock() {
   if (signin) return null;
   const onResearch = pathname.startsWith('/research');
   return (
-    <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[58] flex flex-col items-end gap-2 sm:left-auto">
+    <div
+      className={`pointer-events-none fixed left-4 right-4 z-[58] flex flex-col items-end gap-2 sm:left-auto ${
+        // On localhost the Agentation toolbar sits in this corner; stay clear of it.
+        process.env.NODE_ENV === 'development' ? 'bottom-[76px]' : 'bottom-4'
+      }`}
+    >
       <PinnedIdeaCard />
       <IdeaCapture />
       <Peek />
