@@ -1,0 +1,21 @@
+# Design library
+
+A private, single-owner design library. Next.js app in `nextjs-app/`, Sanity Studio in `studio/`. Deployed by Vercel from `main`.
+
+## Every push to main
+
+Add an entry to the top of `nextjs-app/app/lib/changelog.ts` in the same commit as the change. Write it for the person using the site: what they can now do or will notice, in plain sentences. Skip internal-only changes (refactors, scripts). If an entry for today already covers related work, add to its `changes` instead of starting a new one.
+
+## Ideas
+
+Ideas left on the site (press `i` on any page) are stored as `idea` documents in Sanity and listed at `/ideas`. To read them here:
+
+```bash
+node nextjs-app/scripts/ideas.mjs
+```
+
+When one is shipped, tick it off with `node nextjs-app/scripts/ideas.mjs --done <id>`.
+
+## Schema changes
+
+Changes under `studio/src/schemaTypes` need `cd studio && npm run deploy` to show in Studio. The site reads and writes new fields without it.

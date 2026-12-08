@@ -5,12 +5,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import { openIdeaCapture } from './IdeaCapture';
 
 const PAGES = [
   { href: '/', label: 'Library' },
   { href: '/resources', label: 'Resources' },
   { href: '/mobbin', label: 'Mobbin' },
   { href: '/dictionary', label: 'Dictionary' },
+  { href: '/ideas', label: 'Ideas' },
+  { href: '/changelog', label: 'Changelog' },
 ];
 
 /**
@@ -66,6 +69,20 @@ export default function AppSidebar({
               </SidebarSection>
               {children}
             </nav>
+
+            <div className="shrink-0 px-3 pb-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openIdeaCapture();
+                }}
+                className="flex w-full items-baseline gap-2 rounded-box px-2 py-1 text-left text-muted transition-colors duration-150 ease-out hover:text-ink"
+              >
+                <span>Leave an idea</span>
+                <span className="ml-auto text-black/30">i</span>
+              </button>
+            </div>
 
             <div className="flex shrink-0 items-center justify-between border-t border-hairline px-5 py-4 text-muted">
               <span className="font-content italic">Atteh Kojo</span>
