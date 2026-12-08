@@ -5,9 +5,10 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SETTINGS_BOOT_SCRIPT } from "@/app/lib/library-settings-boot";
+import { THEME_BOOT_SCRIPT } from "@/app/lib/theme-boot";
+import ThemeController from "@/app/components/shell/ThemeController";
 import { draftMode } from "next/headers";
 import { VisualEditing, toPlainText } from "next-sanity";
-import { Toaster } from "sonner";
 import { VideoProcessingProvider } from '@/app/components/VideoProcessingProvider';
 
 import DraftModeToast from "@/app/components/DraftModeToast";
@@ -37,7 +38,12 @@ export const metadata: Metadata = {
 };
 
 
-export const viewport = { themeColor: "#f8f8f8" };
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8f8f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#161617" },
+  ],
+};
 
 export default async function RootLayout({
   children,
@@ -49,11 +55,11 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${grotesk.variable} bg-off-white`} data-font="hybrid" suppressHydrationWarning>
         <head>
-          <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT + ";" + THEME_BOOT_SCRIPT }} />
         </head>
         <body>
           {/* The <Toaster> component is responsible for rendering toast notifications used in /app/client-utils.ts and /app/components/DraftModeToast.tsx */}
-          <Toaster />
+          <ThemeController />
           {isDraftMode && (
             <>
               <DraftModeToast />

@@ -97,7 +97,7 @@ function DialogView({ req, onClose }: { req: Request | null; onClose: (result: b
       {req && (
         <motion.div
           key="dialog"
-          className="fixed inset-0 z-[90] flex items-start justify-center bg-black/[0.14] px-4 pt-[14vh] text-[14px] leading-[1.4] text-ink"
+          className="fixed inset-0 z-[90] flex items-start justify-center bg-shade/[0.14] px-4 pt-[14vh] text-[14px] leading-[1.4] text-ink"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -230,7 +230,7 @@ function FormBody({
           const set = (v: string) => setValues((x) => ({ ...x, [f.name]: v }));
           const takeFocus = !focused && !f.options;
           if (takeFocus) focused = true;
-          const input = 'w-full rounded-[6px] border border-black/[0.1] bg-white/70 px-2.5 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:border-black/[0.16] focus:border-black/[0.24] focus:bg-white focus:outline-none';
+          const input = 'w-full rounded-[6px] border border-black/[0.1] bg-surface/70 px-2.5 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:border-black/[0.16] focus:border-black/[0.24] focus:bg-surface focus:outline-none';
           return (
             <label key={f.name} className="flex flex-col gap-1">
               {f.label && <span className="text-muted">{f.label}</span>}
@@ -246,7 +246,7 @@ function FormBody({
                         aria-checked={on}
                         onClick={() => set(o.value)}
                         className={`h-7 rounded-[5px] px-3 transition-colors duration-150 ease-out ${
-                          on ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]' : 'text-muted hover:text-ink'
+                          on ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]' : 'text-muted hover:text-ink'
                         }`}
                       >
                         {o.label}

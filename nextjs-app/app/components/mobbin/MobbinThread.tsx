@@ -430,7 +430,7 @@ export function Composer({
         e.preventDefault();
         go();
       }}
-      className="rounded-[16px] border border-black/[0.09] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition-[border-color] duration-150 ease-out focus-within:border-black/[0.18]"
+      className="rounded-[16px] border border-black/[0.09] bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition-[border-color] duration-150 ease-out focus-within:border-black/[0.18]"
     >
       <textarea
         ref={inputRef}

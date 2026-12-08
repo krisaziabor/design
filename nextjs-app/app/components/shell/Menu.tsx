@@ -99,7 +99,7 @@ export default function Menu({
             exit={{ opacity: 0, scale: 0.98, transition: { duration: DURATION.fast * 0.7 } }}
             transition={{ duration: DURATION.fast, ease: EASE_OUT }}
             style={{ transformOrigin: align === 'end' ? 'top right' : 'top left' }}
-            className={`absolute top-[calc(100%+4px)] z-30 min-w-[180px] max-w-[280px] rounded-[10px] border border-black/[0.08] bg-white p-1 text-[14px] leading-[1.4] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.18)] ${
+            className={`absolute top-[calc(100%+4px)] z-30 min-w-[180px] max-w-[280px] rounded-[10px] border border-black/[0.08] bg-surface p-1 text-[14px] leading-[1.4] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.18)] ${
               align === 'end' ? 'right-0' : 'left-0'
             }`}
           >

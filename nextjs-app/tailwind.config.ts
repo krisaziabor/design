@@ -2,7 +2,11 @@ import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
 
 export default {
-  // Light-only for now: `dark:` variants apply only with an explicit .dark class (never set).
+  // Dark mode is a .dark class on <html>, set before paint from the saved theme (see theme.ts).
+  // The palette below reads CSS variables (globals.css), so most of the site switches
+  // without dark: variants. `black` is the tint for hovers, borders and faint text: it
+  // turns white in dark mode. `shade` is always black (scrims); `surface` is a raised
+  // card or field (white in light mode).
   darkMode: "class",
   content: ["./app/**/*.{ts,tsx}", "./sanity/**/*.{ts,tsx}"],
   theme: {
@@ -20,17 +24,19 @@ export default {
         layer: "0 35px 60px -15px rgba(0, 0, 0, 0.3)",
       },
       colors: {
-        black: "#0d0e12",
+        black: "rgb(var(--tint) / <alpha-value>)",
         white: "#fff",
+        shade: "rgb(0 0 0 / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
         'off-black': '#121214',
         'default-light': '#8C8C8C', // metadata grey
-        'off-white': '#F8F8F8', // page background (krisaziabor.com)
-        'off-white-dark': '#ECECEC', // hover / wells
+        'off-white': 'rgb(var(--bg) / <alpha-value>)', // page background (krisaziabor.com)
+        'off-white-dark': 'rgb(var(--bg-2) / <alpha-value>)', // hover / wells
         'selected-light': '#3F3F3F', // primary text (~75% black on #F8F8F8)
-        ink: '#3F3F3F',
-        muted: '#8C8C8C',
-        hairline: '#E4E4E4',
-        well: '#EFEFEF', // empty media / card fill
+        ink: 'rgb(var(--ink) / <alpha-value>)',
+        muted: 'rgb(var(--muted) / <alpha-value>)',
+        hairline: 'rgb(var(--hairline) / <alpha-value>)',
+        well: 'rgb(var(--well) / <alpha-value>)', // empty media / card fill
         'default-dark': '#808080',   // light grey
         'selected-dark': '#ffffff',  // white
         cyan: {

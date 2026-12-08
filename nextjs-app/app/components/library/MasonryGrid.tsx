@@ -31,6 +31,7 @@ export default function MasonryGrid<T extends LibraryItem>({
   minColumnWidth = MIN_COLUMN_WIDTH,
   gap = GAP,
   captionPx = 0,
+  columns: fixedColumns = 0,
 }: {
   items: T[];
   renderItem: (item: T, index: number) => React.ReactNode;
@@ -38,6 +39,8 @@ export default function MasonryGrid<T extends LibraryItem>({
   gap?: number;
   /** Height of a caption row under each tile, for balancing columns. */
   captionPx?: number;
+  /** A fixed column count; 0 fits as many as minColumnWidth allows. */
+  columns?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Server render assumes 4 columns; corrected before first paint on the client.
@@ -52,7 +55,7 @@ export default function MasonryGrid<T extends LibraryItem>({
     return () => ro.disconnect();
   }, []);
 
-  const columns = width ? columnCountFor(width, minColumnWidth, gap) : 4;
+  const columns = fixedColumns || (width ? columnCountFor(width, minColumnWidth, gap) : 4);
   const colWidth = width ? (width - gap * (columns - 1)) / columns : minColumnWidth;
 
   const layout = useMemo(() => {

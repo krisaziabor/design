@@ -85,7 +85,7 @@ const Row = memo(function Row({
       >
         <span
           className="relative block h-10 w-16 overflow-hidden bg-well"
-          style={{ borderRadius: 'var(--tile-radius, 4px)', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,var(--tile-border,0.07))' }}
+          style={{ borderRadius: 'var(--tile-radius, 4px)', boxShadow: 'inset 0 0 0 1px rgb(var(--tint) / var(--tile-border,0.07))' }}
         >
           {item.thumb && (
             // eslint-disable-next-line @next/next/no-img-element

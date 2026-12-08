@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { openIdeaCapture } from './IdeaCapture';
+import { toggleTheme, useTheme } from '@/app/lib/theme';
 
 const PAGES = [
   { href: '/', label: 'Library' },
@@ -31,13 +32,14 @@ export default function AppSidebar({
   children?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const theme = useTheme();
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div
             key="scrim"
-            className="fixed inset-0 z-40 bg-black/[0.06]"
+            className="fixed inset-0 z-40 bg-shade/[0.06]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -86,6 +88,15 @@ export default function AppSidebar({
 
             <div className="flex shrink-0 items-center justify-between border-t border-hairline px-5 py-4 text-muted">
               <span className="font-content italic">Atteh Kojo</span>
+              <span className="flex-1" />
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="mr-4 transition-colors duration-150 ease-out hover:text-ink"
+                title="Switch theme  ⇧D"
+              >
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </button>
               <form method="post" action="/api/auth/logout">
                 <button type="submit" className="transition-colors duration-150 ease-out hover:text-ink">
                   Sign out

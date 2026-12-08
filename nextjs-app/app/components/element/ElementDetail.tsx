@@ -20,7 +20,7 @@ export default function ElementDetail({
         <>
           <motion.div
             key="scrim"
-            className="fixed inset-0 z-40 bg-black/[0.16]"
+            className="fixed inset-0 z-40 bg-shade/[0.16]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

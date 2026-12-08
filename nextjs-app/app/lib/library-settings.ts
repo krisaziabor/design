@@ -23,6 +23,8 @@ export type LibrarySettings = {
   font: FontMode;
   /** Minimum column width for masonry and grid, px. */
   columnWidth: number;
+  /** A fixed number of columns (1–3, from the number keys); 0 fits as many as columnWidth allows. */
+  columns: number;
   gap: number;
   radius: number;
   /** Opacity of the hairline border on tiles, 0–0.3. */
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: LibrarySettings = {
   titles: 'hidden',
   font: DEFAULT_FONT,
   columnWidth: 220,
+  columns: 0,
   gap: 12,
   radius: 4,
   border: 0.07,
@@ -70,6 +73,7 @@ function sanitize(raw: unknown): LibrarySettings {
     // A font saved before the current default was introduced is dropped once.
     font: (v as { fontV?: unknown }).fontV === FONT_VERSION ? pick(FONTS, v.font, d.font) : d.font,
     columnWidth: num(v.columnWidth, d.columnWidth, 120, 480),
+    columns: num(v.columns, d.columns, 0, 3),
     gap: num(v.gap, d.gap, 0, 40),
     radius: num(v.radius, d.radius, 0, 20),
     border: num(v.border, d.border, 0, 0.3),

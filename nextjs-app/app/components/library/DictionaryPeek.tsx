@@ -27,7 +27,7 @@ export default function DictionaryPeek({
         <>
           <motion.div
             key="dict-scrim"
-            className="fixed inset-0 z-[66] bg-black/[0.18]"
+            className="fixed inset-0 z-[66] bg-shade/[0.18]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

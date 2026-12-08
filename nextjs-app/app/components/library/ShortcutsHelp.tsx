@@ -41,6 +41,10 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
     keys: [
       ['⌘ k', 'Command menu'],
       ['v', 'Cycle layout'],
+      ['1 2 3', 'One, two or three columns'],
+      ['0', 'Columns fit the window'],
+      ['⇧D', 'Dark or light mode'],
+      ['i', 'Leave an idea'],
       ['t', 'Cycle titles'],
       ['f', 'Cycle font'],
       ...(process.env.NODE_ENV === 'development' ? ([['.', 'Layout dials']] as [string, string][]) : []),
@@ -56,7 +60,7 @@ export default function ShortcutsHelp({ open, onClose }: { open: boolean; onClos
         <>
           <motion.div
             key="help-scrim"
-            className="fixed inset-0 z-[70] bg-black/[0.12]"
+            className="fixed inset-0 z-[70] bg-shade/[0.12]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

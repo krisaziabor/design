@@ -742,7 +742,7 @@ function Notes({ itemId }: { itemId: string }) {
         disabled={busy}
         placeholder="Add a note…"
         spellCheck
-        className="h-8 w-full rounded-[6px] border border-black/[0.08] bg-white/50 px-2 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:border-black/[0.14] focus:border-black/[0.2] focus:bg-white focus:outline-none"
+        className="h-8 w-full rounded-[6px] border border-black/[0.08] bg-surface/50 px-2 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:border-black/[0.14] focus:border-black/[0.2] focus:bg-surface focus:outline-none"
       />
       <AnimatePresence initial={false}>
         {(notes ?? []).map((n) => (

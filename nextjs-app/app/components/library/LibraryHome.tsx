@@ -1,5 +1,6 @@
 'use client';
 
+import { toggleTheme } from '@/app/lib/theme';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -402,6 +403,17 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         if (!targetItem) return;
         togglePin(targetItem.id);
         break;
+      case '1':
+      case '2':
+      case '3':
+      case '0': {
+        // Fewer, bigger tiles; the same number again (or 0) goes back to fitting the window.
+        const n = Number(e.key);
+        const next = n === settings.columns ? 0 : n;
+        setSettings({ columns: next });
+        toast(next ? `${next} column${next === 1 ? '' : 's'}` : 'Columns: fit the window');
+        break;
+      }
       case 'v':
         toast(`Layout: ${LABELS.layout[cycleSetting('layout')]}`);
         break;
@@ -513,6 +525,27 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     }
     LAYOUTS.forEach((l) =>
       out.push({ id: `layout-${l}`, group: 'View', label: `Layout: ${LABELS.layout[l]}`, keywords: 'view', checked: settings.layout === l, run: () => setSettings({ layout: l }) }),
+    );
+    out.push({
+      id: 'theme',
+      group: 'View',
+      label: 'Switch light / dark mode',
+      keywords: 'theme dark light appearance',
+      hint: '⇧D',
+      run: () => {
+        toggleTheme();
+      },
+    });
+    [0, 1, 2, 3].forEach((n) =>
+      out.push({
+        id: `columns-${n}`,
+        group: 'View',
+        label: n ? `Columns: ${n}` : 'Columns: fit the window',
+        keywords: 'view columns size bigger',
+        hint: String(n),
+        checked: settings.columns === n,
+        run: () => setSettings({ columns: n }),
+      }),
     );
     TITLE_MODES.forEach((m) =>
       out.push({ id: `titles-${m}`, group: 'View', label: `Titles: ${LABELS.titles[m]}`, keywords: 'names hover tooltip captions', checked: settings.titles === m, run: () => setSettings({ titles: m }) }),
@@ -780,11 +813,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+              // One column reads as a feed: keep it to a comfortable width.
+              className={settings.columns === 1 ? 'mx-auto max-w-[1040px]' : undefined}
             >
               {settings.layout === 'masonry' && (
                 <MasonryGrid
                   items={visibleItems}
                   minColumnWidth={settings.columnWidth}
+                  columns={settings.columns}
                   gap={settings.gap}
                   captionPx={showCaption ? CAPTION_PX : 0}
                   renderItem={(it, i) => renderTile(it, i)}
@@ -795,7 +831,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 <div
                   className="grid"
                   style={{
-                    gridTemplateColumns: `repeat(auto-fill, minmax(${settings.columnWidth}px, 1fr))`,
+                    gridTemplateColumns: settings.columns
+                      ? `repeat(${settings.columns}, minmax(0, 1fr))`
+                      : `repeat(auto-fill, minmax(${settings.columnWidth}px, 1fr))`,
                     gap: settings.gap,
                   }}
                 >

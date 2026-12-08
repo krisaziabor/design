@@ -14,6 +14,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-07',
+    title: 'Bigger tiles and dark mode',
+    changes: [
+      'Press 1, 2 or 3 in the Library for that many columns, to see things bigger without opening them. The same number again (or 0) fits the window as before.',
+      'Dark mode: Shift+D anywhere, or Dark / Light at the bottom of the sidebar. Until you pick, it follows your computer’s setting.',
+    ],
+  },
+  {
+    date: '2026-12-07',
     title: 'Ideas and a changelog',
     changes: [
       'Press i on any page (or use the sidebar) to leave an idea for later. It keeps the page it was written on and is listed under Ideas, where you can tick it off.',

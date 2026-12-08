@@ -107,7 +107,7 @@ export default function RecentReel({
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0"
-          style={{ borderRadius: 'var(--tile-radius, 4px)', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,var(--tile-border,0.07))' }}
+          style={{ borderRadius: 'var(--tile-radius, 4px)', boxShadow: 'inset 0 0 0 1px rgb(var(--tint) / var(--tile-border,0.07))' }}
         />
       </button>
 

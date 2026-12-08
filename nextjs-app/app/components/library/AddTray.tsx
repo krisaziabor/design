@@ -576,7 +576,7 @@ function Card({
         delay: e.stage === 'reading' || e.stage === 'filing' ? Math.min(index, 4) * 0.03 : 0,
         layout: { type: 'spring', duration: 0.32, bounce: 0.06 },
       }}
-      className="relative rounded-[6px] border border-hairline bg-white/70 p-2.5"
+      className="relative rounded-[6px] border border-hairline bg-surface/70 p-2.5"
       onKeyDown={(ev) => {
         if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
           ev.preventDefault();

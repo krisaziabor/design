@@ -54,7 +54,7 @@ function LibraryTile({
     ? 'inset 0 0 0 2px rgba(63,63,63,0.7)'
     : cursor
       ? 'inset 0 0 0 1.5px rgba(63,63,63,0.55)'
-      : 'inset 0 0 0 1px rgba(0,0,0,var(--tile-border,0.07))';
+      : 'inset 0 0 0 1px rgb(var(--tint) / var(--tile-border,0.07))';
 
   return (
     <div

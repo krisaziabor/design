@@ -108,7 +108,7 @@ export default function CommandPalette({
         <>
           <motion.div
             key="cmdk-scrim"
-            className="fixed inset-0 z-[70] bg-black/[0.12]"
+            className="fixed inset-0 z-[70] bg-shade/[0.12]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
