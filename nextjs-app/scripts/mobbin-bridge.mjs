@@ -13,6 +13,7 @@
 // "skip": ["<screen id>", ...] for screens that don't serve the brief.
 //
 // Reads Sanity settings from the environment, or nextjs-app/.env locally (needs a token with write access).
+// In the cloud task there is no token variable: the environment's network secret adds it to Sanity requests.
 import nextEnv from '@next/env';
 import { createClient } from '@sanity/client';
 import { readFileSync } from 'node:fs';
