@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
@@ -10,6 +10,7 @@ import Menu from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import { IDEA_SAVED_EVENT, openIdeaCapture } from '@/app/components/shell/IdeaCapture';
 import { pinIdea } from '@/app/components/shell/PinnedIdea';
+import ListSearch, { matchesQuery } from '@/app/components/shell/ListSearch';
 import type { Idea, IdeaStatus } from '@/app/lib/ideas';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
@@ -81,9 +82,30 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
     };
   }, [router]);
 
-  const doing = ideas.filter((i) => i.status === 'doing');
-  const open = ideas.filter((i) => i.status === 'open');
-  const done = ideas.filter((i) => i.status === 'done');
+  const [query, setQuery] = useState('');
+  /** Done starts folded away; a search opens it so matches there show too. */
+  const [doneOpen, setDoneOpen] = useState(false);
+  const searching = Boolean(query.trim());
+  const shown = useMemo(
+    () =>
+      searching
+        ? ideas.filter((i) =>
+            matchesQuery(query, [
+              i.text,
+              KIND_LABEL[i.kind],
+              i.page,
+              i.item?.title,
+              i.item?.type,
+              i.item?.source,
+              ...(i.item?.collections ?? []),
+            ])
+          )
+        : ideas,
+    [ideas, query, searching]
+  );
+  const doing = shown.filter((i) => i.status === 'doing');
+  const open = shown.filter((i) => i.status === 'open');
+  const done = shown.filter((i) => i.status === 'done');
 
   /** The tick box: done, or back to open. */
   const toggle = (i: Idea) => setStatus(i, i.status === 'done' ? 'open' : 'done');
@@ -149,7 +171,9 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
             : 'border-black/25 hover:border-black/50'
         }`}
       >
-        {i.status === 'doing' && <span className="h-[5px] w-[5px] rounded-full bg-ink/70" aria-hidden />}
+        {i.status === 'doing' && (
+          <span className="h-[5px] w-[5px] rounded-full bg-ink/70" aria-hidden />
+        )}
         {i.status === 'done' && (
           <svg width="9" height="9" viewBox="0 0 12 12" fill="none" aria-hidden>
             <path
@@ -177,7 +201,16 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
               <span className="text-black/25">·</span>
               <Link
                 href={i.page}
-                onClick={() => pinIdea({ id: i.id, text: i.text, kind: i.kind, status: i.status, page: i.page, item: i.item })}
+                onClick={() =>
+                  pinIdea({
+                    id: i.id,
+                    text: i.text,
+                    kind: i.kind,
+                    status: i.status,
+                    page: i.page,
+                    item: i.item,
+                  })
+                }
                 title={`Open ${i.page}, with this idea in the corner`}
                 className="truncate underline decoration-black/15 underline-offset-[3px] hover:text-ink hover:decoration-black/40"
               >
@@ -230,9 +263,13 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
               type="button"
               onClick={() => copyIdeas([...doing, ...open])}
               className="rounded-box px-1.5 py-0.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
-              title="Copy every idea not yet done as Markdown"
+              title={
+                searching
+                  ? 'Copy the matching ideas not yet done as Markdown'
+                  : 'Copy every idea not yet done as Markdown'
+              }
             >
-              Copy all
+              {searching ? 'Copy these' : 'Copy all'}
             </button>
           )}
           <button
@@ -251,35 +288,77 @@ export default function IdeasView({ ideas: initial }: { ideas: Idea[] }) {
           Notes for later, left from anywhere on the site with{' '}
           <kbd className="font-sans text-ink">i</kbd>. Each keeps the page it was written on.
         </p>
+        <ListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="Search ideas"
+          className="mt-5 w-full"
+        />
+        {searching && shown.length === 0 && (
+          <p className="mt-8 text-muted">No ideas mention “{query.trim()}”.</p>
+        )}
         {doing.length > 0 && (
           <section className="mt-8">
             <p className="mb-3 font-content italic text-muted">
-              In progress <span className="not-italic tabular-nums text-black/30">{doing.length}</span>
+              In progress{' '}
+              <span className="not-italic tabular-nums text-black/30">{doing.length}</span>
             </p>
             <ul className="border-t border-hairline">
               <AnimatePresence initial={false}>{doing.map(row)}</AnimatePresence>
             </ul>
           </section>
         )}
-        <section className={doing.length ? 'mt-10' : 'mt-8'}>
-          <p className="mb-3 font-content italic text-muted">
-            Open <span className="not-italic tabular-nums text-black/30">{open.length}</span>
-          </p>
-          <ul className="border-t border-hairline">
-            <AnimatePresence initial={false}>{open.map(row)}</AnimatePresence>
-            {open.length === 0 && (
-              <li className="py-3 text-muted">Nothing open. Press i on any page to add one.</li>
-            )}
-          </ul>
-        </section>
-        {done.length > 0 && (
-          <section className="mt-10">
+        {(!searching || open.length > 0) && (
+          <section className={doing.length ? 'mt-10' : 'mt-8'}>
             <p className="mb-3 font-content italic text-muted">
-              Done <span className="not-italic tabular-nums text-black/30">{done.length}</span>
+              Open <span className="not-italic tabular-nums text-black/30">{open.length}</span>
             </p>
             <ul className="border-t border-hairline">
-              <AnimatePresence initial={false}>{done.map(row)}</AnimatePresence>
+              <AnimatePresence initial={false}>{open.map(row)}</AnimatePresence>
+              {open.length === 0 && (
+                <li className="py-3 text-muted">Nothing open. Press i on any page to add one.</li>
+              )}
             </ul>
+          </section>
+        )}
+        {done.length > 0 && (
+          <section className="mt-10">
+            <button
+              type="button"
+              onClick={() => setDoneOpen((v) => !v)}
+              aria-expanded={doneOpen || searching}
+              disabled={searching}
+              title={searching ? 'Open while searching' : doneOpen ? 'Hide done ideas' : 'Show done ideas'}
+              className="-mx-1.5 mb-3 flex items-center gap-1.5 rounded-box px-1.5 py-0.5 font-content italic text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink disabled:hover:bg-transparent disabled:hover:text-muted"
+            >
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 10 10"
+                fill="none"
+                aria-hidden
+                className={`transition-transform duration-200 ease-out ${doneOpen || searching ? 'rotate-90' : ''}`}
+              >
+                <path d="M3.5 2 6.5 5l-3 3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Done <span className="not-italic tabular-nums text-black/30">{done.length}</span>
+            </button>
+            <AnimatePresence initial={false}>
+              {(doneOpen || searching) && (
+                <motion.div
+                  key="done"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: DURATION.standard, ease: EASE_OUT }}
+                  className="overflow-hidden"
+                >
+                  <ul className="border-t border-hairline">
+                    <AnimatePresence initial={false}>{done.map(row)}</AnimatePresence>
+                  </ul>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </section>
         )}
       </div>

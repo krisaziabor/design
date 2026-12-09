@@ -61,6 +61,8 @@ type Entry = {
   host: string;
   filing: Filing;
   reason: string | null;
+  /** Why the page gave nothing back (e.g. a site that only lets browsers in). */
+  warning?: string | null;
   /** Your own note, saved onto the item as its first note. */
   comment: string;
   /** Claude's reasoning from a suggestion that landed (not an error), saved with the item. */
@@ -203,8 +205,10 @@ export default function AddTray({
         }).catch(() => null);
         const json = res ? await res.json().catch(() => ({})) : {};
         if (!res?.ok || !json.metadata) {
-          // Still fileable by hand: keep the bare link.
-          patch(id, { stage: 'ready', settled: true, reason: json.error || 'Couldn’t read that page' });
+          // Still fileable by hand: keep the bare link, and still suggest a Type from the address.
+          patch(id, { stage: 'filing', warning: json.error || 'Couldn’t read that page. You can still file it, and add a screenshot.' });
+          const host = hostOf(url);
+          await suggest(id, { title: host, url, host, siteName: null, author: null, description: null, mediaKind: 'link', imageUrl: null });
           return;
         }
         const m: Meta = json.metadata;
@@ -306,6 +310,7 @@ export default function AddTray({
           remoteVideoUrl: e.meta?.videoUrl ?? null,
           creator: e.meta?.creator ?? null,
           fileName: e.file?.name ?? null,
+          screenshot: Boolean(e.url && e.file),
         };
         if (e.file) {
           if (e.file.size > DIRECT_UPLOAD_LIMIT) {
@@ -598,6 +603,15 @@ function Card({
   const working = e.stage === 'reading' || e.stage === 'filing' || e.stage === 'saving';
   const filed = e.filing.section === 'library' ? e.filing.typeId : e.filing.resourceGroup;
   const label = e.note ?? (e.stage === 'error' ? e.error : e.stage === 'ready' && !filed ? 'Choose a Type' : STAGE_LABEL[e.stage]);
+  // A link with no picture (the page couldn't be read): a screenshot can be dropped on, or picked.
+  const canAddShot = e.kind === 'link' && Boolean(e.url) && !e.meta?.imageUrl && e.stage !== 'reading' && e.stage !== 'saving' && e.stage !== 'saved';
+  const shotRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const takeShot = (file: File | undefined) => {
+    if (!file || !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return;
+    if (e.preview?.startsWith('blob:')) URL.revokeObjectURL(e.preview);
+    onChange({ file, preview: URL.createObjectURL(file) });
+  };
 
   return (
     <motion.article
@@ -622,7 +636,55 @@ function Card({
       {working && <span aria-hidden className="ingest-border pointer-events-none absolute -inset-px rounded-[6px]" />}
 
       <div className="flex gap-3">
-        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-box bg-well">
+        <div
+          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-box bg-well ${dragging ? 'ring-1 ring-ink/50' : ''}`}
+          onDragOver={
+            canAddShot
+              ? (ev) => {
+                  if (!ev.dataTransfer.types.includes('Files')) return;
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  setDragging(true);
+                }
+              : undefined
+          }
+          onDragLeave={canAddShot ? () => setDragging(false) : undefined}
+          onDrop={
+            canAddShot
+              ? (ev) => {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  setDragging(false);
+                  takeShot(ev.dataTransfer.files[0]);
+                }
+              : undefined
+          }
+        >
+          {canAddShot && (
+            <>
+              <input
+                ref={shotRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                className="hidden"
+                onChange={(ev) => {
+                  takeShot(ev.target.files?.[0]);
+                  ev.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => shotRef.current?.click()}
+                title={e.file ? 'Replace the screenshot' : 'Add a screenshot (or drop one here)'}
+                aria-label={e.file ? 'Replace the screenshot' : 'Add a screenshot'}
+                className={`group/shot absolute inset-0 z-10 flex items-center justify-center rounded-box text-[11px] text-muted transition-colors duration-150 ease-out hover:text-ink ${
+                  e.file ? 'hover:bg-ink/40' : 'border border-dashed border-black/[0.16] hover:border-black/[0.3]'
+                }`}
+              >
+                <span className={e.file ? 'text-off-white opacity-0 group-hover/shot:opacity-100' : ''}>{e.file ? 'Replace' : '+ Image'}</span>
+              </button>
+            </>
+          )}
           <AnimatePresence>
             {e.preview ? (
               <motion.img
@@ -638,7 +700,7 @@ function Card({
               />
             ) : (
               <span className="absolute inset-0 flex items-center justify-center text-muted uppercase text-[11px] tracking-wide">
-                {e.stage === 'reading' ? <span className="ingest-shimmer absolute inset-0" /> : e.kind}
+                {e.stage === 'reading' ? <span className="ingest-shimmer absolute inset-0" /> : canAddShot ? null : e.kind}
               </span>
             )}
           </AnimatePresence>
@@ -677,8 +739,9 @@ function Card({
             aria-label="Title"
             className="w-full bg-transparent font-content text-ink focus:outline-none truncate rounded-[2px] focus:bg-off-white-dark/60 -mx-1 px-1"
           />
-          <p className="text-muted truncate">
+          <p className="text-muted truncate" title={e.warning ?? undefined}>
             {e.host}
+            {e.warning && !e.file && <span> · couldn’t read the page</span>}
             {e.meta?.creator && <span> · {e.meta.creator.handle ?? e.meta.creator.name}</span>}
             {e.duplicate && <span className="text-muted"> · already saved</span>}
           </p>
@@ -727,6 +790,7 @@ function Card({
                   disabled={e.stage === 'saving'}
                 />
               </motion.div>
+              {e.warning && !e.file && <p className="mt-2 text-muted leading-snug">{e.warning}</p>}
               <AnimatePresence initial={false}>
                 {e.reason && (
                   <motion.p

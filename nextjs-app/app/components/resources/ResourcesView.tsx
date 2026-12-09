@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LayoutGroup, motion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
 import PillOutline from '@/app/components/shell/PillOutline';
+import ListSearch, { matchesQuery } from '@/app/components/shell/ListSearch';
 import { SidebarItem, SidebarSection } from '@/app/components/shell/AppSidebar';
 import AddTray, { type AddTrayHandle } from '@/app/components/library/AddTray';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
@@ -61,6 +62,18 @@ export default function ResourcesView({
   const allCollections = useMemo(() => [...collections, ...extraCollections], [collections, extraCollections]);
   const urls = useMemo(() => new Set(existingUrls), [existingUrls]);
   const [active, setActive] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  /** The groups with only what matches the search (and no empty groups). */
+  const shown = useMemo(() => {
+    if (!query.trim()) return groups;
+    return groups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter((it) => matchesQuery(query, [it.title, it.url, hostOf(it.url), it.caption, it.claudeNote, g.name, ...it.links])),
+      }))
+      .filter((g) => g.items.length);
+  }, [groups, query]);
+  const shownCount = useMemo(() => shown.reduce((n, g) => n + g.items.length, 0), [shown]);
 
   const goTo = useCallback((name: string) => {
     const el = document.getElementById(slug(name));
@@ -73,19 +86,19 @@ export default function ResourcesView({
   // The current group is the last one whose heading has passed under the pills.
   useEffect(() => {
     const onScroll = () => {
-      let current: string | null = groups[0]?.name ?? null;
-      for (const g of groups) {
+      let current: string | null = shown[0]?.name ?? null;
+      for (const g of shown) {
         const el = document.getElementById(slug(g.name));
         if (el && el.getBoundingClientRect().top - STICKY_OFFSET <= 8) current = g.name;
       }
       // At the very bottom, the last group wins even if its heading can't reach the top.
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = groups.at(-1)?.name ?? current;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = shown.at(-1)?.name ?? current;
       setActive(current);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [groups]);
+  }, [shown]);
 
   // Arriving with a #group in the URL.
   useEffect(() => {
@@ -135,7 +148,7 @@ export default function ResourcesView({
       }
       sidebar={
         <SidebarSection title="Groups">
-          {groups.map((g) => (
+          {shown.map((g) => (
             <SidebarItem key={g.name} label={g.name} count={g.items.length} active={active === g.name} onClick={() => goTo(g.name)} />
           ))}
         </SidebarSection>
@@ -143,6 +156,7 @@ export default function ResourcesView({
     >
       <div className="sticky top-14 z-10 bg-off-white/90 backdrop-blur-md">
         <div className="mx-auto max-w-[880px] px-4 pb-3 pt-1 md:px-6">
+          <ListSearch value={query} onChange={setQuery} placeholder="Search resources" className="mb-2.5 w-full" />
           <LayoutGroup>
             <div className="flex items-center gap-3">
               <nav
@@ -150,18 +164,21 @@ export default function ResourcesView({
                 aria-label="Groups"
               >
                 <PillOutline active={active} />
-                {groups.map((g) => (
+                {shown.map((g) => (
                   <GroupPill key={g.name} label={g.name} count={g.items.length} active={active === g.name} onClick={() => goTo(g.name)} />
                 ))}
               </nav>
-              <span className="hidden shrink-0 tabular-nums text-black/30 sm:inline">{total} links</span>
+              <span className="hidden shrink-0 tabular-nums text-black/30 sm:inline">
+                {query.trim() ? `${shownCount} of ${total}` : `${total} links`}
+              </span>
             </div>
           </LayoutGroup>
         </div>
       </div>
 
       <div className="mx-auto max-w-[880px] px-4 pb-[40vh] text-[14px] leading-[1.5] md:px-6">
-        {groups.map((g, i) => (
+        {shown.length === 0 && <p className="mt-8 text-muted">Nothing here for “{query.trim()}”.</p>}
+        {shown.map((g, i) => (
           <section key={g.name} id={slug(g.name)} className={i === 0 ? 'mt-4' : 'mt-12'}>
             <div className="mb-2 flex items-baseline justify-between gap-4">
               <h2 className="font-content italic text-muted">{g.name}</h2>

@@ -14,6 +14,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-09',
+    title: 'Getting around, finding things, and more links',
+    changes: [
+      'Press g, then a letter, to go to a page from anywhere: l Library, s Resources, r Research, d Dictionary, i Ideas, n Changelog, c Colophon. A small card lists them while it waits for the letter.',
+      'Ideas and Resources each have a search field across the top of the page. It filters as you type (every word has to appear somewhere), and / jumps to it.',
+      'Done ideas are folded away under Done until you open it, so the list starts with what’s left to do. A search opens it so matches there show too.',
+      'An item can have more links beside its source, like a case study or the designer’s site. Add them under Links when editing an item; they show as short addresses you can open.',
+      'Some sites only let browsers in (thu-le.com is one). Adding one now says so plainly, still suggests a Type, and gives the card a spot to drop or pick a screenshot, which is saved as the link’s picture.',
+    ],
+  },
+  {
+    date: '2026-12-09',
     title: 'Adding in a run, and ideas without a page',
     changes: [
       'Each card in the add tray has a note field. Whatever you write is saved as the item’s first note.',

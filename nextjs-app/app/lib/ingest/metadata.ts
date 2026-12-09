@@ -27,6 +27,9 @@ export type IngestMetadata = {
 };
 
 const HTML_MAX = 3 * 1024 * 1024;
+
+/** The site turned the read away (a bot check, or no entry without signing in). Its message is shown as is. */
+export class ReadBlockedError extends Error {}
 const JSON_MAX = 1024 * 1024;
 
 export function hostOf(url: string) {
@@ -293,6 +296,9 @@ async function fromWeb(url: URL): Promise<IngestMetadata> {
     maxBytes: HTML_MAX,
     accept: 'text/html,application/xhtml+xml,image/*;q=0.8,*/*;q=0.5',
   });
+  if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) {
+    throw new ReadBlockedError(`${hostOf(url.toString())} only lets browsers in, so there’s no title or picture. You can still file it, and add a screenshot.`);
+  }
   if (res.status >= 400) throw new Error(`The page answered ${res.status}`);
   const finalUrl = res.url;
 

@@ -8,6 +8,8 @@ export type LibraryItem = {
   fileType: string;
   title: string;
   url: string | null;
+  /** More links beside the source: a case study, the designer's site. */
+  links: string[];
   /** Grid image (a /media URL). Resized when `resizable`, otherwise the original file. */
   thumb: string | null;
   resizable: boolean;

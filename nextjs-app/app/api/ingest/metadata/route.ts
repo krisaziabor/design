@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/app/lib/auth/server';
-import { fetchMetadata } from '@/app/lib/ingest/metadata';
+import { fetchMetadata, ReadBlockedError } from '@/app/lib/ingest/metadata';
 import { UnsafeUrlError } from '@/app/lib/ingest/safe-fetch';
 
 export const runtime = 'nodejs';
@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json({ metadata: await fetchMetadata(url) });
   } catch (e) {
+    if (e instanceof ReadBlockedError) return NextResponse.json({ error: e.message, blocked: true }, { status: 502 });
     const message = e instanceof UnsafeUrlError ? e.message : 'Could not read that page';
     return NextResponse.json({ error: message }, { status: e instanceof UnsafeUrlError ? 400 : 502 });
   }

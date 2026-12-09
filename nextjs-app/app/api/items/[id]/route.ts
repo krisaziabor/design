@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 /**
- * PATCH an item's filing: { typeId?, collectionIds?, section?, resourceGroup?, title?, url?, creator? }
+ * PATCH an item's filing: { typeId?, collectionIds?, section?, resourceGroup?, title?, url?, links?, creator? }
  * A new `url` (the source link) is fetched for its metadata: the description fills an
  * empty caption, the creator fills an empty creator, and the rest comes back so the
  * client can offer the title. `creator: null` clears it.
@@ -80,6 +80,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     set.fileName = body.title.trim().slice(0, 200);
   }
 
+  if (Array.isArray(body.links)) {
+    const links: string[] = [];
+    for (const raw of body.links) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const t = raw.trim();
+      let parsed: URL;
+      try {
+        parsed = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`);
+      } catch {
+        return NextResponse.json({ error: `“${t.slice(0, 60)}” isn’t a link` }, { status: 400 });
+      }
+      if (!/^https?:$/.test(parsed.protocol) || t.length > 2000) {
+        return NextResponse.json({ error: 'Links must start with http or https' }, { status: 400 });
+      }
+      if (!links.includes(parsed.toString())) links.push(parsed.toString());
+    }
+    if (links.length > 12) return NextResponse.json({ error: 'Up to 12 links' }, { status: 400 });
+    if (links.length) set.links = links;
+    else unset.push('links');
+  }
+
   if ('creator' in body) {
     const c = sanitizeCreator(body.creator);
     if (c) set.creator = { _type: 'creator', ...c };
@@ -122,6 +143,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({
       ok: true,
       url: set.url ?? null,
+      links: Array.isArray(body.links) ? (set.links ?? []) : undefined,
       metadata,
       creator: creator ? sanitizeCreator(creator) : unset.includes('creator') ? null : undefined,
     });

@@ -107,6 +107,14 @@ export default {
       description: 'Caption of the element'
     },
     {
+      name: 'links',
+      title: 'More links',
+      type: 'array',
+      of: [{ type: 'url' }],
+      description: 'Other places to find it, beside the main source link: the case study, the designer’s site, a thread about it.',
+      validation: (Rule) => Rule.max(12),
+    },
+    {
       name: 'creator',
       title: 'Creator',
       type: 'object',

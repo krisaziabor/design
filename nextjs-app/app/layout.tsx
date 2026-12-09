@@ -13,6 +13,7 @@ import { VideoProcessingProvider } from '@/app/components/VideoProcessingProvide
 import DraftModeToast from "@/app/components/DraftModeToast";
 import AgentationDev from "@/app/components/AgentationDev";
 import ResearchDock from "@/app/components/research/ResearchDock";
+import GoKeys from "@/app/components/shell/GoKeys";
 import { Suspense } from "react";
 import { getSession } from "@/app/lib/auth/server";
 import * as demo from "@/sanity/lib/demo";
@@ -75,6 +76,7 @@ export default async function RootLayout({
           {signedIn && (
             <Suspense fallback={null}>
               <ResearchDock />
+              <GoKeys />
             </Suspense>
           )}
           <SpeedInsights />

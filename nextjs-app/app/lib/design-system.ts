@@ -155,6 +155,7 @@ export const DESIGN_SYSTEM: Section[] = [
       rows: [
         { name: '⌘K', light: 'Anywhere', use: 'Command menu.' },
         { name: '[', light: 'Anywhere', use: 'Open or close the sidebar.' },
+        { name: 'g then a letter', light: 'Anywhere', use: 'Go to a page: l Library, s Resources, r Research, d Dictionary, i Ideas, n Changelog, c Colophon. A card lists them while it waits.' },
         { name: 'i', light: 'Anywhere', use: 'Leave an idea about the page you’re on.' },
         { name: 'a', light: 'Library', use: 'Add to the library (or paste, or drop a file anywhere).' },
         { name: 'j / k', light: 'Items, sections', use: 'Next / previous item, or section on a long page like this one.' },
@@ -165,7 +166,7 @@ export const DESIGN_SYSTEM: Section[] = [
       ],
     },
     rules: [
-      { rule: 'Single keys, no modifiers, for the things you do all day.' },
+      { rule: 'Single keys, no modifiers, for the things you do all day. Getting around is g then a letter, so it never takes a key a page uses.' },
       { rule: 'In a composer: ↵ saves, ⇧↵ is a new line, Esc cancels.' },
       { rule: 'Shortcuts are listed in tooltips beside the label, two spaces apart (“Play / pause  space”).' },
     ],

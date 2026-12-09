@@ -34,6 +34,9 @@ export default function ItemFiling({
   const [filing, setFiling] = useState<Filing>(() => fromItem(item));
   const [title, setTitle] = useState(item.title);
   const [url, setUrl] = useState(item.url ?? '');
+  /** More links: what's saved, and the rows being edited (always ending in an empty one). */
+  const [savedLinks, setSavedLinks] = useState<string[]>(item.links);
+  const [links, setLinks] = useState<string[]>([...item.links, '']);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const savedTimer = useRef<number>();
@@ -45,6 +48,8 @@ export default function ItemFiling({
     setFiling(fromItem(item));
     setTitle(item.title);
     setUrl(item.url ?? '');
+    setSavedLinks(item.links);
+    setLinks([...item.links, '']);
     setStatus('idle');
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,6 +118,25 @@ export default function ItemFiling({
     } else if (next && !json.metadata) {
       toast('Link saved. The page didn’t share any details.');
     }
+  }
+
+  function editLink(i: number, value: string) {
+    setLinks((list) => {
+      const next = list.map((l, j) => (j === i ? value : l));
+      // Keep one empty row at the end to type the next link into.
+      if (next[next.length - 1].trim()) next.push('');
+      return next;
+    });
+  }
+
+  async function commitLinks(list = links) {
+    const next = list.map((l) => l.trim()).filter(Boolean);
+    if (next.join('\n') === savedLinks.join('\n')) return;
+    const json = await save({ links: next });
+    if (!json) return;
+    const saved: string[] = json.links ?? next;
+    setSavedLinks(saved);
+    setLinks([...saved, '']);
   }
 
   function change(next: Filing) {
@@ -249,6 +273,58 @@ export default function ItemFiling({
                 />
               </Field>
             </div>
+            <div className="mt-2.5">
+              <Field label="Links" tall>
+                <span className="flex w-full min-w-0 flex-col gap-1">
+                  {links.map((l, i) => {
+                    const last = i === links.length - 1;
+                    return (
+                      <span key={i} className="group/link relative flex min-w-0 items-center">
+                        <input
+                          value={l}
+                          onChange={(e) => editLink(i, e.target.value)}
+                          // Saving skips itself when nothing changed, so leaving any row can save.
+                          onBlur={() => commitLinks()}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              (e.target as HTMLInputElement).blur();
+                            }
+                            if (e.key === 'Escape') {
+                              setLinks([...savedLinks, '']);
+                              requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
+                            }
+                          }}
+                          data-links
+                          type="url"
+                          inputMode="url"
+                          placeholder={last ? (links.length > 1 ? 'Add another link' : 'Add a link: a case study, the designer’s site') : ''}
+                          aria-label={last ? 'Add a link' : `Link ${i + 1}`}
+                          spellCheck={false}
+                          className="h-7 w-full min-w-0 rounded-[4px] bg-black/[0.035] px-1.5 pr-7 text-ink transition-colors duration-150 ease-out placeholder:text-black/30 hover:bg-black/[0.05] focus:bg-black/[0.05] focus:outline-none"
+                        />
+                        {!last && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = links.filter((_, j) => j !== i);
+                              setLinks(next);
+                              commitLinks(next);
+                            }}
+                            aria-label={`Remove link ${i + 1}`}
+                            title="Remove"
+                            className="absolute right-0.5 flex h-6 w-6 items-center justify-center rounded-[3px] text-muted opacity-0 transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover/link:opacity-100"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </span>
+              </Field>
+            </div>
           </motion.div>
         ) : (
           <motion.div
@@ -284,11 +360,41 @@ export default function ItemFiling({
                 none
               )}
             </Field>
+            {savedLinks.length > 0 && (
+              <Field label="Links">
+                <span className="flex min-w-0 flex-col">
+                  {savedLinks.map((l) => (
+                    <a
+                      key={l}
+                      href={l}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={l}
+                      className="truncate leading-6 text-ink underline decoration-black/20 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-black/60"
+                    >
+                      {linkLabel(l)} <span className="text-muted no-underline">↗</span>
+                    </a>
+                  ))}
+                </span>
+              </Field>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
     </section>
   );
+}
+
+/** host + path, short: "thu-le.com/work/kanon". */
+function linkLabel(url: string) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.replace(/\/$/, '');
+    const s = u.hostname.replace(/^www\./, '') + path;
+    return s.length > 48 ? `${s.slice(0, 47)}…` : s;
+  } catch {
+    return url;
+  }
 }
 
 function fromItem(item: LibraryItem): Filing {

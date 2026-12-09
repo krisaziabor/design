@@ -45,6 +45,8 @@ type Payload = {
   remoteVideoUrl?: string | null;
   blobUrl?: string | null;
   fileName?: string | null;
+  /** The file is a screenshot of `url`, added by hand because the page couldn't be read. */
+  screenshot?: boolean;
   creator?: unknown;
 };
 
@@ -158,7 +160,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const fileType = primary
+    // A screenshot added by hand to a link that couldn't be read: the item is still the link.
+    const linkShot = Boolean(url && p.screenshot && image && image === primary);
+    const fileType = primary && !linkShot
       ? EXT_BY_TYPE[primary.contentType]
       : p.source === 'youtube'
         ? 'youtube'

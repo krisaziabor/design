@@ -9,7 +9,7 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
  */
 
 const ITEM_FIELDS = `
-    _id, fileType, fileName, url, caption, claudeNote, dateAdded, resourceGroup,
+    _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, dateAdded, resourceGroup,
     "creator": creator{ name, handle, url },
     "imageRef": image.asset._ref,
     "thumbRef": thumbnail.asset._ref,
@@ -96,6 +96,7 @@ function toItem(r: any): LibraryItem {
     fileType,
     title: titleOf(r),
     url: r.url || null,
+    links: Array.isArray(r.links) ? r.links.filter((l: unknown) => typeof l === 'string') : [],
     thumb,
     resizable: Boolean(image),
     image: image?.original ?? null,
