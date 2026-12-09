@@ -3,7 +3,8 @@ import { SESSION_COOKIE, verifySession } from '@/app/lib/auth/session';
 
 /**
  * Everything in the library requires a session. The only public surfaces are
- * the sign-in page, the login endpoint, and robots.txt (which disallows all).
+ * the sign-in page, the login endpoint, robots.txt (which disallows all), and one-time
+ * share links under /s/<token> (each checks its own link and viewer; see app/lib/share.ts).
  */
 const PUBLIC_PATHS = new Set(['/signin', '/api/auth/login', '/robots.txt']);
 
@@ -20,6 +21,12 @@ function withPrivacyHeaders(res: NextResponse, pathname = '') {
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
+
+  if (pathname.startsWith('/s/')) {
+    const res = NextResponse.next();
+    res.headers.set('Cache-Control', 'private, no-store');
+    return withPrivacyHeaders(res, pathname);
+  }
 
   if (PUBLIC_PATHS.has(pathname)) {
     // Already signed in? Skip the sign-in page.

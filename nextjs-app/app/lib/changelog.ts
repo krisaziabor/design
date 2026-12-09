@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'One-time share links',
+    changes: [
+      'Share… in an item’s ··· menu makes a link to show that one item to someone who can’t sign in. It’s copied as soon as it’s made, and only shown that once.',
+      'The first person to open the link and press View can see the item for 24 hours in that browser: the image or video, title, caption, creator and source. Your notes and filing stay private, and nobody else can open the link after them.',
+      'Pasting the link into Slack or Teams doesn’t use it up, and the preview there shows nothing about the item. Links nobody opens expire after 7 days.',
+      'The same dialog lists the links made for an item, whether each has been opened, and lets you revoke one, which ends it at once.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'A colophon, with the design system',
     changes: [
       'A Colophon page (in the sidebar) says how the library is made: its type, what it’s built with, where Claude comes in, and what inspired it.',

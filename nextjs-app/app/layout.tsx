@@ -15,6 +15,7 @@ import DraftModeToast from "@/app/components/DraftModeToast";
 import AgentationDev from "@/app/components/AgentationDev";
 import ResearchDock from "@/app/components/research/ResearchDock";
 import { Suspense } from "react";
+import { getSession } from "@/app/lib/auth/server";
 import * as demo from "@/sanity/lib/demo";
 import { sanityFetch } from "@/sanity/lib/live";
 import { settingsQuery } from "@/sanity/lib/queries";
@@ -51,6 +52,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const { isEnabled: isDraftMode } = await draftMode();
+  // The dock (research, ideas) is for the signed-in owner only: not on sign-in or share pages.
+  const signedIn = Boolean(await getSession());
 
   return (
     <html lang="en" className={`${grotesk.variable} bg-off-white`} data-font="hybrid" suppressHydrationWarning>
@@ -70,9 +73,11 @@ export default async function RootLayout({
           <VideoProcessingProvider>
             <main className="">{children}</main>
           </VideoProcessingProvider>
-          <Suspense fallback={null}>
-            <ResearchDock />
-          </Suspense>
+          {signedIn && (
+            <Suspense fallback={null}>
+              <ResearchDock />
+            </Suspense>
+          )}
           <SpeedInsights />
           <AgentationDev />
         </body>

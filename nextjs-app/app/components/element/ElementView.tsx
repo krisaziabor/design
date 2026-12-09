@@ -25,6 +25,7 @@ import { hostOf, type RelatedGroup } from '@/app/lib/related';
 import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } from '@/app/lib/creator';
 import { useRouter } from 'next/navigation';
 import { AnnotationLayer, NotesPanel, useAnnotate, type VideoClip } from './Annotations';
+import ShareDialog from './ShareDialog';
 import { MIN_CLIP, noteWhen } from '@/app/lib/notes';
 
 export { hostOf, relatedFor, type RelatedGroup } from '@/app/lib/related';
@@ -119,6 +120,7 @@ export default function ElementView({
   onFindColor?: (hex: string) => void;
 }) {
   const [zoom, setZoom] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const annotate = useAnnotate(item);
   const router = useRouter();
   const findColor = onFindColor ?? ((hex: string) => router.push(`/?q=${encodeURIComponent(`color:${hex}`)}`));
@@ -143,7 +145,10 @@ export default function ElementView({
         onDeleted(item.id);
       }
     : undefined;
-  useEffect(() => setZoom(false), [item.id]);
+  useEffect(() => {
+    setZoom(false);
+    setSharing(false);
+  }, [item.id]);
 
   const info = (
     <div className="flex flex-col gap-8 px-5 pb-10 pt-5">
@@ -201,6 +206,7 @@ export default function ElementView({
         leading={leading}
         page={variant === 'page'}
         onDelete={remove}
+        onShare={() => setSharing(true)}
         pin={pin}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
@@ -210,6 +216,7 @@ export default function ElementView({
         </aside>
       </div>
       <Zoom item={zoom ? item : null} onClose={() => setZoom(false)} />
+      <ShareDialog item={{ id: item.id, title: item.title }} open={sharing} onClose={() => setSharing(false)} />
       {dialog}
     </div>
   );
@@ -230,6 +237,7 @@ function Toolbar({
   leading,
   page,
   onDelete,
+  onShare,
   pin,
 }: {
   item: LibraryItem;
@@ -241,6 +249,8 @@ function Toolbar({
   leading?: React.ReactNode;
   page: boolean;
   onDelete?: () => void;
+  /** Make a one-time link to this item. */
+  onShare?: () => void;
   pin?: { pinned: boolean; toggle: () => void };
 }) {
   const canCopy = Boolean(item.image || item.thumb) && item.kind !== 'pdf';
@@ -288,14 +298,15 @@ function Toolbar({
           <ExpandIcon />
         </Link>
       )}
-      {(onDelete || pin) && (
+      {(onDelete || pin || onShare) && (
         <Menu
           label="More actions"
           triggerClassName={quiet}
           trigger={<MoreIcon />}
           items={[
             ...(pin ? [{ label: pin.pinned ? 'Unpin' : 'Pin to top', onSelect: pin.toggle }] : []),
-            ...(onDelete ? [{ label: 'Delete…', onSelect: onDelete }] : []),
+            ...(onShare ? [{ label: 'Share…', onSelect: onShare }] : []),
+            ...(onDelete ? [{ kind: 'divider' as const }, { label: 'Delete…', onSelect: onDelete }] : []),
           ]}
         />
       )}

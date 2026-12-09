@@ -138,6 +138,7 @@ export const DESIGN_SYSTEM: Section[] = [
       { rule: 'Hold the place while loading.', detail: 'Placeholder lines appear where known content will be (as many as there are), only after 150ms, so fast loads never flash.' },
       { rule: 'Hover-only controls show on touch.', detail: 'Use can-hover: to hide something until hover and touch: to keep it visible where there’s no hover.' },
       { rule: 'Long pages pin their way around.', detail: 'Tabs stay under the top bar; sections are listed beside the content with a marker that follows you down (a row of pills on a phone), and links can point straight at a section.' },
+      { rule: 'Private by default; sharing is one item, one person, once.', detail: 'A share link shows nothing until the visitor presses View, then that browser alone sees the item (no notes, no filing) for 24 hours. Pages outside the library carry none of its chrome: no sidebar, no dock.' },
       { rule: 'Read-only until you choose to edit.', detail: 'Filing, titles and settings show as text first; Edit turns them into fields, and each change saves on its own.' },
     ],
   },
