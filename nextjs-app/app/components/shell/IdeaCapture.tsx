@@ -2,11 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import type { IdeaItem, IdeaKind } from '@/app/lib/ideas';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { DOCK_CARD, DOCK_MOTION, dockPill } from './dock';
+import Switch, { usePersistentFlag } from './Switch';
+import { toast } from './toast';
 
 export const OPEN_IDEA_EVENT = 'library:open-idea';
 /** Fired after an idea is saved, so /ideas can refresh. An edit carries { id, text, kind }. */
@@ -52,8 +54,11 @@ function isTyping(el: EventTarget | null) {
 
 type Context = { item: IdeaItem | null; brief: string | null } | null;
 
-/** What the idea is saved with: the item the page shows, or the page itself. */
-function ContextCard({ page, ctx }: { page: string; ctx: Context }) {
+/**
+ * What the idea is saved with: the item the page shows, or the page itself. × leaves it
+ * off (for an idea that has nothing to do with where you are); it can be put back.
+ */
+function ContextCard({ page, ctx, onRemove }: { page: string; ctx: Context; onRemove?: () => void }) {
   const item = ctx?.item;
   const meta = item ? [item.type, item.collections.join(', ')].filter(Boolean).join(' · ') : null;
   return (
@@ -75,6 +80,17 @@ function ContextCard({ page, ctx }: { page: string; ctx: Context }) {
           {ctx === null ? '…' : item ? meta || pageLabel(page) : ctx.brief ? 'Research brief' : page}
         </span>
       </span>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Don’t save with this page"
+          title="Don’t save with this page"
+          className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-box text-[15px] leading-none text-muted transition-colors duration-150 ease-out hover:bg-black/[0.05] hover:text-ink"
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }
@@ -88,12 +104,17 @@ function ContextCard({ page, ctx }: { page: string; ctx: Context }) {
 export default function IdeaCapture() {
   const pathname = usePathname();
   const params = useSearchParams();
+  const router = useRouter();
   const [open, setOpen] = useState<{ page: string; edit: EditableIdea | null } | null>(null);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<IdeaKind>('feature');
   const [ctx, setCtx] = useState<Context>(null);
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
+  /** Save with the page it was written on (on by default; × on the card turns it off). */
+  const [attach, setAttach] = useState(true);
+  /** Stay open for the next idea after saving. */
+  const [another, setAnother] = usePersistentFlag('library:idea-another');
   const input = useRef<HTMLTextAreaElement>(null);
 
   const current = useRef('');
@@ -107,6 +128,7 @@ export default function IdeaCapture() {
       setKind(edit?.kind ?? 'feature');
       setState('idle');
       setError(null);
+      setAttach(true);
       setCtx(edit ? { item: edit.item, brief: null } : null);
       requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     };
@@ -168,9 +190,16 @@ export default function IdeaCapture() {
     const res = await fetch('/api/ideas', {
       method: editing ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(editing ? { id: editing.id, text, kind } : { text, kind, page: open.page }),
+      body: JSON.stringify(editing ? { id: editing.id, text, kind } : { text, kind, ...(attach && open.page ? { page: open.page } : {}) }),
     }).catch(() => null);
-    if (res?.ok) {
+    if (res?.ok && !editing && another) {
+      // Ready for the next one: same kind and page, empty text.
+      window.dispatchEvent(new CustomEvent(IDEA_SAVED_EVENT, { detail: null }));
+      setText('');
+      setState('idle');
+      toast.success('Saved to Ideas', pathname.startsWith('/ideas') ? undefined : { action: { label: 'Open Ideas', onClick: () => router.push('/ideas') } });
+      requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+    } else if (res?.ok) {
       setState('saved');
       window.dispatchEvent(new CustomEvent(IDEA_SAVED_EVENT, { detail: editing ? { id: editing.id, text: text.trim(), kind } : null }));
     } else {
@@ -203,8 +232,14 @@ export default function IdeaCapture() {
             }
           }}
         >
-          <div className="mb-2 flex items-baseline justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <p className="font-content italic text-muted">{editing ? 'Edit idea' : 'New idea'}</p>
+            <span className="flex-1" />
+            {!editing && state !== 'saved' && (
+              <span className="mr-2">
+                <Switch checked={another} onChange={setAnother} label="Add another" title="Keep this open after saving, for the next idea" />
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setOpen(null)}
@@ -215,7 +250,18 @@ export default function IdeaCapture() {
               ×
             </button>
           </div>
-          {open.page && <ContextCard page={open.page} ctx={ctx} />}
+          {open.page && (editing || attach) && (
+            <ContextCard page={open.page} ctx={ctx} onRemove={editing ? undefined : () => setAttach(false)} />
+          )}
+          {open.page && !editing && !attach && (
+            <button
+              type="button"
+              onClick={() => setAttach(true)}
+              className="-ml-1 rounded-box px-1 py-0.5 text-muted transition-colors duration-150 ease-out hover:text-ink"
+            >
+              + Save with {ctx?.item?.title ? `“${ctx.item.title}”` : ctx?.brief ? 'this brief' : pageLabel(open.page)}
+            </button>
+          )}
           <AnimatePresence mode="wait" initial={false}>
             {state === 'saved' ? (
               <motion.div

@@ -77,13 +77,17 @@ function useSections(enabled: boolean, barRef: React.RefObject<HTMLDivElement | 
 
   const measure = useCallback(() => {
     if (gliding.current) return;
+    // Switching tabs, the sections aren't on the page yet (the other tab is still leaving).
+    if (!document.getElementById(SECTION_IDS[0])) return;
     const line = offset();
     let current = SECTION_IDS[0];
     for (const id of SECTION_IDS) {
       const el = document.getElementById(id);
       if (el && el.getBoundingClientRect().top <= line + 1) current = id;
     }
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = SECTION_IDS[SECTION_IDS.length - 1];
+    const doc = document.documentElement;
+    const scrolls = doc.scrollHeight > window.innerHeight + 2;
+    if (scrolls && window.scrollY > 0 && window.innerHeight + window.scrollY >= doc.scrollHeight - 2) current = SECTION_IDS[SECTION_IDS.length - 1];
     setActive(current);
   }, [offset]);
 
@@ -100,7 +104,10 @@ function useSections(enabled: boolean, barRef: React.RefObject<HTMLDivElement | 
     measure();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(document.body);
     return () => {
+      ro.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
@@ -371,7 +378,7 @@ function System({ active, onPick }: Nav) {
               {active === s.id && (
                 <motion.span
                   layoutId="ds-section"
-                  className="absolute -left-3 top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-full bg-ink"
+                  className="absolute -left-3 top-1/2 -mt-[7px] h-3.5 w-[2px] rounded-full bg-ink"
                   transition={{ duration: DURATION.standard, ease: EASE_OUT }}
                 />
               )}

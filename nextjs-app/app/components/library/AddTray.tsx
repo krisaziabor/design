@@ -2,6 +2,9 @@
 
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useRouter } from 'next/navigation';
+import Switch, { usePersistentFlag } from '@/app/components/shell/Switch';
+import { toast } from '@/app/components/shell/toast';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import {
@@ -58,6 +61,8 @@ type Entry = {
   host: string;
   filing: Filing;
   reason: string | null;
+  /** Your own note, saved onto the item as its first note. */
+  comment: string;
   /** Claude's reasoning from a suggestion that landed (not an error), saved with the item. */
   claudeNote?: string | null;
   /** False until a suggestion lands (or fails), so a quick save doesn't race it. */
@@ -109,7 +114,12 @@ export default function AddTray({
   onCollectionCreated: (c: LibraryCollection) => void;
   onSaved: () => void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  /** Keep the tray open for the next one after saving (like Jira's “Create another”). */
+  const [another, setAnother] = usePersistentFlag('library:add-another');
+  const anotherRef = useRef(another);
+  anotherRef.current = another;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
@@ -179,6 +189,7 @@ export default function AddTray({
           host: hostOf(url),
           filing: EMPTY_FILING,
           reason: null,
+          comment: '',
           settled: false,
           duplicate: existingUrls.has(url),
         },
@@ -244,6 +255,7 @@ export default function AddTray({
           host: `${file.type.split('/')[1]?.replace('quicktime', 'mov').replace('svg+xml', 'svg').toUpperCase()} · ${(file.size / 1024 / 1024).toFixed(1)} MB`,
           filing: EMPTY_FILING,
           reason: null,
+          comment: '',
           settled: false,
           duplicate: false,
         };
@@ -316,8 +328,24 @@ export default function AddTray({
         const res = await fetch('/api/ingest/save', { method: 'POST', body: form });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || `Save failed (${res.status})`);
+        const itemId: string | undefined = json.id;
+        let noteFailed = false;
+        const comment = e.comment.trim();
+        if (comment && itemId) {
+          const n = await fetch('/api/comments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ elementId: itemId, text: comment }),
+          }).catch(() => null);
+          noteFailed = !n?.ok;
+        }
         patch(id, { stage: 'saved' });
         onSaved();
+        const title = e.title.trim() || 'Item';
+        const action = itemId ? { label: 'Open', onClick: () => router.push(`/elements/${itemId}`) } : undefined;
+        if (noteFailed) toast.error(`Added “${title}”, but its note didn’t save`, { action, duration: 6000 });
+        else toast.success(`Added “${title}”`, { action, duration: 5000 });
+        if (anotherRef.current) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
         window.setTimeout(() => {
           setEntries((list) => {
             const gone = list.find((x) => x.id === id);
@@ -334,7 +362,7 @@ export default function AddTray({
         });
       }
     },
-    [onSaved, patch],
+    [onSaved, patch, router],
   );
 
   const remove = useCallback((id: string) => {
@@ -370,7 +398,9 @@ export default function AddTray({
     if (entries.length) hadEntries.current = true;
     else if (hadEntries.current) {
       hadEntries.current = false;
-      setOpen(false);
+      // With “Add another” on, stay open and ready for the next link.
+      if (anotherRef.current) inputRef.current?.focus({ preventScroll: true });
+      else setOpen(false);
     }
   }, [entries.length]);
 
@@ -520,22 +550,25 @@ export default function AddTray({
               </AnimatePresence>
             </div>
 
-            {entries.length > 1 && (
-              <div className="flex items-center justify-between gap-2 px-3 h-11 border-t border-hairline shrink-0">
-                <span className="text-muted tabular-nums">
-                  {working ? `${working} working · ` : ''}
-                  {ready} ready
+            <div className="flex items-center justify-between gap-2 px-3 h-11 border-t border-hairline shrink-0">
+              <Switch checked={another} onChange={setAnother} label="Add another" title="Keep this open after saving, for the next one" />
+              {entries.length > 1 && (
+                <span className="flex items-center gap-2.5">
+                  <span className="text-muted tabular-nums">
+                    {working ? `${working} working · ` : ''}
+                    {ready} ready
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!ready}
+                    onClick={saveAll}
+                    className="h-7 px-2.5 rounded-box bg-ink text-off-white disabled:opacity-40 transition-opacity duration-150 ease-out"
+                  >
+                    Save all
+                  </button>
                 </span>
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={saveAll}
-                  className="h-7 px-2.5 rounded-box bg-ink text-off-white disabled:opacity-40 transition-opacity duration-150 ease-out"
-                >
-                  Save all
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </motion.section>
         )}
       </AnimatePresence>
@@ -708,6 +741,7 @@ function Card({
                   </motion.p>
                 )}
               </AnimatePresence>
+              <NoteField value={e.comment} onChange={(comment) => onChange({ comment })} disabled={e.stage === 'saving'} />
               <div className="mt-2.5 flex items-center justify-end gap-1">
                 <button
                   type="button"
@@ -732,6 +766,30 @@ function Card({
         )}
       </AnimatePresence>
     </motion.article>
+  );
+}
+
+/** An optional note saved onto the item as it's added. Grows with what you write; ⌘↵ saves the card. */
+function NoteField({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(ev) => onChange(ev.target.value)}
+      disabled={disabled}
+      rows={1}
+      maxLength={4000}
+      placeholder="Add a note"
+      aria-label="Note"
+      className="mt-2.5 block w-full resize-none rounded-box border border-hairline bg-off-white/60 px-2 py-1.5 leading-snug placeholder:text-muted transition-colors duration-150 ease-out focus:border-black/[0.18] focus:bg-off-white focus:outline-none disabled:opacity-50"
+    />
   );
 }
 

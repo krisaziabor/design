@@ -13,6 +13,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-09',
+    title: 'Adding in a run, and ideas without a page',
+    changes: [
+      'Each card in the add tray has a note field. Whatever you write is saved as the item’s first note.',
+      'Once something’s added, a message names it with an Open button, so you can go straight to it.',
+      'An “Add another” switch at the bottom of the add tray keeps it open and ready for the next link after saving. The idea card has the same switch, for writing several ideas in a row. Both remember how you left them.',
+      'An idea doesn’t have to be about the page you’re on: × on the page card in the idea card leaves it off, and “+ Save with…” puts it back.',
+      'On the Colophon, opening the Design system starts the section marker at the top, and the marker lines up with the section it’s on.',
+    ],
+  },
+  {
     date: '2026-12-08',
     title: 'One-time share links',
     changes: [
