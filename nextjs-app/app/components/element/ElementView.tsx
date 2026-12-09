@@ -415,6 +415,13 @@ function Media({
     return <iframe src={item.file} title={item.title} className={`h-full w-full max-w-[960px] ${FRAME} bg-white`} />;
   }
 
+  // A website: its screenshot is only a preview of the site, so it leads to the site (and
+  // softens on hover). Posts on X, Are.na… keep their media: that's the content. Marking an
+  // area for a note shows the plain, zoomable image.
+  if (isSitePreview(item) && !annotating && !failed) {
+    return <SitePreview item={item} src={src ?? item.thumb!} onError={() => setFailed(true)} overlay={overlay} />;
+  }
+
   if (src && !failed) {
     const onError = () => {
       if (item.thumb && src !== item.thumb) setSrc(item.thumb);
@@ -853,6 +860,61 @@ function Unplayable({ item }: { item: LibraryItem }) {
         </a>
       )}
     </p>
+  );
+}
+
+/** Sites where a link's image is the post itself (a video, a shot), not a preview of a page. */
+const MEDIA_HOSTS = /(^|\.)(x\.com|twitter\.com|instagram\.com|threads\.net|threads\.com|bsky\.app|tiktok\.com|dribbble\.com|behance\.net|are\.na|cosmos\.so|pinterest\.[a-z.]+|pin\.it|vimeo\.com|youtube\.com|youtu\.be|mobbin\.com|savee\.it|layers\.to)$/i;
+
+function isSitePreview(item: LibraryItem) {
+  if (item.kind !== 'link' || !item.url || !item.thumb) return false;
+  try {
+    return !MEDIA_HOSTS.test(new URL(item.url).hostname.replace(/^www\./, ''));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A website: its screenshot, sharp, with the site and a way in at the bottom left. Pointing
+ * at it softens the screenshot back (blur and dim) so the way in comes forward.
+ */
+function SitePreview({ item, src, onError, overlay }: { item: LibraryItem; src: string; onError: () => void; overlay?: React.ReactNode }) {
+  const host = hostOf(item.url);
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <Fitted aspect={item.aspect ?? 16 / 10} className="group/site">
+      <a href={item.url!} target="_blank" rel="noopener noreferrer" className="absolute inset-0 block outline-none" aria-label={`Open ${host ?? 'site'}`}>
+        <span
+          aria-hidden
+          className="absolute inset-0 transition-[filter,opacity,transform] duration-300 ease-out group-hover/site:scale-[1.04] group-hover/site:opacity-55 group-hover/site:blur-[8px] group-focus-visible/site:scale-[1.04] group-focus-visible/site:opacity-55 group-focus-visible/site:blur-[8px]"
+        >
+          {item.thumb && item.thumb !== src && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.thumb} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt=""
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => (item.thumb && item.thumb !== src ? setLoaded(false) : onError())}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ease-out ${loaded || !item.thumb ? 'opacity-100' : 'opacity-0'}`}
+          />
+        </span>
+        <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] flex-col gap-0.5 rounded-[8px] bg-off-white/85 px-3 py-2 shadow-[0_0_0_1px_rgba(0,0,0,0.05),0_6px_20px_-10px_rgba(0,0,0,0.3)] backdrop-blur-md">
+          <span className="truncate font-content italic text-muted">{host}</span>
+          <span className="flex items-center gap-1 text-ink">
+            Open site
+            <span aria-hidden className="inline-block transition-transform duration-200 ease-out group-hover/site:-translate-y-px group-hover/site:translate-x-px">
+              ↗
+            </span>
+          </span>
+        </span>
+      </a>
+      {overlay}
+    </Fitted>
   );
 }
 

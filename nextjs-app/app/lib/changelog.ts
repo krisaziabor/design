@@ -21,6 +21,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'An “Add another” switch at the bottom of the add tray keeps it open and ready for the next link after saving. The idea card has the same switch, for writing several ideas in a row. Both remember how you left them.',
       'An idea doesn’t have to be about the page you’re on: × on the page card in the idea card leaves it off, and “+ Save with…” puts it back.',
       'On the Colophon, opening the Design system starts the section marker at the top, and the marker lines up with the section it’s on.',
+      'A website link now shows its screenshot with the site and “Open site ↗” in the bottom-left corner, and the whole picture opens the site. Pointing at it softens the screenshot so the way in comes forward. Posts from X, Are.na, Vimeo and the like still show their media as before.',
     ],
   },
   {
