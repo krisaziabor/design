@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import Menu from '@/app/components/shell/Menu';
 import { addToResearch } from '@/app/components/research/store';
 import type { LibraryItem } from '@/app/lib/library-types';

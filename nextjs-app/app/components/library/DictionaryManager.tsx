@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import Dictionary, { type Manage } from '@/app/components/library/Dictionary';
 import Menu from '@/app/components/shell/Menu';
 import { useDialogs, type FieldSpec } from '@/app/components/shell/Dialog';

@@ -14,7 +14,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { Field } from '@/app/components/library/FilingEditor';
 import Menu from '@/app/components/shell/Menu';

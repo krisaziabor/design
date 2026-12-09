@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import AppShell, { useShell } from '@/app/components/shell/AppShell';
 import { SidebarButton, SidebarItem, SidebarSection } from '@/app/components/shell/AppSidebar';
 import Menu, { type MenuItem } from '@/app/components/shell/Menu';

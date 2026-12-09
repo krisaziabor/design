@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import FilingEditor, { Field, type Filing } from './FilingEditor';

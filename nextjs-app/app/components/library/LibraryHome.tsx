@@ -5,7 +5,7 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';

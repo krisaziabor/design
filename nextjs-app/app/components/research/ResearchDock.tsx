@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import IdeaCapture from '@/app/components/shell/IdeaCapture';
 import PinnedIdeaCard from '@/app/components/shell/PinnedIdea';

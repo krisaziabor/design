@@ -1,7 +1,7 @@
 "use client";
 
 import { isCorsOriginError } from "next-sanity";
-import { toast } from "sonner";
+import { toast } from '@/app/components/shell/toast';
 import { format, isToday, isYesterday } from "date-fns";
 
 export function handleError(error: unknown) {

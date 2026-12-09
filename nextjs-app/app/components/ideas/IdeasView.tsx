@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { toast } from '@/app/components/shell/toast';
 import AppShell from '@/app/components/shell/AppShell';
 import Menu from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';

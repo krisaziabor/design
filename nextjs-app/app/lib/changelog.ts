@@ -14,6 +14,13 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'Messages in the library’s own style',
+    changes: [
+      'Messages like “Image copied” have their own look: one small pill in the page’s opposite color at the bottom of the screen (the top, on a phone) with a colored dot for done, failed or working. A new message takes the place of the last instead of piling up, and “Copying image…” turns into the result in place. Point at it to keep it, click or swipe to dismiss.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Notes on a clip of a video',
     changes: [
       'A note can be about a stretch of a video. Press Clip under the note box, drag the two ends on the timeline, and the clip plays on a loop while you write. Saved clips show as a play button on the note; press it to loop that clip again.',

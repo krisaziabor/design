@@ -6,7 +6,7 @@ import {
 } from "next-sanity/hooks";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from '@/app/components/shell/toast';
 import { disableDraftMode } from "@/app/actions";
 
 export default function DraftModeToast() {
