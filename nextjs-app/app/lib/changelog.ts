@@ -19,6 +19,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'A Colophon page (in the sidebar) says how the library is made: its type, what it’s built with, where Claude comes in, and what inspired it.',
       'Its Design system tab sets out the rules the site follows: color and type tokens for light and dark, shape, motion, the patterns that repeat, the keyboard and how things are written. Point at a motion row to watch its timing.',
       'Copy or Download .md takes the whole design system as Markdown, ready to use in another project.',
+      'Moving around the Colophon is smoother: the tabs stay pinned as you scroll, picking a section glides to it, and a marker beside the list follows the section you’re reading. On a phone the sections are a row of pills. j and k step through sections, and links can open straight to one, like /colophon?tab=design-system#motion.',
     ],
   },
   {
