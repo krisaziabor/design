@@ -20,6 +20,7 @@ const ITEM_FIELDS = `
       "s": [dominant, vibrant, muted, darkVibrant, darkMuted, lightVibrant, lightMuted][population > 0].background
     }.s,
     "picked": comments[].colors[],
+    "noteText": comments[defined(text)].text,
     "noteCount": count(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)])`;
 
 /** Library section: everything not explicitly moved to Resources. */
@@ -113,6 +114,7 @@ function toItem(r: any): LibraryItem {
     colors: [...new Set<string>((r.palette || []).filter((c: unknown) => typeof c === 'string'))],
     picked: [...new Set<string>((r.picked || []).filter((c: unknown) => typeof c === 'string'))],
     noteCount: r.noteCount ?? 0,
+    noteText: (r.noteText || []).filter((t: unknown) => typeof t === 'string' && t.trim()),
     resourceGroup: r.resourceGroup || null,
     dateAdded: r.dateAdded || null,
   };

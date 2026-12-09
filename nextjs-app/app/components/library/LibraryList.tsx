@@ -28,8 +28,11 @@ export default function LibraryList({
   cursorId,
   onOpen,
   onHover,
+  why,
 }: {
   items: LibraryItem[];
+  /** Why each item is here (search results): shown under its title. */
+  why?: Map<string, string>;
   names: Map<string, string>;
   selectedId: string | null;
   cursorId: string | null;
@@ -47,6 +50,7 @@ export default function LibraryList({
           cursor={cursorId === it.id}
           onOpen={onOpen}
           onHover={onHover}
+          why={why?.get(it.id) ?? null}
         />
       ))}
     </ul>
@@ -60,8 +64,10 @@ const Row = memo(function Row({
   cursor,
   onOpen,
   onHover,
+  why,
 }: {
   item: LibraryItem;
+  why: string | null;
   category: string;
   active: boolean;
   cursor: boolean;
@@ -92,7 +98,14 @@ const Row = memo(function Row({
             <img src={item.thumb} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
           )}
         </span>
-        <span className="truncate font-content text-ink">{item.title}</span>
+        <span className="min-w-0">
+          <span className="block truncate font-content text-ink">{item.title}</span>
+          {why && (
+            <span className="block truncate font-content italic text-muted" title={why}>
+              {why}
+            </span>
+          )}
+        </span>
         <span className="hidden md:block truncate text-muted">{category}</span>
         <span className="hidden md:block truncate text-muted">{KIND_LABELS[item.kind]}</span>
         <span className="hidden md:block truncate text-muted">{host ?? item.fileType.toUpperCase()}</span>

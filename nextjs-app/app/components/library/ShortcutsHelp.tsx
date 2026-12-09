@@ -12,6 +12,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ['↵  o', 'Open item'],
       ['esc', 'Close / clear'],
       ['/', 'Search'],
+      ['⌘ ↵', 'Ask Claude (in search)'],
       ['[', 'Sidebar'],
       ['g  l s r d i n c', 'Go to Library, Resources, Research, Dictionary, Ideas, Changelog, Colophon'],
       ['← →', 'Step the recent reel'],

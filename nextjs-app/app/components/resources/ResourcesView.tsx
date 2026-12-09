@@ -69,7 +69,7 @@ export default function ResourcesView({
     return groups
       .map((g) => ({
         ...g,
-        items: g.items.filter((it) => matchesQuery(query, [it.title, it.url, hostOf(it.url), it.caption, it.claudeNote, g.name, ...it.links])),
+        items: g.items.filter((it) => matchesQuery(query, [it.title, it.url, hostOf(it.url), it.caption, it.claudeNote, g.name, ...it.links, ...it.noteText])),
       }))
       .filter((g) => g.items.length);
   }, [groups, query]);

@@ -11,7 +11,8 @@ const OFFSET_Y = 18;
  * A small label that follows the pointer. Position is written straight to the DOM on
  * pointermove (no React state per frame); React only handles show/hide and the text.
  */
-export default function CursorTooltip({ text }: { text: string | null }) {
+export default function CursorTooltip({ text, detail = null }: { text: string | null; detail?: string | null }) {
+  const shown = text || detail;
   const wrapRef = useRef<HTMLDivElement>(null);
   const pos = useRef({ x: -999, y: -999 });
 
@@ -33,21 +34,23 @@ export default function CursorTooltip({ text }: { text: string | null }) {
     window.addEventListener('pointermove', onMove, { passive: true });
     place();
     return () => window.removeEventListener('pointermove', onMove);
-  }, [text]);
+  }, [text, detail]);
 
   return (
     <div ref={wrapRef} className="pointer-events-none fixed left-0 top-0 z-[60]" aria-hidden>
       <AnimatePresence>
-        {text && (
+        {shown && (
           <motion.div
             key="tip"
-            className="max-w-[280px] truncate font-content rounded-box border border-hairline bg-off-white/95 px-2 py-1 text-ink shadow-[0_6px_20px_-8px_rgba(0,0,0,0.2)] backdrop-blur-sm"
+            className="max-w-[280px] font-content rounded-box border border-hairline bg-off-white/95 px-2 py-1 text-ink shadow-[0_6px_20px_-8px_rgba(0,0,0,0.2)] backdrop-blur-sm"
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.08 } }}
             transition={{ duration: DURATION.fast, ease: EASE_OUT }}
           >
-            {text}
+            {text && <p className="truncate">{text}</p>}
+            {/* Why a search result is here: up to three lines. */}
+            {detail && <p className="line-clamp-3 italic text-muted">{detail}</p>}
           </motion.div>
         )}
       </AnimatePresence>

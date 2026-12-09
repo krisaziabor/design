@@ -38,6 +38,7 @@ import SearchField from './SearchField';
 import PillOutline from '@/app/components/shell/PillOutline';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
+import { buildIndexEntry, matchesAll, matchReason, SECTION_LABELS, SECTION_ORDER, type MatchSection, type SearchIndexEntry } from '@/app/lib/search-reasons';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
 // DialKit (and its CSS) only loads when the dials are switched on.
@@ -50,6 +51,12 @@ const REEL_SIZE = 10;
 const GRID_ASPECT = 4 / 3;
 /** After keyboard navigation scrolls the page, ignore the hover events that scrolling causes. */
 const HOVER_AFTER_KEY_MS = 400;
+
+/** Search results under a heading saying why they matched; `why` holds a line per item. */
+type ResultSection = { key: MatchSection | 'claude'; label: string; items: LibraryItem[]; why: Map<string, string> };
+
+/** Claude's picks for one search. */
+type SmartState = { query: string; status: 'loading' | 'done'; picks: { id: string; reason: string }[] | null };
 
 /** URL-backed filters. Type and collection are slugs, so links read well. */
 type Filters = {
@@ -98,6 +105,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
   }, []);
   const deferredQuery = useDeferredValue(query);
+  const [smart, setSmart] = useState<SmartState | null>(null);
+  const smartAbort = useRef<AbortController | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -177,23 +186,16 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const collectionById = useMemo(() => new Map(data.collections.map((c) => [c.id, c])), [data.collections]);
   const typeById = useMemo(() => new Map(data.types.map((t) => [t.id, t])), [data.types]);
 
-  const haystacks = useMemo(() => {
-    const m = new Map<string, string>();
+  const searchIndex = useMemo(() => {
+    const m = new Map<string, SearchIndexEntry>();
     for (const it of data.items) {
-      const parts = [
-        it.title,
-        it.url ?? '',
-        it.creator?.name ?? '',
-        it.creator?.handle ?? '',
-        it.fileType,
-        KIND_LABELS[it.kind],
-        it.typeId ? names.get(it.typeId) ?? '' : '',
-        ...it.collectionIds.map((id) => names.get(id) ?? ''),
-      ];
-      m.set(it.id, parts.join(' ').toLowerCase());
+      m.set(
+        it.id,
+        buildIndexEntry(it, it.typeId ? names.get(it.typeId) ?? null : null, it.collectionIds.map((id) => collectionById.get(id))),
+      );
     }
     return m;
-  }, [data.items, names]);
+  }, [data.items, names, collectionById]);
 
   // Deleted here: hidden at once, before the refreshed data arrives.
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
@@ -217,7 +219,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     return counts;
   }, [baseItems]);
 
-  const visibleItems = useMemo(() => {
+  const { visibleItems, sections, candidates, plainIds, terms } = useMemo(() => {
     const { terms, filters: searchFilters } = parseSearch(deferredQuery);
     const match = (it: LibraryItem, f: SearchFilter) => {
       switch (f.key) {
@@ -248,15 +250,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         }
       }
     };
-    let list = baseItems.filter((it) => {
+    // What the filters allow, before the search words: smart search picks from these.
+    const candidates = baseItems.filter((it) => {
       if (filters.kind && it.kind !== filters.kind) return false;
-      if (!searchFilters.every((f) => match(it, f))) return false;
-      if (terms.length) {
-        const hay = haystacks.get(it.id) ?? '';
-        return terms.every((t) => hay.includes(t));
-      }
-      return true;
+      return searchFilters.every((f) => match(it, f));
     });
+    let list = terms.length ? candidates.filter((it) => matchesAll(searchIndex.get(it.id), terms)) : candidates;
     // Searching by color: closest first.
     const hexes = searchFilters.filter((f) => f.key === 'color').map((f) => normalizeHex(f.value)).filter((h): h is string => Boolean(h));
     if (hexes.length) {
@@ -269,18 +268,90 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       const set = new Set(pinnedIds);
       list = [...pinned, ...list.filter((it) => !set.has(it.id))];
     }
-    return list;
-  }, [baseItems, deferredQuery, filters, haystacks, pinnedIds, collectionById, typeById]);
+    const plainIds = list.map((it) => it.id);
+
+    // Searching for words: group results by where the words were found, and add what
+    // Claude found when it was asked about this same search.
+    const smartPicks = smart && smart.query === deferredQuery.trim() && smart.picks ? smart.picks : [];
+    if (!terms.length && !smartPicks.length) return { visibleItems: list, sections: null, candidates, plainIds, terms };
+    const groups = new Map<MatchSection, { items: LibraryItem[]; why: Map<string, string> }>();
+    for (const it of list) {
+      const { section, why } = matchReason(searchIndex.get(it.id)!, terms);
+      const g = groups.get(section) ?? { items: [] as LibraryItem[], why: new Map<string, string>() };
+      g.items.push(it);
+      if (why) g.why.set(it.id, why);
+      groups.set(section, g);
+    }
+    const sections: ResultSection[] = SECTION_ORDER.filter((k) => groups.has(k)).map((k) => ({
+      key: k,
+      label: SECTION_LABELS[k],
+      ...groups.get(k)!,
+    }));
+    const shown = new Set(plainIds);
+    const allowed = new Set(candidates.map((it) => it.id));
+    const picked = smartPicks.filter((p) => allowed.has(p.id) && !shown.has(p.id) && byId.has(p.id));
+    if (picked.length) {
+      sections.push({
+        key: 'claude',
+        label: 'Claude also found',
+        items: picked.map((p) => byId.get(p.id)!),
+        why: new Map(picked.map((p) => [p.id, p.reason])),
+      });
+    }
+    return { visibleItems: sections.flatMap((s) => s.items), sections, candidates, plainIds, terms };
+  }, [baseItems, deferredQuery, filters, searchIndex, pinnedIds, collectionById, typeById, smart, byId]);
+
+  // ── Smart search ─────────────────────────────────────────
+  const smartForQuery = smart && smart.query === deferredQuery.trim() ? smart : null;
+  const askClaude = useCallback(async () => {
+    const q = deferredQuery.trim();
+    if (!terms.length) return toast('Type what you’re looking for first.');
+    if (smart?.query === q) return;
+    smartAbort.current?.abort();
+    const ctrl = new AbortController();
+    smartAbort.current = ctrl;
+    setSmart({ query: q, status: 'loading', picks: null });
+    try {
+      const res = await fetch('/api/search/smart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: q,
+          // Only what the filters on screen allow; the whole library when there are none.
+          scope: candidates.length === data.items.length ? null : candidates.map((it) => it.id),
+          exclude: plainIds,
+        }),
+        signal: ctrl.signal,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Smart search failed');
+      const picks = (json.picks ?? []) as { id: string; reason: string }[];
+      setSmart({ query: q, status: 'done', picks });
+      if (!picks.length) toast('Claude didn’t find anything more.');
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      setSmart(null);
+      toast(e instanceof Error ? e.message : 'Smart search failed');
+    }
+  }, [deferredQuery, terms, smart, candidates, plainIds, data.items.length]);
+  // A new search drops the last one's request.
+  useEffect(() => {
+    if (smart && smart.query !== deferredQuery.trim() && smart.status === 'loading') {
+      smartAbort.current?.abort();
+      setSmart(null);
+    }
+  }, [deferredQuery, smart]);
 
   // Recent reel: the newest saves (by date, ignoring pins), then everything else as a list.
   const { reelItems, restItems } = useMemo(() => {
-    if (settings.layout !== 'reel') return { reelItems: [] as LibraryItem[], restItems: visibleItems };
+    // Search results read as a list under their headings, not a reel.
+    if (settings.layout !== 'reel' || sections) return { reelItems: [] as LibraryItem[], restItems: visibleItems };
     const reel = [...visibleItems]
       .sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''))
       .slice(0, REEL_SIZE);
     const ids = new Set(reel.map((it) => it.id));
     return { reelItems: reel, restItems: visibleItems.filter((it) => !ids.has(it.id)) };
-  }, [settings.layout, visibleItems]);
+  }, [settings.layout, visibleItems, sections]);
 
   /** Items j/k walk through, in on-screen order. */
   const navItems = settings.layout === 'reel' ? restItems : visibleItems;
@@ -645,8 +716,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
   const showCaption = settings.titles === 'below';
-  const tooltipText =
-    settings.titles === 'tooltip' && hoverId && settings.layout !== 'list' && !paletteOpen ? byId.get(hoverId)?.title ?? null : null;
+  // Why a search result is here (a note's words, Claude's reason): shown on hover, not under the tile.
+  const whyById = useMemo(() => {
+    const m = new Map<string, string>();
+    sections?.forEach((sec) => sec.why.forEach((v, k) => m.set(k, v)));
+    return m;
+  }, [sections]);
+  const tipOn = Boolean(hoverId) && settings.layout !== 'list' && !paletteOpen;
+  const tooltipText = tipOn && settings.titles === 'tooltip' ? byId.get(hoverId!)?.title ?? null : null;
+  const tooltipDetail = tipOn ? whyById.get(hoverId!) ?? null : null;
 
   // ── Detail view ──────────────────────────────────────────
   const previewIndex = previewId ? visibleItems.findIndex((it) => it.id === previewId) : -1;
@@ -666,15 +744,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   );
 
   // The uniform grid's tile width, so tiles can ask for an image that size.
-  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
   const [gridWidth, setGridWidth] = useState(0);
   useEffect(() => {
-    const el = gridRef.current;
-    if (!el) return;
+    if (!gridEl) return;
     const ro = new ResizeObserver(([entry]) => setGridWidth(entry.contentRect.width));
-    ro.observe(el);
+    ro.observe(gridEl);
     return () => ro.disconnect();
-  }, [settings.layout]);
+  }, [gridEl]);
   const gridCols = settings.columns || Math.max(1, Math.floor((gridWidth + settings.gap) / (settings.columnWidth + settings.gap)));
   const gridTileWidth = gridWidth ? (gridWidth - settings.gap * (gridCols - 1)) / gridCols : undefined;
 
@@ -694,6 +771,51 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       onHover={onHover}
     />
   );
+
+  /** Items in the chosen layout. Why each is here shows on hover, or under the title in a list. */
+  const renderItems = (items: LibraryItem[], offset: number, first: boolean, why?: Map<string, string>) => {
+    if (settings.layout === 'masonry') {
+      return (
+        <MasonryGrid
+          items={items}
+          minColumnWidth={settings.columnWidth}
+          columns={settings.columns}
+          gap={settings.gap}
+          captionPx={showCaption ? CAPTION_PX : 0}
+          renderItem={(it, i, colWidth) => renderTile(it, offset + i, undefined, colWidth)}
+        />
+      );
+    }
+    if (settings.layout === 'grid') {
+      return (
+        <div
+          ref={first ? setGridEl : undefined}
+          className="grid"
+          style={{
+            gridTemplateColumns: settings.columns
+              ? `repeat(${settings.columns}, minmax(0, 1fr))`
+              : `repeat(auto-fill, minmax(${settings.columnWidth}px, 1fr))`,
+            gap: settings.gap,
+          }}
+        >
+          {items.map((it, i) => (
+            <React.Fragment key={it.id}>{renderTile(it, offset + i, GRID_ASPECT, gridTileWidth)}</React.Fragment>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <LibraryList
+        items={items}
+        names={names}
+        selectedId={previewId}
+        cursorId={cursorId}
+        onOpen={openPreview}
+        onHover={onHover}
+        why={why}
+      />
+    );
+  };
 
   const tileVars = {
     '--tile-radius': `${settings.radius}px`,
@@ -736,7 +858,25 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             >
               <SidebarIcon />
             </button>
-            <SearchField value={query} onChange={setQuery} inputRef={searchRef} data={data} />
+            <SearchField value={query} onChange={setQuery} inputRef={searchRef} data={data} onAsk={askClaude} />
+            {terms.length > 0 && (!smartForQuery || smartForQuery.status === 'loading') && (
+              <button
+                type="button"
+                onClick={askClaude}
+                disabled={smartForQuery?.status === 'loading'}
+                className="shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-box border border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16] disabled:hover:text-muted disabled:hover:border-black/[0.08] transition-colors duration-150 ease-out"
+                title="Claude looks for what you mean, not just these words  ⌘↵"
+              >
+                {smartForQuery?.status === 'loading' ? (
+                  <>
+                    <span className="h-[7px] w-[7px] rounded-full bg-muted motion-safe:animate-pulse" aria-hidden />
+                    Looking
+                  </>
+                ) : (
+                  'Ask Claude'
+                )}
+              </button>
+            )}
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
@@ -828,7 +968,22 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         <div className="px-4 md:px-6 pt-2 pb-16">
           {visibleItems.length === 0 ? (
             <div className="py-24 text-center text-muted">
-              Nothing here{query ? <> for “{query}”</> : null}.
+              <p>Nothing here{query ? <> for “{query}”</> : null}.</p>
+              {terms.length > 0 &&
+                (smartForQuery?.status === 'loading' ? (
+                  <SmartLooking className="mt-4 justify-center" />
+                ) : smartForQuery ? (
+                  <p className="mt-2">Claude didn’t find anything either.</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={askClaude}
+                    className="mt-4 h-7 px-2.5 rounded-box border border-black/[0.08] text-ink hover:border-black/[0.16] transition-colors duration-150 ease-out"
+                    title="Ask Claude  ⌘↵"
+                  >
+                    Ask Claude to look
+                  </button>
+                ))}
             </div>
           ) : (
             <motion.div
@@ -839,65 +994,47 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               // One column reads as a feed: keep it to a comfortable width.
               className={settings.columns === 1 ? 'mx-auto max-w-[1040px]' : undefined}
             >
-              {settings.layout === 'masonry' && (
-                <MasonryGrid
-                  items={visibleItems}
-                  minColumnWidth={settings.columnWidth}
-                  columns={settings.columns}
-                  gap={settings.gap}
-                  captionPx={showCaption ? CAPTION_PX : 0}
-                  renderItem={(it, i, colWidth) => renderTile(it, i, undefined, colWidth)}
-                />
-              )}
-
-              {settings.layout === 'grid' && (
-                <div
-                  ref={gridRef}
-                  className="grid"
-                  style={{
-                    gridTemplateColumns: settings.columns
-                      ? `repeat(${settings.columns}, minmax(0, 1fr))`
-                      : `repeat(auto-fill, minmax(${settings.columnWidth}px, 1fr))`,
-                    gap: settings.gap,
-                  }}
-                >
-                  {visibleItems.map((it, i) => (
-                    <React.Fragment key={it.id}>{renderTile(it, i, GRID_ASPECT, gridTileWidth)}</React.Fragment>
-                  ))}
-                </div>
-              )}
-
-              {settings.layout === 'list' && (
-                <LibraryList
-                  items={visibleItems}
-                  names={names}
-                  selectedId={previewId}
-                  cursorId={cursorId}
-                  onOpen={openPreview}
-                  onHover={onHover}
-                />
-              )}
-
-              {settings.layout === 'reel' && (
+              {sections ? (
                 <>
-                  <RecentReel
-                    items={reelItems}
-                    names={names}
-                    seconds={settings.reelSeconds}
-                    keyboardActive={!previewId && !paletteOpen && !helpOpen}
-                    onOpen={openPreview}
-                  />
-                  {restItems.length > 0 && (
+                  {sections.map((sec, si) => {
+                    const offset = sections.slice(0, si).reduce((n, x) => n + x.items.length, 0);
+                    return (
+                      <section key={sec.key} className={si > 0 ? 'mt-10' : undefined} aria-label={sec.label}>
+                        <h2 className="mb-3 flex items-baseline gap-2 font-content italic text-muted">
+                          {sec.label}
+                          <span className="not-italic font-sans tabular-nums text-muted/70">{sec.items.length}</span>
+                        </h2>
+                        {renderItems(sec.items, offset, si === 0, sec.why.size > 0 ? sec.why : undefined)}
+                      </section>
+                    );
+                  })}
+                  {smartForQuery?.status === 'loading' && <SmartLooking className={sections.length ? 'mt-10' : undefined} />}
+                </>
+              ) : (
+                <>
+                  {settings.layout !== 'reel' && renderItems(visibleItems, 0, true)}
+                  {settings.layout === 'reel' && (
                     <>
-                      <p className="mb-2 font-content italic text-muted">Earlier</p>
-                      <LibraryList
-                        items={restItems}
+                      <RecentReel
+                        items={reelItems}
                         names={names}
-                        selectedId={previewId}
-                        cursorId={cursorId}
+                        seconds={settings.reelSeconds}
+                        keyboardActive={!previewId && !paletteOpen && !helpOpen}
                         onOpen={openPreview}
-                        onHover={onHover}
                       />
+                      {restItems.length > 0 && (
+                        <>
+                          <p className="mb-2 font-content italic text-muted">Earlier</p>
+                          <LibraryList
+                            items={restItems}
+                            names={names}
+                            selectedId={previewId}
+                            cursorId={cursorId}
+                            onOpen={openPreview}
+                            onHover={onHover}
+                          />
+                        </>
+                      )}
                     </>
                   )}
                 </>
@@ -943,7 +1080,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         )}
       </ElementDetail>
 
-      <CursorTooltip text={tooltipText} />
+      <CursorTooltip text={tooltipText} detail={tooltipDetail} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} searchOnly={['Items']} />
       <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <DefinitionCard
@@ -1066,3 +1203,12 @@ function Chip({
   );
 }
 
+/** Where Claude's picks will appear, while it looks. */
+function SmartLooking({ className = '' }: { className?: string }) {
+  return (
+    <p className={`flex items-center gap-2 font-content italic text-muted ${className}`} role="status">
+      <span className="h-[7px] w-[7px] rounded-full bg-muted motion-safe:animate-pulse" aria-hidden />
+      Claude is looking through your library…
+    </p>
+  );
+}

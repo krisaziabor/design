@@ -14,6 +14,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-09',
+    title: 'Search that reads your notes, and asks Claude',
+    changes: [
+      'Library search now looks through your notes, the caption, Claude’s filing note and an item’s extra links, as well as its title, filing, maker and source. Resources search reads notes too.',
+      'Results come in sections that say why each one is there: In the title, In your notes, In a project, In its Type or a collection, By who made it, In the details. Point at a result found in a note or in the details to see the words it matched, in the label beside the pointer (in List view they sit under the title).',
+      'When plain search isn’t enough, press Ask Claude beside the search field (or ⌘↵). Claude reads your library’s titles, notes and filing and adds what fits the idea of your search under “Claude also found”. Point at one to see why Claude picked it. It stays within the filters you have on, and leaves out what the search already shows. It reads words only, not the pictures, and takes a few seconds.',
+    ],
+  },
+  {
+    date: '2026-12-09',
     title: 'Getting around, finding things, and more links',
     changes: [
       'Press g, then a letter, to go to a page from anywhere: l Library, s Resources, r Research, d Dictionary, i Ideas, n Changelog, c Colophon. A small card lists them while it waits for the letter.',

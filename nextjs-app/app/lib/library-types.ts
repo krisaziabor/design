@@ -35,6 +35,8 @@ export type LibraryItem = {
   picked: string[];
   /** How many notes it has, so the panel can hold their place while they load. */
   noteCount: number;
+  /** The words of its notes, for search. */
+  noteText: string[];
   /** Resources page group, for items in the Resources section. */
   resourceGroup: string | null;
   dateAdded: string | null;

@@ -118,11 +118,14 @@ export default function SearchField({
   onChange,
   inputRef,
   data,
+  onAsk,
 }: {
   value: string;
   onChange: (v: string) => void;
   inputRef: React.RefObject<HTMLInputElement>;
   data: LibraryData;
+  /** ⌘↵: ask Claude (smart search). */
+  onAsk?: () => void;
 }) {
   const values = useValues(data);
   const [focused, setFocused] = useState(false);
@@ -192,6 +195,13 @@ export default function SearchField({
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && onAsk) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDismissed(true);
+      onAsk();
+      return;
+    }
     if (!open) return;
     if (!suggestions.length) {
       if (e.key === 'Escape') {
