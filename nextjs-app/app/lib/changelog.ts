@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'An idea doesn’t have to be about the page you’re on: × on the page card in the idea card leaves it off, and “+ Save with…” puts it back.',
       'On the Colophon, opening the Design system starts the section marker at the top, and the marker lines up with the section it’s on.',
       'Search by when things were saved: added:12-08-2026 for a day, added:12-2026 for a month, added:2025 for a year, or a range like added:10-2026..12-2026 (leave either end open for “since” or “through”). Typing added: shows the format filling in as you go, what it understood with how many items match, and quick picks like This month and Last 7 days.',
+      'The old font choices are gone from ⌘K, the f shortcut and the layout dials: the library always uses Die Grotesk for the interface and Lector for what you saved. The check beside the current setting in ⌘K is now the same drawn check as the ··· menus.',
       'A website link now shows its screenshot with the site and “Open site ↗” in the bottom-left corner, and the whole picture opens the site. Pointing at it softens the screenshot so the way in comes forward. Posts from X, Are.na, Vimeo and the like still show their media as before.',
     ],
   },

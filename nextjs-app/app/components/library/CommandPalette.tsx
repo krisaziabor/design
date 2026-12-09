@@ -164,8 +164,13 @@ export default function CommandPalette({
                         isActive ? 'bg-black/[0.05]' : ''
                       }`}
                     >
-                      <span className="w-3 shrink-0 text-ink/70" aria-hidden>
-                        {cmd.checked ? '✓' : ''}
+                      <span className="flex w-3 shrink-0 justify-center text-ink" aria-hidden>
+                        {cmd.checked && (
+                          // The same drawn check as the ··· menus: the type has no ✓ of its own.
+                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                            <path d="M2.5 6.2 5 8.5l4.5-5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
                       </span>
                       <span className={`min-w-0 flex-1 truncate ${cmd.content ? 'font-content' : ''}`}>{cmd.label}</span>
                       {cmd.hint && <span className="shrink-0 tabular-nums text-muted">{cmd.hint}</span>}

@@ -1,26 +1,24 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_FONT, FONT_VERSION, SETTINGS_KEY } from './library-settings-boot';
+/** Where the library's view settings live in localStorage. */
+export const SETTINGS_KEY = 'library:settings';
 
 /**
- * View settings for the library: layout experiments, type, titles.
+ * View settings for the library: layout, titles, tile sizing.
  * Persisted in localStorage so they survive reloads; changed from the DialKit panel,
  * the ⌘K palette or single-key shortcuts. One store so all three stay in sync.
  */
 
 export const LAYOUTS = ['masonry', 'grid', 'list', 'reel'] as const;
 export const TITLE_MODES = ['hidden', 'tooltip', 'below'] as const;
-export const FONTS = ['serif', 'sans', 'hybrid'] as const;
 
 export type Layout = (typeof LAYOUTS)[number];
 export type TitleMode = (typeof TITLE_MODES)[number];
-export type FontMode = (typeof FONTS)[number];
 
 export type LibrarySettings = {
   layout: Layout;
   titles: TitleMode;
-  font: FontMode;
   /** Minimum column width for masonry and grid, px. */
   columnWidth: number;
   /** A fixed number of columns (1–3, from the number keys); 0 fits as many as columnWidth allows. */
@@ -38,7 +36,6 @@ export type LibrarySettings = {
 export const DEFAULT_SETTINGS: LibrarySettings = {
   layout: 'masonry',
   titles: 'hidden',
-  font: DEFAULT_FONT,
   columnWidth: 220,
   columns: 0,
   gap: 12,
@@ -49,12 +46,9 @@ export const DEFAULT_SETTINGS: LibrarySettings = {
   dials: true,
 };
 
-export { SETTINGS_KEY };
-
 export const LABELS = {
   layout: { masonry: 'Masonry', grid: 'Grid', list: 'List', reel: 'Recent reel' },
   titles: { hidden: 'Hidden', tooltip: 'Cursor tooltip', below: 'Below tiles' },
-  font: { serif: 'Lector', sans: 'Die Grotesk', hybrid: 'Hybrid' },
 } as const;
 
 let current: LibrarySettings = DEFAULT_SETTINGS;
@@ -70,8 +64,6 @@ function sanitize(raw: unknown): LibrarySettings {
   return {
     layout: pick(LAYOUTS, v.layout, d.layout),
     titles: pick(TITLE_MODES, v.titles, d.titles),
-    // A font saved before the current default was introduced is dropped once.
-    font: (v as { fontV?: unknown }).fontV === FONT_VERSION ? pick(FONTS, v.font, d.font) : d.font,
     columnWidth: num(v.columnWidth, d.columnWidth, 120, 480),
     columns: num(v.columns, d.columns, 0, 3),
     gap: num(v.gap, d.gap, 0, 40),
@@ -92,11 +84,6 @@ function load() {
   }
 }
 
-function applyToDocument(s: LibrarySettings) {
-  if (typeof document === 'undefined') return;
-  document.documentElement.dataset.font = s.font;
-}
-
 export function getSettings(): LibrarySettings {
   load();
   return current;
@@ -108,14 +95,13 @@ export function setSettings(patch: Partial<LibrarySettings>) {
   if ((Object.keys(next) as (keyof LibrarySettings)[]).every((k) => next[k] === current[k])) return;
   current = next;
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...current, fontV: FONT_VERSION }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(current));
   } catch {}
-  applyToDocument(current);
   listeners.forEach((l) => l());
 }
 
-export function cycleSetting<K extends 'layout' | 'titles' | 'font'>(key: K) {
-  const lists = { layout: LAYOUTS, titles: TITLE_MODES, font: FONTS } as const;
+export function cycleSetting<K extends 'layout' | 'titles'>(key: K) {
+  const lists = { layout: LAYOUTS, titles: TITLE_MODES } as const;
   const list = lists[key] as readonly string[];
   const s = getSettings();
   const next = list[(list.indexOf(s[key]) + 1) % list.length];
@@ -130,7 +116,6 @@ function subscribe(l: () => void) {
     if (e.key !== SETTINGS_KEY) return;
     loaded = false;
     load();
-    applyToDocument(current);
     l();
   };
   window.addEventListener('storage', onStorage);

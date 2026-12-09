@@ -61,22 +61,13 @@ html.dark {
 }
 
 /*
- * Font modes (DialKit / ⌘K → Font). --font-serif is the interface font everything
- * inherits; --font-content is for what you saved (titles, descriptions) and section labels.
- *   serif:  Lector everywhere
- *   sans:   Die Grotesk everywhere
- *   hybrid: Die Grotesk for the interface, Lector for content and italic section labels
+ * Type: Die Grotesk for the interface (--font-serif, the name everything inherits, is
+ * historical) and Lector FSL for content (--font-content): item titles, notes, idea text,
+ * anything Claude wrote, and italic section labels.
  */
 :root {
   --font-lector: "Lector FSL", Georgia, serif;
   --font-sans-face: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
-  --font-content: var(--font-lector);
-}
-html[data-font="sans"] {
-  --font-serif: var(--font-sans-face);
-  --font-content: var(--font-sans-face);
-}
-html[data-font="hybrid"] {
   --font-serif: var(--font-sans-face);
   --font-content: var(--font-lector);
 }

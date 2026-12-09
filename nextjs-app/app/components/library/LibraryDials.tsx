@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { DialRoot, DialStore, useDialKit } from 'dialkit';
 import 'dialkit/styles.css';
 import {
-  FONTS,
   LABELS,
   LAYOUTS,
   TITLE_MODES,
@@ -30,7 +29,6 @@ export default function LibraryDials() {
     const s = getSettings();
     return {
       layout: { type: 'select' as const, options: opts(LAYOUTS, LABELS.layout), default: s.layout },
-      font: { type: 'select' as const, options: opts(FONTS, LABELS.font), default: s.font },
       titles: { type: 'select' as const, options: opts(TITLE_MODES, LABELS.titles), default: s.titles },
       tiles: {
         columnWidth: [s.columnWidth, 120, 480, 10] as [number, number, number, number],
@@ -50,7 +48,6 @@ export default function LibraryDials() {
       if (action === 'reset') {
         setSettings({
           layout: 'masonry',
-          font: 'hybrid',
           titles: 'hidden',
           columnWidth: 220,
           gap: 12,
@@ -63,13 +60,12 @@ export default function LibraryDials() {
   });
 
   // Dials → store.
-  const { layout, font, titles } = values;
+  const { layout, titles } = values;
   const { columnWidth, gap, radius, border } = values.tiles;
   const { reelSeconds } = values.reel;
   useEffect(() => {
     setSettings({
       layout,
-      font,
       titles,
       columnWidth,
       gap,
@@ -77,7 +73,7 @@ export default function LibraryDials() {
       border,
       reelSeconds,
     } as Partial<LibrarySettings>);
-  }, [layout, font, titles, columnWidth, gap, radius, border, reelSeconds]);
+  }, [layout, titles, columnWidth, gap, radius, border, reelSeconds]);
 
   // Store → dials (⌘K or a shortcut changed something while the panel is open).
   const settings = useLibrarySettings();
@@ -86,7 +82,6 @@ export default function LibraryDials() {
     if (!panel) return;
     const want: Record<string, string | number> = {
       layout: settings.layout,
-      font: settings.font,
       titles: settings.titles,
       'tiles.columnWidth': settings.columnWidth,
       'tiles.gap': settings.gap,

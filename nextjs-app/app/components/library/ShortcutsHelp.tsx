@@ -46,7 +46,6 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ['⇧D', 'Dark or light mode'],
       ['i', 'Leave an idea'],
       ['t', 'Cycle titles'],
-      ['f', 'Cycle font'],
       ...(process.env.NODE_ENV === 'development' ? ([['.', 'Layout dials']] as [string, string][]) : []),
       ['?', 'This list'],
     ],

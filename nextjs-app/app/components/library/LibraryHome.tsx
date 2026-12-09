@@ -10,7 +10,6 @@ import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/ap
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import {
-  FONTS,
   LABELS,
   LAYOUTS,
   TITLE_MODES,
@@ -446,9 +445,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       case 't':
         toast(`Titles: ${LABELS.titles[cycleSetting('titles')]}`);
         break;
-      case 'f':
-        toast(`Font: ${LABELS.font[cycleSetting('font')]}`);
-        break;
       case '.':
         if (!DEV) return;
         setSettings({ dials: !settings.dials });
@@ -575,9 +571,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     );
     TITLE_MODES.forEach((m) =>
       out.push({ id: `titles-${m}`, group: 'View', label: `Titles: ${LABELS.titles[m]}`, keywords: 'names hover tooltip captions', checked: settings.titles === m, run: () => setSettings({ titles: m }) }),
-    );
-    FONTS.forEach((f) =>
-      out.push({ id: `font-${f}`, group: 'View', label: `Font: ${LABELS.font[f]}`, keywords: 'type typeface serif sans', checked: settings.font === f, run: () => setSettings({ font: f }) }),
     );
     out.push(
       ...(DEV ? [{ id: 'dials', group: 'View', label: settings.dials ? 'Hide layout dials' : 'Show layout dials', keywords: 'dialkit tune', hint: '.', run: () => setSettings({ dials: !settings.dials }) }] : []),
