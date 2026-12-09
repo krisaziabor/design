@@ -5,7 +5,20 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { ItemKind, LibraryData } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
-import { COLOR_MATCH, SEARCH_KEYS, colorScore, filterToken, norm, tokenAt, type SearchKey } from '@/app/lib/search-query';
+import {
+  COLOR_MATCH,
+  SEARCH_KEYS,
+  colorScore,
+  dateTemplate,
+  filterToken,
+  formatDay,
+  formatMonth,
+  inRange,
+  norm,
+  parseDateRange,
+  tokenAt,
+  type SearchKey,
+} from '@/app/lib/search-query';
 import { colorDistance, isLight, normalizeHex } from '@/app/lib/color';
 import { hostOf } from './LibraryList';
 
@@ -50,8 +63,50 @@ function useValues(data: LibraryData): Record<SearchKey, Value[]> {
       by: [...creators].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
       site: [...sites].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
       color: colors.map((c) => ({ value: c, label: picked.has(c) ? `${c} · from your notes` : c, count: matching(c), swatch: c })),
+      added: datePresets(data),
     };
   }, [data]);
+}
+
+/** Quick picks for `added:`, worked out from today. */
+function datePresets(data: LibraryData): Value[] {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const presets = [
+    { label: 'Today', value: formatDay(now) },
+    { label: 'Last 7 days', value: `${formatDay(new Date(y, m, now.getDate() - 6))}..${formatDay(now)}` },
+    { label: 'This month', value: formatMonth(now) },
+    { label: 'Last month', value: formatMonth(new Date(y, m - 1, 1)) },
+    { label: 'Last 3 months', value: `${formatMonth(new Date(y, m - 2, 1))}..${formatMonth(now)}` },
+    { label: 'This year', value: String(y) },
+  ];
+  return presets.map((p) => {
+    const range = parseDateRange(p.value)!;
+    return { value: p.value, label: p.label, count: data.items.filter((it) => inRange(it.dateAdded, range)).length };
+  });
+}
+
+/** Under `added:`: the format, filled in with what's typed so far, so the shape is always in view. */
+function DateGuide({ value, range }: { value: string; range: ReturnType<typeof parseDateRange> }) {
+  const t = dateTemplate(value);
+  return (
+    <li className="flex flex-col gap-0.5 px-2 pb-1.5 pt-0.5" aria-hidden>
+      <span className="font-content italic text-muted">When it was saved</span>
+      <span className="flex items-baseline gap-2">
+        <span className="font-mono text-[12.5px] tracking-[0.02em]">
+          {value.includes('..') || / to /i.test(value) ? <span className="text-ink">{value.slice(0, value.length - t.typed.length)}</span> : null}
+          <span className="text-ink">{t.typed}</span>
+          <span className="text-muted/70">{t.rest}</span>
+        </span>
+        <span className="ml-auto shrink-0 text-muted">{range ? range.label : t.typed && !t.rest ? 'Not a date' : t.looksMonth ? 'a month' : t.typed ? 'a day' : ''}</span>
+      </span>
+      <span className="text-muted">
+        Or <span className="whitespace-nowrap font-mono text-[12.5px]">{t.looksMonth ? 'MM-DD-YYYY' : 'MM-YYYY'}</span> for{' '}
+        {t.looksMonth ? 'a day' : 'a month'}. A range: <span className="whitespace-nowrap font-mono text-[12.5px]">10-2026..12-2026</span>
+      </span>
+    </li>
+  );
 }
 
 /**
@@ -77,6 +132,20 @@ export default function SearchField({
 
   const token = tokenAt(value, Math.min(caret, value.length));
   const suggestions = useMemo<Suggestion[]>(() => {
+    if (token.key === 'added') {
+      const typed = token.value.trim();
+      const range = typed ? parseDateRange(typed) : null;
+      const rows: Suggestion[] = [];
+      if (range) {
+        const count = data.items.filter((it) => inRange(it.dateAdded, range)).length;
+        rows.push({ id: `added:${typed}`, label: range.label, detail: count.toLocaleString(), insert: `${filterToken('added', typed)} `, opensValues: false });
+      }
+      for (const p of values.added) {
+        if (typed && (!p.value.startsWith(typed) || p.value === typed)) continue;
+        rows.push({ id: `added:${p.value}`, label: p.label, detail: p.count.toLocaleString(), insert: `${filterToken('added', p.value)} `, opensValues: false });
+      }
+      return rows.slice(0, MAX_ROWS);
+    }
     if (token.key) {
       const v = norm(token.value);
       const list = values[token.key].filter((x) => !v || norm(x.label).includes(v) || norm(x.value).includes(v));
@@ -99,9 +168,10 @@ export default function SearchField({
     return SEARCH_KEYS.filter(({ key, aliases }) => !t || key.startsWith(t) || aliases.some((a) => a.startsWith(t) && a.length > 1)).map(
       ({ key, hint }) => ({ id: key, label: `${key}:`, detail: hint, insert: `${key}:`, opensValues: true }),
     );
-  }, [token.key, token.value, token.text, values, value]);
+  }, [token.key, token.value, token.text, values, value, data.items]);
 
-  const open = focused && !dismissed && suggestions.length > 0;
+  // Under added:, the format guide shows even when nothing matches yet.
+  const open = focused && !dismissed && (suggestions.length > 0 || token.key === 'added');
   const activeIndex = Math.min(active, suggestions.length - 1);
 
   const sync = (el: HTMLInputElement) => setCaret(el.selectionStart ?? el.value.length);
@@ -123,6 +193,14 @@ export default function SearchField({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return;
+    if (!suggestions.length) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDismissed(true);
+      }
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       e.stopPropagation();
@@ -183,10 +261,14 @@ export default function SearchField({
             className="absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,calc(100vw-2rem))] rounded-[10px] border border-black/[0.08] bg-surface p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.18)]"
             onMouseDown={(e) => e.preventDefault()}
           >
-            {token.key && (
-              <li className="px-2 pb-1 pt-0.5 font-content italic text-muted" aria-hidden>
-                {SEARCH_KEYS.find((k) => k.key === token.key)?.hint}
-              </li>
+            {token.key === 'added' ? (
+              <DateGuide value={token.value} range={token.value.trim() ? parseDateRange(token.value) : null} />
+            ) : (
+              token.key && (
+                <li className="px-2 pb-1 pt-0.5 font-content italic text-muted" aria-hidden>
+                  {SEARCH_KEYS.find((k) => k.key === token.key)?.hint}
+                </li>
+              )
             )}
             {suggestions.map((s, i) => (
               <li

@@ -36,7 +36,7 @@ import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
 import SearchField from './SearchField';
-import { COLOR_MATCH, colorScore, matchesName, parseSearch, type SearchFilter } from '@/app/lib/search-query';
+import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
 
@@ -240,6 +240,11 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         case 'color': {
           const hex = normalizeHex(f.value);
           return hex ? colorScore(it, hex) < COLOR_MATCH : false;
+        }
+        case 'added': {
+          // Half-typed dates don't filter yet; the suggestions show what's expected.
+          const range = parseDateRange(f.value);
+          return range ? inRange(it.dateAdded, range) : true;
         }
       }
     };
