@@ -19,3 +19,7 @@ When work starts on one, move it to In progress with `node nextjs-app/scripts/id
 ## Schema changes
 
 Changes under `studio/src/schemaTypes` need `cd studio && npm run deploy` to show in Studio. The site reads and writes new fields without it.
+
+## Design system
+
+The rules the site follows (tokens, type, motion, patterns, keys, writing) live in `nextjs-app/app/lib/design-system.ts`, shown at `/colophon?tab=design-system` and exported from there as Markdown. When a change alters one of those rules, update that file in the same commit.

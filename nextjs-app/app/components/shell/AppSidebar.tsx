@@ -15,6 +15,7 @@ const PAGES = [
   { href: '/dictionary', label: 'Dictionary' },
   { href: '/ideas', label: 'Ideas' },
   { href: '/changelog', label: 'Changelog' },
+  { href: '/colophon', label: 'Colophon' },
 ];
 
 /**

@@ -34,6 +34,7 @@ const PAGES: Record<string, string> = {
   '/dictionary': 'Dictionary',
   '/resources': 'Resources',
   '/changelog': 'Changelog',
+  '/colophon': 'Colophon',
 };
 
 /** “Library”, “Research”, “Item page”… for a saved page path. */

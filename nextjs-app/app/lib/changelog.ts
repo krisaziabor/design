@@ -14,6 +14,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    title: 'A colophon, with the design system',
+    changes: [
+      'A Colophon page (in the sidebar) says how the library is made: its type, what it’s built with, where Claude comes in, and what inspired it.',
+      'Its Design system tab sets out the rules the site follows: color and type tokens for light and dark, shape, motion, the patterns that repeat, the keyboard and how things are written. Point at a motion row to watch its timing.',
+      'Copy or Download .md takes the whole design system as Markdown, ready to use in another project.',
+    ],
+  },
+  {
+    date: '2026-12-08',
     title: 'Messages in the library’s own style',
     changes: [
       'Messages like “Image copied” have their own look: one small pill in the page’s opposite color at the bottom of the screen (the top, on a phone) with a colored dot for done, failed or working. A new message takes the place of the last instead of piling up, and “Copying image…” turns into the result in place. Point at it to keep it, click or swipe to dismiss.',
