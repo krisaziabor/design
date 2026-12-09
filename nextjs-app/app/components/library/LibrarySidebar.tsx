@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { LibraryData } from '@/app/lib/library-types';
+import type { SavedSearch } from '@/app/lib/saved-searches';
 import AppSidebar, { SidebarItem as Item, SidebarSection as Section } from '@/app/components/shell/AppSidebar';
 import type { HoverTarget, useDefinitionHover } from './DefinitionCard';
 
@@ -19,6 +20,10 @@ export default function LibrarySidebar({
   onSelectType,
   onSelectCollection,
   onOpenDictionary,
+  savedSearches,
+  activeSavedKey,
+  onOpenSaved,
+  onRemoveSaved,
 }: {
   open: boolean;
   onClose: () => void;
@@ -28,6 +33,10 @@ export default function LibrarySidebar({
   onSelectType: (slug: string | null) => void;
   onSelectCollection: (slug: string | null) => void;
   onOpenDictionary: () => void;
+  savedSearches: SavedSearch[];
+  activeSavedKey: string | null;
+  onOpenSaved: (s: SavedSearch) => void;
+  onRemoveSaved: (s: SavedSearch) => void;
 }) {
   const themes = data.collections.filter((c) => c.kind === 'theme' && c.count > 0);
   const projects = data.collections.filter((c) => c.kind === 'project' && c.count > 0);
@@ -40,6 +49,30 @@ export default function LibrarySidebar({
 
   return (
     <AppSidebar open={open} onClose={onClose}>
+      {savedSearches.length > 0 && (
+        <Section title="Saved searches">
+          {savedSearches.map((s) => (
+            <Item
+              key={s.key}
+              label={s.name}
+              active={activeSavedKey === s.key}
+              onClick={() => onOpenSaved(s)}
+              aside={
+                <button
+                  type="button"
+                  onClick={() => onRemoveSaved(s)}
+                  className="flex h-5 w-5 items-center justify-center rounded-box text-muted transition-opacity duration-150 ease-out hover:text-ink can-hover:opacity-0 can-hover:group-hover:opacity-100 focus-visible:opacity-100"
+                  aria-label={`Remove saved search “${s.name}”`}
+                  title="Remove"
+                >
+                  ×
+                </button>
+              }
+            />
+          ))}
+        </Section>
+      )}
+
       <Section
         title="Types"
         action={

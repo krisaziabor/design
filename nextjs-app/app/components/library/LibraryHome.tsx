@@ -20,6 +20,8 @@ import {
 import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
 import ElementView, { NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/components/element/ElementView';
 import { MAX_PINS, usePins } from '@/app/lib/use-pins';
+import { useSavedSearches } from '@/app/lib/use-saved-searches';
+import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
@@ -173,6 +175,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   // ── Pins ─────────────────────────────────────────────────
   const { pinnedIds, togglePin } = usePins();
+  const saved = useSavedSearches();
 
   // ── Lookups + search index ───────────────────────────────
   const names = useMemo(() => {
@@ -341,6 +344,56 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       setSmart(null);
     }
   }, [deferredQuery, smart]);
+
+  // ── Saved searches ───────────────────────────────────────
+  const currentSearch = useMemo(
+    () => ({ query: query.trim(), type: filters.type, collection: filters.collection, kind: filters.kind }),
+    [query, filters.type, filters.collection, filters.kind],
+  );
+  const savedMatch = saved.searches.find((s) => sameSearch(s, currentSearch)) ?? null;
+
+  const saveSearch = useCallback(() => {
+    if (!currentSearch.query) return toast('Type a search first.');
+    const extra = [
+      activeType?.name,
+      activeCollection?.name.replace(' (project)', ''),
+      currentSearch.kind ? KIND_LABELS[currentSearch.kind] : null,
+    ].filter(Boolean);
+    const picks = smart && smart.query === currentSearch.query && smart.picks ? smart.picks : [];
+    const s: SavedSearch = {
+      key: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      name: [currentSearch.query, ...extra].join(' · ').slice(0, 80),
+      ...currentSearch,
+      picks,
+      savedAt: new Date().toISOString(),
+    };
+    saved.save(s).then((ok) => ok && toast(`Saved “${s.name}”`, { description: 'It’s in the sidebar and ⌘K.' }));
+  }, [currentSearch, activeType, activeCollection, smart, saved]);
+
+  const removeSearch = useCallback(
+    (s: SavedSearch) => {
+      saved.remove(s.key).then((ok) => ok && toast(`Removed “${s.name}”`, { action: { label: 'Undo', onClick: () => saved.save(s) } }));
+    },
+    [saved],
+  );
+
+  const openSearch = useCallback(
+    (s: SavedSearch) => {
+      setQuery(s.query);
+      setParams({ type: s.type, collection: s.collection, kind: s.kind, preview: null });
+      smartAbort.current?.abort();
+      setSmart(s.picks.length ? { query: s.query.trim(), status: 'done', picks: s.picks } : null);
+      document.getElementById('library-scroll')?.scrollTo({ top: 0 });
+    },
+    [setParams],
+  );
+
+  // Claude's picks for a saved search are kept with it, so they come back next time.
+  useEffect(() => {
+    if (!smart || smart.status !== 'done' || !smart.picks || smart.query !== currentSearch.query) return;
+    if (!savedMatch || JSON.stringify(savedMatch.picks) === JSON.stringify(smart.picks)) return;
+    saved.save({ ...savedMatch, picks: smart.picks });
+  }, [smart, savedMatch, currentSearch.query, saved]);
 
   // Recent reel: the newest saves (by date, ignoring pins), then everything else as a list.
   const { reelItems, restItems } = useMemo(() => {
@@ -666,6 +719,10 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
+    if (query.trim() && !savedMatch) out.push({ id: 'save-search', group: 'Library', label: 'Save this search', keywords: 'keep bookmark', run: saveSearch });
+    saved.searches.forEach((s) =>
+      out.push({ id: `saved-${s.key}`, group: 'Saved searches', label: s.name, keywords: `saved search ${s.query}`, checked: savedMatch?.key === s.key, run: () => openSearch(s) }),
+    );
     out.push({ id: 'add', group: 'Library', label: 'Add to library…', keywords: 'upload new link paste save import', hint: 'a', run: () => addRef.current?.open() });
     out.push({ id: 'signout', group: 'Account', label: 'Sign out', run: signOut });
     for (const it of data.items) {
@@ -680,6 +737,11 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     }
     return out;
   }, [
+    query,
+    savedMatch,
+    saveSearch,
+    saved.searches,
+    openSearch,
     copyImage,
     copyLink,
     data,
@@ -843,6 +905,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           setSidebarOpen(false);
           setDictionaryOpen(true);
         }}
+        savedSearches={saved.searches}
+        activeSavedKey={savedMatch?.key ?? null}
+        onOpenSaved={(s) => {
+          openSearch(s);
+          setSidebarOpen(false);
+        }}
+        onRemoveSaved={removeSearch}
       />
 
       <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain" id="library-scroll">
@@ -875,6 +944,19 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 ) : (
                   'Ask Claude'
                 )}
+              </button>
+            )}
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => (savedMatch ? removeSearch(savedMatch) : saveSearch())}
+                aria-pressed={Boolean(savedMatch)}
+                className={`shrink-0 h-7 px-2 rounded-box border transition-colors duration-150 ease-out ${
+                  savedMatch ? 'border-black/[0.16] text-ink' : 'border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16]'
+                }`}
+                title={savedMatch ? 'Saved. Click to remove it from your saved searches' : 'Save this search to the sidebar and ⌘K'}
+              >
+                {savedMatch ? 'Saved' : 'Save'}
               </button>
             )}
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">

@@ -138,7 +138,7 @@ export function SidebarItem({
 }) {
   const cls = `flex w-full items-baseline gap-2 rounded-box px-2 py-1 touch:py-1.5 text-left transition-colors duration-150 ease-out ${
     active ? 'bg-black/[0.05] text-ink' : 'text-muted hover:text-ink'
-  }`;
+  }${aside ? ' pr-7' : ''}`;
   const inner = (
     <>
       <span className="truncate">{label}</span>
@@ -146,7 +146,7 @@ export function SidebarItem({
     </>
   );
   return (
-    <li className={aside ? 'relative' : undefined}>
+    <li className={aside ? 'group relative' : undefined}>
       {href ? (
         <Link href={href} onClick={onClick} className={cls} aria-current={active ? 'page' : undefined} {...hover}>
           {inner}

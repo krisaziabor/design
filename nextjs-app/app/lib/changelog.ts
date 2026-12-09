@@ -14,6 +14,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-09',
+    title: 'Saved searches',
+    changes: [
+      'Save a search with Save beside the search field. It keeps your words and the Type, collection and media pills that were on, and shows as Saved while you’re on it (click again to remove it).',
+      'Saved searches are listed at the top of the sidebar and in ⌘K under Saved searches. Opening one puts the search and pills back in one go. Point at one in the sidebar for × to remove it; the message after offers Undo.',
+      'If you asked Claude, its picks are saved with the search and come back when you open it, without asking again. Asking Claude later on a saved search updates them.',
+    ],
+  },
+  {
+    date: '2026-12-09',
     title: 'Search that reads your notes, and asks Claude',
     changes: [
       'Library search now looks through your notes, the caption, Claude’s filing note and an item’s extra links, as well as its title, filing, maker and source. Resources search reads notes too.',
