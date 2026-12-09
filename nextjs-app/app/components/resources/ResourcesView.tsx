@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { LayoutGroup, motion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
+import PillOutline from '@/app/components/shell/PillOutline';
 import { SidebarItem, SidebarSection } from '@/app/components/shell/AppSidebar';
 import AddTray, { type AddTrayHandle } from '@/app/components/library/AddTray';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
@@ -145,9 +146,10 @@ export default function ResourcesView({
           <LayoutGroup>
             <div className="flex items-center gap-3">
               <nav
-                className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+                className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
                 aria-label="Groups"
               >
+                <PillOutline active={active} />
                 {groups.map((g) => (
                   <GroupPill key={g.name} label={g.name} count={g.items.length} active={active === g.name} onClick={() => goTo(g.name)} />
                 ))}
@@ -193,17 +195,11 @@ function GroupPill({ label, count, active, onClick }: { label: string; count: nu
       type="button"
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
+      data-active={active ? 'true' : undefined}
       className={`relative h-7 shrink-0 whitespace-nowrap rounded-box border px-2.5 transition-colors duration-150 ease-out ${
         active ? 'border-transparent text-ink' : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
       }`}
     >
-      {active && (
-        <motion.span
-          layoutId="resource-group"
-          className="absolute -inset-px rounded-box border border-ink/50 bg-black/[0.025]"
-          transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-        />
-      )}
       <span className="relative">
         {label}
         <span className="ml-1.5 tabular-nums text-black/30">{count}</span>

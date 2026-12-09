@@ -35,6 +35,7 @@ import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
 import SearchField from './SearchField';
+import PillOutline from '@/app/components/shell/PillOutline';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
@@ -760,7 +761,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           {/* Filters */}
           <LayoutGroup>
             <div className="px-4 md:px-6 pb-3 flex flex-col gap-2">
-              <ChipRow>
+              <ChipRow active={filters.type ?? 'all'}>
                 <Chip label="All" count={data.items.length} active={!filters.type} onClick={() => selectType(null)} group="type" />
                 {data.types
                   .filter((t) => t.count > 0)
@@ -788,7 +789,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                   ?
                 </button>
               </ChipRow>
-              <ChipRow>
+              <ChipRow active={filters.kind}>
                 {activeCollection && (
                   <>
                     <Chip
@@ -1002,9 +1003,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
 // ── Chips ───────────────────────────────────────────────────
 
-function ChipRow({ children }: { children: React.ReactNode }) {
+/** A row of filter pills, with the active outline sliding along it. `active` names the active pill. */
+function ChipRow({ children, active }: { children: React.ReactNode; active: string | null | undefined }) {
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
+    <div
+      className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]"
+    >
+      <PillOutline active={active} />
       {children}
     </div>
   );
@@ -1025,6 +1030,7 @@ function Chip({
   count?: number;
   active: boolean;
   onClick: () => void;
+  /** Kept for the row's grouping; the sliding outline belongs to the row. */
   group: string;
   title?: string;
   dismissible?: boolean;
@@ -1038,19 +1044,17 @@ function Chip({
       title={title}
       {...hoverProps}
       aria-pressed={active}
+      // A dismissible pill (the open collection) keeps its own outline; others share the row's sliding one.
+      data-active={active && !dismissible ? 'true' : undefined}
+      data-group={group}
       className={`relative shrink-0 h-7 whitespace-nowrap rounded-box px-2.5 border transition-colors duration-150 ease-out ${
         active
-          ? 'border-transparent text-ink'
+          ? dismissible
+            ? 'border-ink/50 bg-black/[0.025] text-ink'
+            : 'border-transparent text-ink'
           : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
       }`}
     >
-      {active && (
-        <motion.span
-          layoutId={`chip-${group}`}
-          className="absolute -inset-px rounded-box border border-ink/50 bg-black/[0.025]"
-          transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-        />
-      )}
       <span className="relative">
         {label}
         {typeof count === 'number' && (

@@ -90,6 +90,7 @@ export default function FilingEditor({
                 {on && (
                   <motion.span
                     layoutId="filing-section"
+                    style={{ borderRadius: 4 }}
                     className="absolute inset-0 rounded-box bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]"
                     transition={{ type: 'spring', duration: 0.3, bounce: 0.1 }}
                   />
@@ -244,6 +245,7 @@ function Option({
       {active && (
         <motion.span
           layoutId={`filing-${group}`}
+          style={{ borderRadius: 4 }}
           className="absolute inset-0 rounded-box bg-ink"
           transition={{ type: 'spring', duration: 0.3, bounce: 0.1 }}
         />

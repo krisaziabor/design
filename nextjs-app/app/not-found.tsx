@@ -1,33 +1,28 @@
-'use client';
+import type { Metadata } from 'next';
+import Link from 'next/link';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
+export const metadata: Metadata = { title: 'Not found' };
 
-export default function NotFoundPage() {
-  const router = useRouter();
+/**
+ * 404: a missing item or a mistyped address. Standalone, with none of the library's
+ * chrome, since a bad share-link path can land someone who isn't signed in here too.
+ */
+export default function NotFound() {
   return (
-    <div className="flex min-h-screen">
-      {/* Sidebar for 404 */}
-      <div className="w-64 min-h-screen bg-off-white dark:bg-off-black flex flex-col pt-8 pb-8 pl-8 pr-4 justify-between">
-        <div>
-          <div className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-[family-name:var(--font-diegrotesk)]">
-            404 error
-          </div>
+    <div className="flex min-h-dvh flex-col bg-off-white text-[14px] leading-[1.4] text-ink">
+      <div className="m-auto flex w-full max-w-[380px] flex-col gap-4 px-5 py-16">
+        <p className="tabular-nums text-muted">404</p>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-content text-[18px] leading-[1.3]">Nothing here</h1>
+          <p className="text-muted">There’s nothing at this address. It may have been deleted, or the link may be mistyped.</p>
         </div>
-        <div className="w-full flex flex-col items-start">
-          <button
-            className="text-sm font-semibold text-blue-600 hover:underline focus:outline-none font-[family-name:var(--font-diegrotesk)]"
-            onClick={() => router.push('/')}
-          >
-            Home
-          </button>
-        </div>
+        <Link
+          href="/"
+          className="-ml-2 self-start rounded-box px-2 py-1 text-ink transition-colors duration-150 ease-out hover:bg-black/[0.04]"
+        >
+          ← Back to the library
+        </Link>
       </div>
-      <main className="flex-1 flex items-center justify-center p-8">
-        <div className="text-2xl text-black dark:text-white font-[family-name:var(--font-diegrotesk)] text-center max-w-lg">
-          I think you may be lost – your search result was invalid.
-        </div>
-      </main>
     </div>
   );
-} 
+}

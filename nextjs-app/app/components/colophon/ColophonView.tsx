@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
+import PillOutline from '@/app/components/shell/PillOutline';
 import { toast } from '@/app/components/shell/toast';
 import { DESIGN_SYSTEM, designSystemMarkdown, type Section, type Token } from '@/app/lib/design-system';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
@@ -227,7 +228,8 @@ export default function ColophonView({ initialTab }: { initialTab: ColophonTab }
       <div className="mx-auto max-w-[880px] px-4 pb-24 md:px-6">
         {/* Pinned under the top bar: the tabs, and on a phone the design system's sections. */}
         <div ref={barRef} className="sticky top-14 z-10 -mx-4 bg-off-white/90 px-4 pb-2 pt-2 backdrop-blur-md md:-mx-6 md:px-6">
-          <div className="flex gap-1.5" role="tablist" aria-label="Colophon sections">
+          <div className="relative flex gap-1.5" role="tablist" aria-label="Colophon sections">
+            <PillOutline active={tab} />
             {TABS.map((t, i) => (
               <button
                 key={t.id}
@@ -237,6 +239,7 @@ export default function ColophonView({ initialTab }: { initialTab: ColophonTab }
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                data-active={tab === t.id ? 'true' : undefined}
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => pick(t.id)}
                 onKeyDown={(e) => {
@@ -252,13 +255,6 @@ export default function ColophonView({ initialTab }: { initialTab: ColophonTab }
                     : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
                 }`}
               >
-                {tab === t.id && (
-                  <motion.span
-                    layoutId="colophon-tab"
-                    className="absolute -inset-px rounded-box border border-ink/50 bg-black/[0.025]"
-                    transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-                  />
-                )}
                 <span className="relative">{t.label}</span>
               </button>
             ))}
@@ -432,6 +428,8 @@ function SectionPills({ active, onPick }: Nav) {
           {active === s.id && (
             <motion.span
               layoutId="ds-pill"
+              // Set here (not only as a class) so the slide keeps the corners round.
+              style={{ borderRadius: 999 }}
               className="absolute inset-0 rounded-full bg-ink"
               transition={{ duration: DURATION.standard, ease: EASE_OUT }}
             />
