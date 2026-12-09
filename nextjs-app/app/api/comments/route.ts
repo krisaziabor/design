@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/app/lib/auth/server';
 import { normalizeHex } from '@/app/lib/color';
-import { imageRefToUrl, MAX_NOTE_COLORS, type Note, type NoteRegion } from '@/app/lib/notes';
+import { imageRefToUrl, MAX_NOTE_COLORS, type Note, type NoteRegion, MIN_CLIP } from '@/app/lib/notes';
 import { writeClient } from '@/sanity/lib/write-client';
 
 export const runtime = 'nodejs';
@@ -37,8 +37,8 @@ function readSnapshot(v: unknown): { bytes: Buffer; ext: 'jpg' | 'png' } | null 
 }
 
 /**
- * POST { elementId, text?, region?, time?, colors?, snapshot? } → adds a note. It needs
- * at least text, an area or a color. `snapshot` is a data URL of the cropped area.
+ * POST { elementId, text?, region?, time?, end?, colors?, snapshot? } → adds a note. It needs
+ * at least text, an area, a color or a clip (`time` to `end`). `snapshot` is a data URL of the cropped area.
  */
 export async function POST(req: NextRequest) {
   if (!(await getSession())) return unauthorized();
@@ -49,10 +49,12 @@ export async function POST(req: NextRequest) {
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, 4000) : '';
   const region = readRegion(body.region);
   const time = Number.isFinite(Number(body.time)) && body.time !== null && body.time !== undefined ? Math.max(0, Math.round(Number(body.time) * 100) / 100) : null;
+  const endRaw = body.end === null || body.end === undefined ? NaN : Number(body.end);
+  const end = time !== null && Number.isFinite(endRaw) && endRaw - time >= MIN_CLIP ? Math.round(endRaw * 100) / 100 : null;
   const colors = [
     ...new Set((Array.isArray(body.colors) ? body.colors : []).map((c: unknown) => (typeof c === 'string' ? normalizeHex(c) : null)).filter(Boolean) as string[]),
   ].slice(0, MAX_NOTE_COLORS);
-  if (!text && !region && !colors.length) return bad('Write something, mark an area or pick a color');
+  if (!text && !region && !colors.length && end === null) return bad('Write something, mark an area, pick a color or choose a clip');
 
   const exists = await writeClient.fetch<string | null>(`*[_type == "elements" && _id == $id][0]._id`, { id: elementId });
   if (!exists) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
     ...(text ? { text } : {}),
     ...(region ? { region: { _type: 'object', ...region } } : {}),
     ...(time !== null ? { time } : {}),
+    ...(end !== null ? { end } : {}),
     ...(colors.length ? { colors } : {}),
     ...(snapshotRef ? { snapshot: { _type: 'image', asset: { _type: 'reference', _ref: snapshotRef } } } : {}),
     dateAdded: at,
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest) {
   };
   await writeClient.patch(elementId).setIfMissing({ comments: [] }).insert('after', 'comments[-1]', [comment]).commit();
 
-  const note: Note = { key, text, at, region, time, colors, snapshot: imageRefToUrl(snapshotRef) };
+  const note: Note = { key, text, at, region, time, end, colors, snapshot: imageRefToUrl(snapshotRef) };
   return NextResponse.json({ note });
 }
 

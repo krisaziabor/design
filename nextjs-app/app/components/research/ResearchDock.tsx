@@ -10,7 +10,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import IdeaCapture from '@/app/components/shell/IdeaCapture';
 import PinnedIdeaCard from '@/app/components/shell/PinnedIdea';
 import { DOCK_CARD } from '@/app/components/shell/dock';
-import { clock } from '@/app/lib/notes';
+import { clock, noteWhen } from '@/app/lib/notes';
 import type { BriefStatus, ResearchPhase } from '@/app/lib/research-status';
 import {
   closeDraft,
@@ -251,7 +251,7 @@ function Chip({ c, removable }: { c: NoteChip; removable: boolean }) {
   const sub = [
     c.text.trim() || null,
     c.region ? 'Marked area' : null,
-    c.time != null ? clock(c.time) : null,
+    noteWhen({ time: c.time, end: c.end ?? null }),
   ]
     .filter(Boolean)
     .join(' · ');

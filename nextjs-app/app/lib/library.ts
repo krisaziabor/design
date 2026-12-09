@@ -19,7 +19,8 @@ const ITEM_FIELDS = `
     "palette": coalesce(image.asset, thumbnail.asset)->metadata.palette{
       "s": [dominant, vibrant, muted, darkVibrant, darkMuted, lightVibrant, lightMuted][population > 0].background
     }.s,
-    "picked": comments[].colors[]`;
+    "picked": comments[].colors[],
+    "noteCount": count(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)])`;
 
 /** Library section: everything not explicitly moved to Resources. */
 const LIBRARY_FILTER = `_type == "elements" && fileUploaded == true && section != "resources"`;
@@ -110,6 +111,7 @@ function toItem(r: any): LibraryItem {
     collectionIds: (r.collectionIds || []).filter(Boolean),
     colors: [...new Set<string>((r.palette || []).filter((c: unknown) => typeof c === 'string'))],
     picked: [...new Set<string>((r.picked || []).filter((c: unknown) => typeof c === 'string'))],
+    noteCount: r.noteCount ?? 0,
     resourceGroup: r.resourceGroup || null,
     dateAdded: r.dateAdded || null,
   };

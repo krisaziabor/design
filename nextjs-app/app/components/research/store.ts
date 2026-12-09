@@ -18,6 +18,7 @@ export type NoteChip = {
   thumb: string | null;
   colors: string[];
   time: number | null;
+  end?: number | null;
   region: boolean;
 };
 

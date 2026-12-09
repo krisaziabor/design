@@ -20,15 +20,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const doc = await writeClient.fetch<{ notes: (Omit<Note, 'snapshot'> & { snapshot: string | null })[] } | null>(
-    `*[_type == "elements" && _id == $id][0]{ "notes": coalesce(comments[defined(text) || defined(region) || count(colors) > 0]{
-      "key": _key, "text": coalesce(text, ""), "at": dateAdded, "region": region{ x, y, w, h }, "time": time,
+    `*[_type == "elements" && _id == $id][0]{ "notes": coalesce(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)]{
+      "key": _key, "text": coalesce(text, ""), "at": dateAdded, "region": region{ x, y, w, h }, "time": time, "end": end,
       "colors": coalesce(colors, []), "snapshot": snapshot.asset._ref
     }, []) }`,
     { id },
   );
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const notes: Note[] = doc.notes
-    .map((n) => ({ ...n, region: n.region ?? null, time: n.time ?? null, snapshot: imageRefToUrl(n.snapshot) }))
+    .map((n) => ({ ...n, region: n.region ?? null, time: n.time ?? null, end: n.end ?? null, snapshot: imageRefToUrl(n.snapshot) }))
     .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
   return NextResponse.json({ notes }, { headers: { 'Cache-Control': 'no-store' } });
 }

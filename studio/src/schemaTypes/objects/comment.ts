@@ -1,6 +1,6 @@
 /**
  * A note on an element: text, an area of the image (or of a paused video frame, with its
- * time), colors picked from it, or any mix. The site writes these; Studio shows them.
+ * time), a clip of the video, colors picked from it, or any mix. The site writes these; Studio shows them.
  */
 export default {
   name: 'comment',
@@ -29,6 +29,13 @@ export default {
       name: 'time',
       title: 'Video time (seconds)',
       type: 'number',
+      description: 'Where in the video the note was left; the start, when it’s about a clip.',
+    },
+    {
+      name: 'end',
+      title: 'Clip end (seconds)',
+      type: 'number',
+      description: 'Set when the note is about a stretch of the video, from Video time to here.',
     },
     {
       name: 'colors',

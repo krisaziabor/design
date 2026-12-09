@@ -24,7 +24,8 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { hostOf, type RelatedGroup } from '@/app/lib/related';
 import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } from '@/app/lib/creator';
 import { useRouter } from 'next/navigation';
-import { AnnotationLayer, NotesPanel, useAnnotate } from './Annotations';
+import { AnnotationLayer, NotesPanel, useAnnotate, type VideoClip } from './Annotations';
+import { MIN_CLIP, noteWhen } from '@/app/lib/notes';
 
 export { hostOf, relatedFor, type RelatedGroup } from '@/app/lib/related';
 
@@ -177,7 +178,14 @@ export default function ElementView({
       transition={{ duration: DURATION.fast, ease: EASE_OUT }}
       className="flex h-full w-full items-center justify-center p-4 md:p-8"
     >
-      <Media item={item} onZoom={() => setZoom(true)} overlay={annotate.canAnnotate ? <AnnotationLayer a={annotate} /> : null} mediaRef={annotate.setMediaEl} annotating={Boolean(annotate.tool)} />
+      <Media
+        item={item}
+        onZoom={() => setZoom(true)}
+        overlay={annotate.canAnnotate ? <AnnotationLayer a={annotate} /> : null}
+        mediaRef={annotate.setMediaEl}
+        annotating={Boolean(annotate.tool)}
+        clip={annotate.clip}
+      />
     </motion.div>
   );
 
@@ -341,10 +349,13 @@ function Media({
   overlay,
   mediaRef,
   annotating,
+  clip,
 }: {
   item: LibraryItem;
   onZoom: () => void;
   annotating?: boolean;
+  /** The clip being chosen for a note, or a note's clip looping. */
+  clip?: VideoClip | null;
   /** Marked areas and the annotation tools, laid exactly over the image or video. */
   overlay?: React.ReactNode;
   mediaRef?: (el: HTMLImageElement | HTMLVideoElement | null) => void;
@@ -386,7 +397,7 @@ function Media({
   }
 
   if (item.video && !failed) {
-    return <VideoPlayer key={item.video} item={item} src={item.video} onError={() => setFailed(true)} overlay={overlay} mediaRef={mediaRef} annotating={annotating} />;
+    return <VideoPlayer key={item.video} item={item} src={item.video} onError={() => setFailed(true)} overlay={overlay} mediaRef={mediaRef} annotating={annotating} clip={clip} />;
   }
 
   if (item.kind === 'pdf' && item.file) {
@@ -457,8 +468,9 @@ const clock = (secs: number) => {
 
 /**
  * The library's own video controls (no browser chrome): elapsed / total on the left;
- * Pause, Restart and Mute on the right; a hairline progress you can click to jump.
+ * Pause, Restart and Mute on the right; a timeline you can click or drag to scrub.
  * Click the video or press Space to play / pause, `m` to mute. Starts muted and looping.
+ * With a clip (one being chosen for a note, or a note's), it loops inside that stretch.
  */
 function VideoPlayer({
   item,
@@ -467,6 +479,7 @@ function VideoPlayer({
   overlay,
   mediaRef,
   annotating,
+  clip,
 }: {
   item: LibraryItem;
   src: string;
@@ -475,11 +488,11 @@ function VideoPlayer({
   mediaRef?: (el: HTMLVideoElement | null) => void;
   /** A tool is on: show the paused frame at full strength. */
   annotating?: boolean;
+  clip?: VideoClip | null;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
-  const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [aspect, setAspect] = useState(item.aspect ?? 16 / 9);
 
@@ -489,19 +502,21 @@ function VideoPlayer({
     if (v.paused) v.play().catch(() => {});
     else v.pause();
   }, []);
-  const restart = () => {
-    const v = ref.current;
-    if (!v) return;
-    v.currentTime = 0;
-    setTime(0);
-    v.play().catch(() => {});
-  };
   const toggleMute = useCallback(() => {
     const v = ref.current;
     if (!v) return;
     v.muted = !v.muted;
     setMuted(v.muted);
   }, []);
+
+  // The video can load its metadata before React is listening (it's in the server HTML).
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || v.readyState < 1) return;
+    setDuration(v.duration);
+    setPlaying(!v.paused);
+    if (!item.aspect && v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
+  }, [item.aspect]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -520,54 +535,12 @@ function VideoPlayer({
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle, toggleMute]);
 
-  const progress = duration ? Math.min(1, time / duration) : 0;
-  const btn = 'h-7 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink';
-
-  const controls = (
-    <div className="flex flex-col pt-2">
-      <div
-        role="slider"
-        aria-label="Seek"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(time)}
-        tabIndex={-1}
-        onClick={(e) => {
-          const v = ref.current;
-          if (!v || !duration) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          v.currentTime = ((e.clientX - r.left) / r.width) * duration;
-          setTime(v.currentTime);
-        }}
-        className="group relative -my-1.5 h-4 cursor-pointer"
-      >
-        <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-black/[0.1] transition-[height] duration-150 ease-out group-hover:h-[3px]" />
-        <span
-          className="absolute left-0 top-1/2 h-px -translate-y-1/2 bg-ink/70 transition-[height] duration-150 ease-out group-hover:h-[3px]"
-          style={{ width: `${progress * 100}%` }}
-        />
-      </div>
-      <div className="flex items-center justify-between gap-3 pt-0.5">
-        <span className="tabular-nums text-muted">
-          <span className="text-ink">{clock(time)}</span> / {clock(duration)}
-        </span>
-        <span className="-mr-1.5 flex items-center">
-          <button type="button" onClick={toggle} className={btn} title="Play / pause  space">
-            <Swap on={playing} a="Pause" b="Play" />
-          </button>
-          <button type="button" onClick={restart} className={btn} title="Restart">
-            Restart
-          </button>
-          <button type="button" onClick={toggleMute} className={btn} title="Mute / unmute  m">
-            <Swap on={muted} a="Unmute" b="Mute" />
-          </button>
-        </span>
-      </div>
-    </div>
-  );
-
   return (
-    <Fitted aspect={aspect} below={controls} className="group/media">
+    <Fitted
+      aspect={aspect}
+      below={<VideoControls videoRef={ref} duration={duration} playing={playing} muted={muted} toggle={toggle} toggleMute={toggleMute} clip={clip ?? null} />}
+      className="group/media"
+    >
       <video
         ref={(el) => {
           ref.current = el;
@@ -589,12 +562,241 @@ function VideoPlayer({
           if (!item.aspect && v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
         }}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onError={onError}
         className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-200 ease-out ${playing || annotating ? '' : 'opacity-60'}`}
       />
       {overlay}
     </Fitted>
+  );
+}
+
+type Drag = { kind: 'seek'; resume: boolean } | { kind: 'start' | 'end' };
+
+/**
+ * The timeline and buttons under a video. Reads the time every frame (not just the 4 a
+ * second `timeupdate` gives), so the playhead moves smoothly and follows a drag exactly.
+ */
+function VideoControls({
+  videoRef,
+  duration,
+  playing,
+  muted,
+  toggle,
+  toggleMute,
+  clip,
+}: {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  duration: number;
+  playing: boolean;
+  muted: boolean;
+  toggle: () => void;
+  toggleMute: () => void;
+  clip: VideoClip | null;
+}) {
+  const [time, setTime] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const range = clip?.range ?? null;
+  // The frame loop reads these without restarting.
+  const live = useRef({ range, drag });
+  live.current = { range, drag };
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const v = videoRef.current;
+      if (v) {
+        const { range: rg, drag: d } = live.current;
+        // Keep a clip looping inside its stretch (not while its ends are being dragged).
+        if (rg && !v.paused && (!d || d.kind === 'seek') && (v.currentTime >= rg.end || v.currentTime < rg.start - 0.25)) v.currentTime = rg.start;
+        setTime((t) => (Math.abs(t - v.currentTime) > 0.01 ? v.currentTime : t));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [videoRef]);
+
+  const timeAt = (clientX: number) => {
+    const r = trackRef.current?.getBoundingClientRect();
+    if (!r || !duration) return 0;
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * duration;
+  };
+  const jump = (t: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = t;
+    setTime(t);
+  };
+  const moveEnd = (which: 'start' | 'end', t: number) => {
+    if (!range || !clip) return;
+    const next =
+      which === 'start'
+        ? { start: Math.max(0, Math.min(t, range.end - MIN_CLIP)), end: range.end }
+        : { start: range.start, end: Math.min(duration, Math.max(t, range.start + MIN_CLIP)) };
+    clip.onChange(next);
+    // Show the frame at the end being dragged, like trimming in a video editor.
+    jump(which === 'start' ? next.start : next.end);
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const v = videoRef.current;
+    if (!v || !duration || e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const t = timeAt(e.clientX);
+    if (clip?.editing && range) {
+      const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-handle]')?.dataset.handle as 'start' | 'end' | undefined;
+      const which = handle ?? (Math.abs(t - range.start) <= Math.abs(t - range.end) ? 'start' : 'end');
+      v.pause();
+      setDrag({ kind: which });
+      moveEnd(which, t);
+      return;
+    }
+    // Scrubbing outside a looping note's clip lets the video play freely again.
+    if (range && (t < range.start || t > range.end)) clip?.onClear();
+    setDrag({ kind: 'seek', resume: !v.paused });
+    v.pause();
+    jump(t);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const t = timeAt(e.clientX);
+    if (e.pointerType === 'mouse') setHover(t);
+    if (!drag) return;
+    if (drag.kind === 'seek') jump(t);
+    else moveEnd(drag.kind, t);
+  };
+  const onPointerUp = () => {
+    const v = videoRef.current;
+    if (!drag || !v) return;
+    if (drag.kind === 'seek') {
+      if (drag.resume) v.play().catch(() => {});
+    } else if (range) {
+      // Done trimming: play the clip from its start.
+      v.currentTime = range.start;
+      v.play().catch(() => {});
+    }
+    setDrag(null);
+  };
+
+  const pct = (t: number) => `${duration ? Math.min(100, Math.max(0, (t / duration) * 100)) : 0}%`;
+  const active = Boolean(drag) || hover != null;
+  const btn = 'h-7 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink';
+
+  return (
+    <div className="flex flex-col pt-2">
+      <div
+        ref={trackRef}
+        role="slider"
+        aria-label={clip?.editing ? 'Seek, or drag the ends of the clip' : 'Seek'}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(time)}
+        aria-valuetext={clock(time)}
+        tabIndex={-1}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onPointerLeave={() => setHover(null)}
+        className="relative -my-2 h-6 cursor-pointer touch-none select-none"
+      >
+        {/* Track and what's played */}
+        <span
+          className={`absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-full bg-black/[0.1] transition-[height] duration-150 ease-out ${active || range ? 'h-[3px]' : 'h-px'}`}
+        />
+        {range && (
+          <span
+            className={`absolute top-1/2 h-[7px] -translate-y-1/2 rounded-[2px] ${clip?.editing ? 'bg-yellow-400/45' : 'bg-black/[0.14]'}`}
+            style={{ left: pct(range.start), width: `calc(${pct(range.end)} - ${pct(range.start)})` }}
+          />
+        )}
+        <span
+          className={`absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-ink/70 transition-[height] duration-150 ease-out ${active || range ? 'h-[3px]' : 'h-px'}`}
+          style={{ width: pct(time) }}
+        />
+        {/* Playhead: shows while you point at the timeline or drag */}
+        <span
+          className={`pointer-events-none absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink shadow-[0_0_0_2px_rgb(var(--bg))] transition-[opacity,transform] duration-150 ease-out ${
+            active && drag?.kind !== 'start' && drag?.kind !== 'end' ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+          }`}
+          style={{ left: pct(time) }}
+        />
+        {/* The clip's ends, while choosing it */}
+        {clip?.editing &&
+          range &&
+          (['start', 'end'] as const).map((h) => (
+            <span
+              key={h}
+              data-handle={h}
+              aria-label={h === 'start' ? 'Clip start' : 'Clip end'}
+              className={`absolute top-1/2 flex h-6 w-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center`}
+              style={{ left: pct(range[h]) }}
+            >
+              <span
+                className={`h-[15px] w-[5px] rounded-full bg-ink shadow-[0_0_0_1.5px_rgb(var(--bg))] transition-transform duration-150 ease-out ${
+                  drag?.kind === h ? 'scale-y-[1.15]' : ''
+                }`}
+              />
+            </span>
+          ))}
+        {/* The time under the pointer */}
+        {hover != null && duration > 0 && (
+          <span
+            className="pointer-events-none absolute -top-5 -translate-x-1/2 rounded-[4px] bg-ink px-1 py-px text-[11px] tabular-nums leading-[1.3] text-off-white"
+            style={{ left: pct(drag && drag.kind !== 'seek' && range ? range[drag.kind] : hover) }}
+          >
+            {clock(drag && drag.kind !== 'seek' && range ? range[drag.kind] : hover)}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-3 pt-0.5">
+        <span className="flex min-w-0 items-center gap-1.5 tabular-nums text-muted">
+          <span>
+            <span className="text-ink">{clock(time)}</span> / {clock(duration)}
+          </span>
+          {range && (
+            <>
+              <span aria-hidden>·</span>
+              {clip?.editing ? (
+                <span className="truncate">Clip {noteWhen({ time: range.start, end: range.end })}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={clip?.onClear}
+                  className="-mx-1 flex items-center gap-1 truncate rounded-box px-1 transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
+                  title="Stop looping"
+                >
+                  Looping {noteWhen({ time: range.start, end: range.end })} <span className="text-[13px] leading-none">×</span>
+                </button>
+              )}
+            </>
+          )}
+        </span>
+        <span className="-mr-1.5 flex shrink-0 items-center">
+          <button type="button" onClick={toggle} className={btn} title="Play / pause  space">
+            <Swap on={playing} a="Pause" b="Play" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const v = videoRef.current;
+              if (!v) return;
+              jump(range?.start ?? 0);
+              v.play().catch(() => {});
+            }}
+            className={btn}
+            title={range ? 'Back to the start of the clip' : 'Restart'}
+          >
+            Restart
+          </button>
+          <button type="button" onClick={toggleMute} className={btn} title="Mute / unmute  m">
+            <Swap on={muted} a="Unmute" b="Mute" />
+          </button>
+        </span>
+      </div>
+    </div>
   );
 }
 

@@ -8,17 +8,31 @@ import { addToResearch } from '@/app/components/research/store';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { isLight, paletteFromPixels, rgbToHex } from '@/app/lib/color';
-import { clock, MAX_NOTE_COLORS, noteMarkdown, type Note, type NoteItemContext, type NoteRegion } from '@/app/lib/notes';
+import { clock, MAX_NOTE_COLORS, MIN_CLIP, noteMarkdown, noteWhen, type Note, type NoteItemContext, type NoteRegion } from '@/app/lib/notes';
 
 /**
  * Notes that point at things: mark an area of the image (or of a paused video frame), pick
- * colors from it, write about it, or any mix. Each note can be copied as a prompt, start a
+ * colors from it, choose a clip of a video, write about it, or any mix. Each note can be copied as a prompt, start a
  * Research brief, or (from its colors) find other items in that color.
  */
 
 export type Tool = 'area' | 'color' | null;
-type Draft = { region: NoteRegion | null; time: number | null; colors: string[]; snapshot: string | null; areaColors: string[] };
-const EMPTY: Draft = { region: null, time: null, colors: [], snapshot: null, areaColors: [] };
+/** `time` is the frame a note was left at, or where its clip starts when `end` is set. */
+type Draft = { region: NoteRegion | null; time: number | null; end: number | null; colors: string[]; snapshot: string | null; areaColors: string[] };
+const EMPTY: Draft = { region: null, time: null, end: null, colors: [], snapshot: null, areaColors: [] };
+
+/** A stretch of a video, in seconds. */
+export type ClipRange = { start: number; end: number };
+/** What the video's timeline shows: the clip being chosen (with handles) or a note's clip looping. */
+export type VideoClip = {
+  range: ClipRange | null;
+  /** The range is the draft's, so its ends can be dragged. */
+  editing: boolean;
+  onChange: (r: ClipRange) => void;
+  /** Drop the draft's clip, or stop looping a note's. */
+  onClear: () => void;
+};
+const round2 = (n: number) => Math.round(n * 100) / 100;
 type MediaEl = HTMLImageElement | HTMLVideoElement;
 
 const isVideo = (el: MediaEl | null): el is HTMLVideoElement => el instanceof HTMLVideoElement;
@@ -29,6 +43,8 @@ export function useAnnotate(item: LibraryItem) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [tool, setToolState] = useState<Tool>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  /** A saved note's clip, playing on a loop. */
+  const [loop, setLoop] = useState<ClipRange | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const mediaEl = useRef<MediaEl | null>(null);
   const canvas = useRef<{ key: string; ctx: CanvasRenderingContext2D; w: number; h: number } | null>(null);
@@ -38,6 +54,7 @@ export function useAnnotate(item: LibraryItem) {
   useEffect(() => {
     let live = true;
     setNotes(null);
+    setLoop(null);
     setToolState(null);
     setDraft(EMPTY);
     setFocusKey(null);
@@ -160,7 +177,8 @@ export function useAnnotate(item: LibraryItem) {
 
   const setRegion = useCallback(
     (r: NoteRegion) => {
-      setDraft((d) => ({ ...d, region: r, time: videoTime() ?? d.time, snapshot: null, areaColors: areaPalette(r) }));
+      // With a clip chosen, the note keeps the clip's start rather than the marked frame.
+      setDraft((d) => ({ ...d, region: r, time: d.end != null ? d.time : (videoTime() ?? d.time), snapshot: null, areaColors: areaPalette(r) }));
       setToolState(null);
       snapshotOf(r).then((snapshot) => setDraft((d) => (d.region === r ? { ...d, snapshot } : d)));
     },
@@ -176,9 +194,58 @@ export function useAnnotate(item: LibraryItem) {
   const seek = useCallback((t: number | null) => {
     const el = mediaEl.current;
     if (t == null || !isVideo(el)) return;
+    setLoop(null);
     el.pause();
     el.currentTime = t;
   }, []);
+
+  /** Start choosing a clip: three seconds from where the video is, played on a loop. */
+  const startClip = useCallback(() => {
+    const el = mediaEl.current;
+    if (!isVideo(el) || !Number.isFinite(el.duration) || el.duration < MIN_CLIP) return;
+    const len = Math.min(3, el.duration);
+    const start = Math.max(0, Math.min(el.currentTime, el.duration - len));
+    setLoop(null);
+    setToolState(null);
+    setDraft((d) => ({ ...d, time: round2(start), end: round2(start + len) }));
+    el.currentTime = start;
+    el.play().catch(() => {});
+  }, []);
+
+  const clearClip = useCallback(() => {
+    setDraft((d) => ({ ...d, end: null, time: d.region || d.colors.length ? d.time : null }));
+  }, []);
+
+  /** A note's moment: jump to its frame, or play its clip on a loop (again to stop). */
+  const playNote = useCallback(
+    (n: Pick<Note, 'time' | 'end'>) => {
+      const el = mediaEl.current;
+      if (n.time == null || !isVideo(el)) return;
+      if (n.end == null) return seek(n.time);
+      if (loop && loop.start === n.time && loop.end === n.end) {
+        setLoop(null);
+        return;
+      }
+      setLoop({ start: n.time, end: n.end });
+      el.currentTime = n.time;
+      el.play().catch(() => {});
+    },
+    [loop, seek],
+  );
+
+  const draftClip = useMemo(() => (draft.time != null && draft.end != null ? { start: draft.time, end: draft.end } : null), [draft.time, draft.end]);
+  const clip = useMemo<VideoClip | null>(
+    () =>
+      item.video
+        ? {
+            range: draftClip ?? loop,
+            editing: Boolean(draftClip),
+            onChange: (r) => setDraft((d) => ({ ...d, time: round2(r.start), end: round2(r.end) })),
+            onClear: draftClip ? clearClip : () => setLoop(null),
+          }
+        : null,
+    [item.video, draftClip, loop, clearClip],
+  );
 
   return {
     item,
@@ -197,6 +264,11 @@ export function useAnnotate(item: LibraryItem) {
     setRegion,
     addColor,
     seek,
+    startClip,
+    clearClip,
+    playNote,
+    loop,
+    clip,
   };
 }
 
@@ -305,7 +377,7 @@ export function AnnotationLayer({ a }: { a: Annotate }) {
               onClick={(e) => {
                 e.stopPropagation();
                 a.setFocusKey(n.key);
-                a.seek(n.time);
+                a.playNote(n);
                 document.getElementById(`note-${n.key}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
               }}
               className={`pointer-events-auto absolute flex h-5 min-w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white px-1 text-[11px] tabular-nums text-[#3f3f3f] shadow-[0_0_0_1px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.2)] transition-opacity duration-150 ease-out ${
@@ -378,6 +450,54 @@ export function Swatch({ hex, onClick, onRemove, title }: { hex: string; onClick
   );
 }
 
+/** Where notes will be while they load: as many rows as the item has notes (up to three). */
+function NotesSkeleton({ count }: { count: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      // Only shows if loading takes a moment; quick loads never flash it.
+      transition={{ duration: DURATION.fast, ease: EASE_OUT, delay: 0.15 }}
+      className="flex flex-col"
+      role="status"
+      aria-label="Loading notes"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex flex-col gap-2 py-2.5" aria-hidden>
+          <span className="h-3 w-[85%] animate-pulse rounded-full bg-black/[0.06]" style={{ animationDelay: `${i * 120}ms` }} />
+          {i === 0 && <span className="h-3 w-[55%] animate-pulse rounded-full bg-black/[0.06]" style={{ animationDelay: '60ms' }} />}
+          <span className="h-2.5 w-14 animate-pulse rounded-full bg-black/[0.04]" style={{ animationDelay: `${i * 120 + 60}ms` }} />
+        </div>
+      ))}
+    </motion.div>
+  );
+}
+
+function ClipIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
+      <path d="M1.5 7h11" strokeLinecap="round" />
+      <rect x="4" y="3.5" width="6" height="7" rx="1.2" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden>
+      <path d="M2.5 1.6v6.8a.4.4 0 0 0 .6.35l5.6-3.4a.4.4 0 0 0 0-.7L3.1 1.25a.4.4 0 0 0-.6.35Z" />
+    </svg>
+  );
+}
+
+function LoopIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 5.5V5a2 2 0 0 1 2-2h6M8.5 1.5 10 3 8.5 4.5M10 6.5V7a2 2 0 0 1-2 2H2M3.5 10.5 2 9l1.5-1.5" />
+    </svg>
+  );
+}
+
 function ToolButton({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: React.ReactNode; title: string }) {
   return (
     <button
@@ -433,7 +553,7 @@ export function NotesPanel({
   const [busy, setBusy] = useState(false);
   useEffect(() => setText(''), [item.id]);
 
-  const hasDraft = Boolean(text.trim() || draft.region || draft.colors.length);
+  const hasDraft = Boolean(text.trim() || draft.region || draft.colors.length || draft.end != null);
   const numberOf = useMemo(() => {
     const m = new Map<string, number>();
     [...(notes ?? [])].reverse().forEach((n, i) => m.set(n.key, i + 1));
@@ -452,6 +572,7 @@ export function NotesPanel({
           text: text.trim(),
           region: draft.region,
           time: draft.time,
+          end: draft.end,
           colors: draft.colors,
           snapshot: draft.region ? draft.snapshot : null,
         }),
@@ -504,11 +625,19 @@ export function NotesPanel({
       thumb: n.snapshot ? `${n.snapshot}?w=96&auto=format` : item.thumb,
       colors: n.colors,
       time: n.time,
+      end: n.end,
       region: Boolean(n.region),
     });
   }
 
-  const placeholder = draft.region ? 'What about this area?' : draft.colors.length ? 'What about these colors?' : 'Add a note…';
+  const placeholder = draft.region
+    ? 'What about this area?'
+    : draft.colors.length
+      ? 'What about these colors?'
+      : draft.end != null
+        ? 'What about this clip?'
+        : 'Add a note…';
+  const isLooping = (n: Note) => Boolean(a.loop && n.end != null && a.loop.start === n.time && a.loop.end === n.end);
 
   return (
     <section className="flex flex-col gap-2">
@@ -547,7 +676,7 @@ export function NotesPanel({
           className="min-h-8 w-full resize-none bg-transparent px-2 py-1.5 leading-[1.45] text-ink placeholder:text-black/30 focus:outline-none"
         />
 
-        {(draft.region || draft.colors.length > 0) && (
+        {(draft.region || draft.colors.length > 0 || draft.end != null) && (
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2">
             {draft.region && (
               <span className="relative inline-flex">
@@ -570,7 +699,21 @@ export function NotesPanel({
             {draft.colors.map((hex) => (
               <Swatch key={hex} hex={hex} onRemove={() => a.setDraft((d) => ({ ...d, colors: d.colors.filter((c) => c !== hex) }))} />
             ))}
-            {draft.time != null && <span className="tabular-nums text-muted">at {clock(draft.time)}</span>}
+            {draft.end != null ? (
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-well pl-2 pr-1 tabular-nums text-ink/80">
+                Clip {noteWhen(draft)}
+                <button
+                  type="button"
+                  onClick={a.clearClip}
+                  aria-label="Remove the clip"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-[13px] leading-none text-muted transition-colors duration-150 ease-out hover:bg-black/[0.06] hover:text-ink"
+                >
+                  ×
+                </button>
+              </span>
+            ) : (
+              draft.time != null && <span className="tabular-nums text-muted">at {clock(draft.time)}</span>
+            )}
           </div>
         )}
 
@@ -603,6 +746,16 @@ export function NotesPanel({
                 <DropIcon />
                 Pick colors
               </ToolButton>
+              {item.video && (
+                <ToolButton
+                  active={draft.end != null}
+                  onClick={() => (draft.end != null ? a.clearClip() : a.startClip())}
+                  title="Make the note about a stretch of the video"
+                >
+                  <ClipIcon />
+                  Clip
+                </ToolButton>
+              )}
             </>
           )}
           <span className="flex-1" />
@@ -617,7 +770,7 @@ export function NotesPanel({
         </div>
       </div>
       <AnimatePresence initial={false}>
-        {tool && (
+        {(tool || draft.end != null) && (
           <motion.p
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -625,10 +778,16 @@ export function NotesPanel({
             transition={{ duration: DURATION.fast, ease: EASE_OUT }}
             className="overflow-hidden text-muted"
           >
-            {tool === 'area' ? 'Drag over the image to mark an area.' : 'Click the image to pick colors, as many as you like.'} Esc to stop.
+            {tool === 'area'
+              ? 'Drag over the image to mark an area. Esc to stop.'
+              : tool === 'color'
+                ? 'Click the image to pick colors, as many as you like. Esc to stop.'
+                : 'Drag the ends on the video’s timeline to choose the clip. It plays on a loop while you write.'}
           </motion.p>
         )}
       </AnimatePresence>
+
+      {notes === null && item.noteCount > 0 && <NotesSkeleton count={Math.min(item.noteCount, 3)} />}
 
       <AnimatePresence initial={false}>
         {(notes ?? []).map((n) => (
@@ -649,7 +808,7 @@ export function NotesPanel({
                 type="button"
                 onClick={() => {
                   a.setFocusKey(a.focusKey === n.key ? null : n.key);
-                  a.seek(n.time);
+                  a.playNote(n);
                 }}
                 className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[6px] bg-well shadow-[0_0_0_1px_rgba(0,0,0,0.06)]"
                 aria-label={`Show note ${numberOf.get(n.key)} on the ${item.video ? 'video' : 'image'}`}
@@ -658,6 +817,20 @@ export function NotesPanel({
               </button>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {n.end != null && (
+                <button
+                  type="button"
+                  onClick={() => a.playNote(n)}
+                  aria-pressed={isLooping(n)}
+                  title={isLooping(n) ? 'Stop looping' : 'Play this clip on a loop'}
+                  className={`inline-flex h-6 w-fit items-center gap-1.5 rounded-full pl-1.5 pr-2 tabular-nums transition-colors duration-150 ease-out ${
+                    isLooping(n) ? 'bg-ink text-off-white' : 'bg-well text-ink/80 hover:bg-black/[0.07]'
+                  }`}
+                >
+                  {isLooping(n) ? <LoopIcon /> : <PlayIcon />}
+                  {noteWhen(n)}
+                </button>
+              )}
               {n.text && <p className="whitespace-pre-wrap font-content">{n.text}</p>}
               {n.colors.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -669,8 +842,8 @@ export function NotesPanel({
               <div className="flex items-center gap-2 text-muted">
                 {n.region && <span className="tabular-nums text-black/30">{numberOf.get(n.key)}</span>}
                 <span>{formatShort(n.at)}</span>
-                {n.time != null && (
-                  <button type="button" onClick={() => a.seek(n.time)} className="tabular-nums transition-colors duration-150 ease-out hover:text-ink" title="Go to this frame">
+                {n.time != null && n.end == null && (
+                  <button type="button" onClick={() => a.playNote(n)} className="tabular-nums transition-colors duration-150 ease-out hover:text-ink" title="Go to this frame">
                     {clock(n.time)}
                   </button>
                 )}

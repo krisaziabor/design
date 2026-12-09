@@ -11,14 +11,27 @@ export type Note = {
   text: string;
   at: string | null;
   region: NoteRegion | null;
-  /** Seconds into a video the note was left at. */
+  /** Seconds into a video the note was left at; the start, when the note is about a clip. */
   time: number | null;
+  /** Where the clip ends, in seconds, when the note is about a stretch of the video. */
+  end: number | null;
   colors: string[];
   /** /media URL of the cropped area, saved with the note. */
   snapshot: string | null;
 };
 
 export const MAX_NOTE_COLORS = 8;
+/** The shortest clip a note can be about, in seconds. */
+export const MIN_CLIP = 0.3;
+
+/** "0:03–0:07" for a clip, "0:03" for a moment, null for neither. */
+export function noteWhen(n: Pick<Note, 'time' | 'end'>) {
+  if (n.time == null) return null;
+  if (n.end == null) return clock(n.time);
+  // A clip inside one second reads as "0:03.2–0:03.8" rather than "0:03–0:03".
+  if (Math.floor(n.time) === Math.floor(n.end)) return `${clock(n.time)}.${Math.floor((n.time % 1) * 10)}–${clock(n.end)}.${Math.floor((n.end % 1) * 10)}`;
+  return `${clock(n.time)}–${clock(n.end)}`;
+}
 
 /** image-<hash>-<w>x<h>-<ext> → /media/images/<hash>-<w>x<h>.<ext> */
 export function imageRefToUrl(ref?: string | null): string | null {
@@ -60,11 +73,12 @@ export function noteMarkdown(note: Note, item: NoteItemContext, origin: string) 
   const where = [item.type, item.collections?.length ? `in ${item.collections.join(', ')}` : null].filter(Boolean).join(', ');
   const lines = [`### Note on “${item.title}”${where ? ` (${where})` : ''}`, ''];
   if (note.text.trim()) lines.push(note.text.trim(), '');
+  if (note.end != null && note.time != null) lines.push(`**Clip:** ${clock(note.time)} to ${clock(note.end)} of the video`);
   if (note.region) {
     lines.push(
-      `**Area:** ${describeRegion(note.region)} of the ${item.isVideo ? 'frame' : 'image'}${note.time != null ? `, at ${clock(note.time)}` : ''}`,
+      `**Area:** ${describeRegion(note.region)} of the ${item.isVideo ? 'frame' : 'image'}${note.time != null && note.end == null ? `, at ${clock(note.time)}` : ''}`,
     );
-  } else if (note.time != null) {
+  } else if (note.time != null && note.end == null) {
     lines.push(`**At:** ${clock(note.time)}`);
   }
   if (note.colors.length) lines.push(`**Colors:** ${note.colors.join(', ')}`);
@@ -78,6 +92,7 @@ export function noteMarkdown(note: Note, item: NoteItemContext, origin: string) 
 export function noteBrief(note: Note, item: NoteItemContext) {
   const parts = [`From a note on “${item.title}”${item.type ? ` (${item.type})` : ''} in my library.`];
   if (note.text.trim()) parts.push(note.text.trim());
+  if (note.end != null && note.time != null) parts.push(`It’s about the stretch of the video from ${clock(note.time)} to ${clock(note.end)}.`);
   if (note.region) parts.push(`The note marks ${describeRegion(note.region)} of the ${item.isVideo ? 'video frame' : 'image'} (attached).`);
   else parts.push(`The ${item.isVideo ? 'video’s cover' : 'item’s image'} is attached.`);
   if (note.colors.length) parts.push(`Colors I picked out: ${note.colors.join(', ')}.`);

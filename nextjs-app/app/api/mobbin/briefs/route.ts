@@ -35,13 +35,13 @@ async function loadNote(input: { itemId?: unknown; key?: unknown }) {
     type: string | null;
     image: string | null;
     isVideo: boolean;
-    note: { text: string | null; region: NoteRegion | null; time: number | null; colors: string[] | null; snapshot: string | null } | null;
+    note: { text: string | null; region: NoteRegion | null; time: number | null; end: number | null; colors: string[] | null; snapshot: string | null } | null;
   } | null>(
     `*[_type == "elements" && _id == $itemId][0]{
       "title": coalesce(fileName, url, "Untitled"), "type": libraryType->name,
       "image": coalesce(image.asset._ref, thumbnail.asset._ref),
       "isVideo": lower(fileType) in ["mp4", "mov", "webm", "youtube"],
-      "note": comments[_key == $key][0]{ text, region{ x, y, w, h }, time, colors, "snapshot": snapshot.asset._ref }
+      "note": comments[_key == $key][0]{ text, region{ x, y, w, h }, time, end, colors, "snapshot": snapshot.asset._ref }
     }`,
     { itemId, key },
   );
@@ -49,7 +49,7 @@ async function loadNote(input: { itemId?: unknown; key?: unknown }) {
   const n = doc.note;
   const title = doc.title.replace(/\.[a-z0-9]{2,5}$/i, '');
   const brief = noteBrief(
-    { key, text: n.text ?? '', at: null, region: n.region, time: n.time, colors: n.colors ?? [], snapshot: n.snapshot },
+    { key, text: n.text ?? '', at: null, region: n.region, time: n.time, end: n.end ?? null, colors: n.colors ?? [], snapshot: n.snapshot },
     { id: itemId, title, type: doc.type, isVideo: doc.isVideo },
   ).slice(0, 4000);
   // The marked area if there is one; otherwise the whole item, so Claude sees what the words are about.
