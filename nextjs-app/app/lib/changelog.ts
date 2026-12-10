@@ -13,6 +13,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-10',
+    title: 'Name, rename and remove saved searches',
+    changes: [
+      'Save now asks what to call the search, with a name already filled in from your words and pills. Press Enter to keep it, or type your own.',
+      'Point at a saved search in the sidebar for ⋯, which offers Rename… and Remove.',
+      'While you’re on a saved search, ⌘K offers to rename it or remove it from your saved searches.',
+    ],
+  },
+  {
     date: '2026-12-09',
     title: 'Saved searches',
     changes: [

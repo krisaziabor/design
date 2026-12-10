@@ -22,6 +22,7 @@ import ElementView, { NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/
 import { MAX_PINS, usePins } from '@/app/lib/use-pins';
 import { useSavedSearches } from '@/app/lib/use-saved-searches';
 import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
+import { useDialogs } from '@/app/components/shell/Dialog';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
@@ -176,6 +177,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   // ── Pins ─────────────────────────────────────────────────
   const { pinnedIds, togglePin } = usePins();
   const saved = useSavedSearches();
+  const { prompt, dialog } = useDialogs();
 
   // ── Lookups + search index ───────────────────────────────
   const names = useMemo(() => {
@@ -360,15 +362,34 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       currentSearch.kind ? KIND_LABELS[currentSearch.kind] : null,
     ].filter(Boolean);
     const picks = smart && smart.query === currentSearch.query && smart.picks ? smart.picks : [];
-    const s: SavedSearch = {
-      key: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      name: [currentSearch.query, ...extra].join(' · ').slice(0, 80),
-      ...currentSearch,
-      picks,
-      savedAt: new Date().toISOString(),
-    };
-    saved.save(s).then((ok) => ok && toast(`Saved “${s.name}”`, { description: 'It’s in the sidebar and ⌘K.' }));
-  }, [currentSearch, activeType, activeCollection, smart, saved]);
+    const search = { ...currentSearch };
+    prompt({
+      title: 'Save this search',
+      label: 'Name',
+      value: [search.query, ...extra].join(' · ').slice(0, 80),
+      confirmLabel: 'Save',
+    }).then((name) => {
+      if (!name) return;
+      const s: SavedSearch = {
+        key: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        name: name.slice(0, 80),
+        ...search,
+        picks,
+        savedAt: new Date().toISOString(),
+      };
+      saved.save(s).then((ok) => ok && toast(`Saved “${s.name}”`, { description: 'It’s in the sidebar and ⌘K.' }));
+    });
+  }, [currentSearch, activeType, activeCollection, smart, saved, prompt]);
+
+  const renameSearch = useCallback(
+    async (s: SavedSearch) => {
+      const name = await prompt({ title: 'Rename saved search', label: 'Name', value: s.name, confirmLabel: 'Rename' });
+      if (!name || name === s.name) return;
+      const latest = saved.searches.find((x) => x.key === s.key) ?? s;
+      saved.save({ ...latest, name: name.slice(0, 80) }).then((ok) => ok && toast(`Renamed to “${name.slice(0, 80)}”`));
+    },
+    [saved, prompt],
+  );
 
   const removeSearch = useCallback(
     (s: SavedSearch) => {
@@ -719,7 +740,11 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
-    if (query.trim() && !savedMatch) out.push({ id: 'save-search', group: 'Library', label: 'Save this search', keywords: 'keep bookmark', run: saveSearch });
+    if (query.trim() && !savedMatch) out.push({ id: 'save-search', group: 'Library', label: 'Save this search…', keywords: 'keep bookmark name', run: saveSearch });
+    if (savedMatch) {
+      out.push({ id: 'rename-search', group: 'Library', label: `Rename “${savedMatch.name}”…`, keywords: 'rename saved search name', run: () => renameSearch(savedMatch) });
+      out.push({ id: 'remove-search', group: 'Library', label: `Remove “${savedMatch.name}” from saved searches`, keywords: 'remove delete unsave saved search', run: () => removeSearch(savedMatch) });
+    }
     saved.searches.forEach((s) =>
       out.push({ id: `saved-${s.key}`, group: 'Saved searches', label: s.name, keywords: `saved search ${s.query}`, checked: savedMatch?.key === s.key, run: () => openSearch(s) }),
     );
@@ -740,6 +765,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     query,
     savedMatch,
     saveSearch,
+    renameSearch,
+    removeSearch,
     saved.searches,
     openSearch,
     copyImage,
@@ -911,6 +938,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           openSearch(s);
           setSidebarOpen(false);
         }}
+        onRenameSaved={renameSearch}
         onRemoveSaved={removeSearch}
       />
 
@@ -1163,6 +1191,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       </ElementDetail>
 
       <CursorTooltip text={tooltipText} detail={tooltipDetail} />
+      {dialog}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} searchOnly={['Items']} />
       <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <DefinitionCard

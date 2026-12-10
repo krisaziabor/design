@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { LibraryData } from '@/app/lib/library-types';
 import type { SavedSearch } from '@/app/lib/saved-searches';
+import Menu from '@/app/components/shell/Menu';
 import AppSidebar, { SidebarItem as Item, SidebarSection as Section } from '@/app/components/shell/AppSidebar';
 import type { HoverTarget, useDefinitionHover } from './DefinitionCard';
 
@@ -23,6 +24,7 @@ export default function LibrarySidebar({
   savedSearches,
   activeSavedKey,
   onOpenSaved,
+  onRenameSaved,
   onRemoveSaved,
 }: {
   open: boolean;
@@ -36,6 +38,7 @@ export default function LibrarySidebar({
   savedSearches: SavedSearch[];
   activeSavedKey: string | null;
   onOpenSaved: (s: SavedSearch) => void;
+  onRenameSaved: (s: SavedSearch) => void;
   onRemoveSaved: (s: SavedSearch) => void;
 }) {
   const themes = data.collections.filter((c) => c.kind === 'theme' && c.count > 0);
@@ -58,15 +61,23 @@ export default function LibrarySidebar({
               active={activeSavedKey === s.key}
               onClick={() => onOpenSaved(s)}
               aside={
-                <button
-                  type="button"
-                  onClick={() => onRemoveSaved(s)}
-                  className="flex h-5 w-5 items-center justify-center rounded-box text-muted transition-opacity duration-150 ease-out hover:text-ink can-hover:opacity-0 can-hover:group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`Remove saved search “${s.name}”`}
-                  title="Remove"
-                >
-                  ×
-                </button>
+                <span className="block transition-opacity duration-150 ease-out can-hover:opacity-0 can-hover:group-hover:opacity-100 focus-within:opacity-100">
+                  <Menu
+                    label={`Saved search “${s.name}”`}
+                    items={[
+                      { label: 'Rename…', onSelect: () => onRenameSaved(s) },
+                      { label: 'Remove', onSelect: () => onRemoveSaved(s) },
+                    ]}
+                    triggerClassName="flex h-5 w-5 items-center justify-center rounded-box text-muted transition-colors duration-150 ease-out hover:text-ink"
+                    trigger={
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+                        <circle cx="3" cy="7" r="1.1" />
+                        <circle cx="7" cy="7" r="1.1" />
+                        <circle cx="11" cy="7" r="1.1" />
+                      </svg>
+                    }
+                  />
+                </span>
               }
             />
           ))}
