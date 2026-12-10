@@ -14,8 +14,9 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-10',
-    title: 'Name, rename and remove saved searches',
+    title: 'Naming saved searches, and new dialogs',
     changes: [
+      'Dialogs across the site are now a dark bar that rises from the bottom of the screen, wider and much shorter than the old card, so the page stays visible while you answer. Questions with one field or a yes/no fit on a single line; longer forms put their fields side by side.',
       'Save now asks what to call the search, with a name already filled in from your words and pills. Press Enter to keep it, or type your own.',
       'Point at a saved search in the sidebar for ⋯, which offers Rename… and Remove.',
       'While you’re on a saved search, ⌘K offers to rename it or remove it from your saved searches.',
