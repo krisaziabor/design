@@ -399,6 +399,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [saved],
   );
 
+  /** Back to the whole library. On a saved search its pills go too, since they came with it. */
+  const clearSearch = useCallback(() => {
+    setQuery('');
+    if (savedMatch) setParams({ type: null, collection: null, kind: null, preview: null });
+    smartAbort.current?.abort();
+    setSmart(null);
+  }, [savedMatch, setParams]);
+
   const openSearch = useCallback(
     (s: SavedSearch) => {
       setQuery(s.query);
@@ -525,7 +533,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
     if (e.key === 'Escape') {
       if (document.activeElement === searchRef.current) {
-        if (query) setQuery('');
+        if (query) clearSearch();
         else searchRef.current?.blur();
         return;
       }
@@ -760,6 +768,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
+    if (query.trim())
+      out.push({ id: 'clear-search', group: 'Library', label: savedMatch ? `Leave “${savedMatch.name}”` : 'Clear search', keywords: 'clear reset all everything back exit', run: clearSearch });
     if (query.trim() && !savedMatch) out.push({ id: 'save-search', group: 'Library', label: 'Save this search…', keywords: 'keep bookmark name', run: saveSearch });
     if (savedMatch) {
       out.push({ id: 'rename-search', group: 'Library', label: `Rename “${savedMatch.name}”…`, keywords: 'rename saved search name', run: () => renameSearch(savedMatch) });
@@ -785,6 +795,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     query,
     savedMatch,
     saveSearch,
+    clearSearch,
     renameSearch,
     removeSearch,
     saved.searches,
@@ -960,7 +971,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         savedSearches={saved.searches}
         activeSavedKey={savedMatch?.key ?? null}
         onOpenSaved={(s) => {
-          openSearch(s);
+          // Clicking the one you're on leaves it, like a Collection.
+          if (savedMatch?.key === s.key) clearSearch();
+          else openSearch(s);
           setSidebarOpen(false);
         }}
         onRenameSaved={renameSearch}
@@ -980,7 +993,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             >
               <SidebarIcon />
             </button>
-            <SearchField value={query} onChange={setQuery} inputRef={searchRef} data={data} onAsk={askClaude} />
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              inputRef={searchRef}
+              data={data}
+              onAsk={askClaude}
+              onClear={clearSearch}
+              clearLabel={savedMatch ? `Leave “${savedMatch.name}”` : 'Clear search'}
+            />
             {terms.length > 0 && (!smartForQuery || smartForQuery.status === 'loading') && (
               <button
                 type="button"

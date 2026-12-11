@@ -29,6 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Save now asks what to call the search, with a name already filled in from your words and pills. Press Enter to keep it, or type your own.',
       'Point at a saved search in the sidebar for ⋯, which offers Rename… and Remove.',
       'While you’re on a saved search, ⌘K offers to rename it or remove it from your saved searches.',
+      'Leave a saved search and get back to the whole library in one step: the × at the end of the search field, Escape in the field, clicking the saved search again in the sidebar, or Leave in ⌘K. Its pills clear with it. On an ordinary search, × just clears the words.',
     ],
   },
   {

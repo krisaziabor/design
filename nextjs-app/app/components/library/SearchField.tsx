@@ -119,8 +119,13 @@ export default function SearchField({
   inputRef,
   data,
   onAsk,
+  onClear,
+  clearLabel = 'Clear search',
 }: {
   value: string;
+  /** × beside the words; shown while there's something to clear. */
+  onClear?: () => void;
+  clearLabel?: string;
   onChange: (v: string) => void;
   inputRef: React.RefObject<HTMLInputElement>;
   data: LibraryData;
@@ -259,6 +264,23 @@ export default function SearchField({
           className="w-full max-w-md bg-transparent placeholder:text-muted focus:outline-none"
         />
       </label>
+      {onClear && value && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onClear();
+            inputRef.current?.focus();
+          }}
+          className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-box text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
+          aria-label={clearLabel}
+          title={`${clearLabel}  esc`}
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
+            <path d="M2 2l6 6M8 2 2 8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
       <AnimatePresence>
         {open && (
           <motion.ul
