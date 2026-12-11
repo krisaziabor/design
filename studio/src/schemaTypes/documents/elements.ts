@@ -115,6 +115,12 @@ export default {
       validation: (Rule) => Rule.max(12),
     },
     {
+      name: 'stackOrder',
+      title: 'Place in its stack',
+      type: 'number',
+      description: 'Items from the same source show as one stack. 0 is the cover; set by arranging the stack on the site.',
+    },
+    {
       name: 'creator',
       title: 'Creator',
       type: 'object',

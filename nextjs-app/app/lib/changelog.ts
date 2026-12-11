@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'Adding an X post with several images or videos now makes a card for each one, so every visual is saved and filed on its own.',
       'Items saved from the same source (the same post or page) now show as one stack in the grid, with a count in the corner. Open it to see a strip of the others under the picture; arrow keys step through them before moving on. In List view the row says how many there are.',
+      'Arrange a stack: drag the thumbnails in the strip under an open item, and the first one becomes the cover the grid shows. Make cover beside the count puts the one you’re on first, and ⌥← ⌥→ (or ⌘K) move it a place either way. The order is kept for next time.',
       'A post with only text, no pictures, is now always filed under Resources › References.',
     ],
   },

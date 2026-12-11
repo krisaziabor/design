@@ -40,6 +40,8 @@ export type LibraryItem = {
   /** Resources page group, for items in the Resources section. */
   resourceGroup: string | null;
   dateAdded: string | null;
+  /** Place in its source's stack, once you've arranged it (0 is the cover). Unset: the order it was saved. */
+  stackOrder: number | null;
 };
 
 /** A Type with its definition: drives filters, hover cards and the Dictionary. */

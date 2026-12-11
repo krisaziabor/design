@@ -24,6 +24,7 @@ import { useSavedSearches } from '@/app/lib/use-saved-searches';
 import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import { stackBySource, type Stacked } from '@/app/lib/source-group';
+import { saveStackOrder } from '@/app/lib/arrange-stack';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
@@ -205,19 +206,23 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   // Deleted here: hidden at once, before the refreshed data arrives.
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+  /** Stack orders arranged here, shown at once while they save. */
+  const [arranged, setArranged] = useState<Map<string, number>>(() => new Map());
 
   // ── Filtering ────────────────────────────────────────────
   const activeType = data.types.find((t) => t.slug === filters.type) ?? null;
   const activeCollection = data.collections.find((c) => c.slug === filters.collection) ?? null;
 
   const baseItems = useMemo(() => {
-    return data.items.filter((it) => {
-      if (deletedIds.has(it.id)) return false;
-      if (activeType && it.typeId !== activeType.id) return false;
-      if (activeCollection && !it.collectionIds.includes(activeCollection.id)) return false;
-      return true;
-    });
-  }, [data.items, activeType, activeCollection, deletedIds]);
+    return data.items
+      .filter((it) => {
+        if (deletedIds.has(it.id)) return false;
+        if (activeType && it.typeId !== activeType.id) return false;
+        if (activeCollection && !it.collectionIds.includes(activeCollection.id)) return false;
+        return true;
+      })
+      .map((it) => (arranged.has(it.id) ? { ...it, stackOrder: arranged.get(it.id)! } : it));
+  }, [data.items, activeType, activeCollection, deletedIds, arranged]);
 
   const kindCounts = useMemo(() => {
     const counts = new Map<ItemKind, number>();
@@ -437,6 +442,45 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     }
     return { parts, leads: parts.flatMap((x) => x.leads), expanded: parts.flatMap((x) => x.expanded), stacks, leadOf };
   }, [sections, visibleItems]);
+  // Every stack in full (a filter can hide some of one), so arranging keeps hidden members in place.
+  const allStacks = useMemo(
+    () => stackBySource(data.items.filter((it) => !deletedIds.has(it.id)).map((it) => (arranged.has(it.id) ? { ...it, stackOrder: arranged.get(it.id)! } : it))),
+    [data.items, deletedIds, arranged],
+  );
+  /** Rearrange a stack from the order shown (cover first). Shows at once, then saves. */
+  const arrangeStack = useCallback(
+    (shown: string[]) => {
+      const full = allStacks.stacks.get(allStacks.leadOf.get(shown[0]) ?? '')?.map((it) => it.id);
+      if (!full) return;
+      const visible = new Set(shown);
+      let k = 0;
+      const next = full.map((id) => (visible.has(id) ? shown[k++] : id));
+      const before = arranged;
+      setArranged((m) => {
+        const n = new Map(m);
+        next.forEach((id, i) => n.set(id, i));
+        return n;
+      });
+      saveStackOrder(next).then((ok) => (ok ? refreshLibrary() : setArranged(before)));
+    },
+    [allStacks, arranged, refreshLibrary],
+  );
+  /** Move the open item within its stack: to the front, or one place either way. */
+  const moveInStack = useCallback(
+    (id: string, where: 'cover' | -1 | 1) => {
+      const ids = stacked.stacks.get(stacked.leadOf.get(id) ?? '')?.map((it) => it.id);
+      if (!ids) return;
+      const i = ids.indexOf(id);
+      const to = where === 'cover' ? 0 : Math.min(ids.length - 1, Math.max(0, i + where));
+      if (to === i) return;
+      const next = ids.filter((x) => x !== id);
+      next.splice(to, 0, id);
+      arrangeStack(next);
+      if (to === 0) toast('Made it the cover');
+    },
+    [stacked, arrangeStack],
+  );
+
   /** Every item, each stack's members together: the order the detail view walks. */
   const walkItems = stacked.expanded;
   const leadIdOf = useCallback((id: string | null) => (id ? stacked.leadOf.get(id) ?? id : null), [stacked]);
@@ -561,10 +605,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         moveCursor(-1);
         break;
       case 'ArrowRight':
+        // ⌥→ on an open item in a stack: move it later in the stack.
+        if (e.altKey && previewId) return moveInStack(previewId, 1);
         if (reel && !previewId) return; // the reel handles ← →
         moveCursor(1);
         break;
       case 'ArrowLeft':
+        if (e.altKey && previewId) return moveInStack(previewId, -1);
         if (reel && !previewId) return;
         moveCursor(-1);
         break;
@@ -718,6 +765,16 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         },
       );
       if (!previewId) out.push({ id: 'item-open', group: 'This item', label: 'Open', hint: '↵', run: () => openPreview(targetItem.id) });
+      const stackIds = stacked.stacks.get(stacked.leadOf.get(targetItem.id) ?? '')?.map((it) => it.id);
+      if (previewId && stackIds) {
+        const at = stackIds.indexOf(targetItem.id);
+        if (at > 0) {
+          out.push({ id: 'stack-cover', group: 'This item', label: 'Make it the stack’s cover', keywords: 'stack thumbnail first lead order group', run: () => moveInStack(targetItem.id, 'cover') });
+          out.push({ id: 'stack-earlier', group: 'This item', label: 'Move earlier in its stack', keywords: 'stack order left before', hint: '⌥←', run: () => moveInStack(targetItem.id, -1) });
+        }
+        if (at < stackIds.length - 1)
+          out.push({ id: 'stack-later', group: 'This item', label: 'Move later in its stack', keywords: 'stack order right after', hint: '⌥→', run: () => moveInStack(targetItem.id, 1) });
+      }
     }
     LAYOUTS.forEach((l) =>
       out.push({ id: `layout-${l}`, group: 'View', label: `Layout: ${LABELS.layout[l]}`, keywords: 'view', checked: settings.layout === l, run: () => setSettings({ layout: l }) }),
@@ -794,6 +851,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   }, [
     query,
     savedMatch,
+    stacked,
+    moveInStack,
     saveSearch,
     clearSearch,
     renameSearch,
@@ -1212,7 +1271,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               position={previewIndex >= 0 ? { index: previewIndex, total: walkItems.length, label: positionLabel } : null}
               onPrev={previewIndex > 0 ? () => moveCursor(-1) : null}
               onNext={previewIndex >= 0 && previewIndex < walkItems.length - 1 ? () => moveCursor(1) : null}
-              stack={previewStack ? { items: previewStack, onOpen: openPreview } : null}
+              stack={previewStack ? { items: previewStack, onOpen: openPreview, onArrange: arrangeStack } : null}
               onClose={closePreview}
               fullPageHref={fullPageHref(previewItem.id)}
               pin={{ pinned: pinnedIds.includes(previewItem.id), toggle: () => togglePin(previewItem.id) }}

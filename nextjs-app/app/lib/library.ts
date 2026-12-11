@@ -9,7 +9,7 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
  */
 
 const ITEM_FIELDS = `
-    _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, dateAdded, resourceGroup,
+    _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, dateAdded, resourceGroup, stackOrder,
     "creator": creator{ name, handle, url },
     "imageRef": image.asset._ref,
     "thumbRef": thumbnail.asset._ref,
@@ -117,6 +117,7 @@ function toItem(r: any): LibraryItem {
     noteText: (r.noteText || []).filter((t: unknown) => typeof t === 'string' && t.trim()),
     resourceGroup: r.resourceGroup || null,
     dateAdded: r.dateAdded || null,
+    stackOrder: typeof r.stackOrder === 'number' ? r.stackOrder : null,
   };
 }
 

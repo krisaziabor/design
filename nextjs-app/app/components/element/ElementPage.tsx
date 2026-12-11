@@ -1,5 +1,6 @@
 'use client';
 
+import { saveStackOrder } from '@/app/lib/arrange-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -158,7 +159,16 @@ export default function ElementPage({
             }
             related={related}
             hrefFor={hrefFor}
-            stack={stack ? { items: stack } : null}
+            stack={
+              stack
+                ? {
+                    items: stack,
+                    onArrange: (ids) => {
+                      saveStackOrder(ids).then((ok) => ok && router.refresh());
+                    },
+                  }
+                : null
+            }
             labels={{
               type: types.find((t) => t.id === item.typeId)?.name ?? null,
               collections: item.collectionIds.map((id) => allCollections.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n)),

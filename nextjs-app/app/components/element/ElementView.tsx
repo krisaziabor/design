@@ -13,7 +13,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { Field } from '@/app/components/library/FilingEditor';
@@ -98,7 +98,7 @@ export default function ElementView({
 }: {
   item: LibraryItem;
   /** The other items saved from the same source (a post's other images), this one included. */
-  stack?: { items: LibraryItem[]; onOpen?: (id: string) => void } | null;
+  stack?: { items: LibraryItem[]; onOpen?: (id: string) => void; onArrange?: (ids: string[]) => void } | null;
   variant: ElementVariant;
   position?: ElementPosition | null;
   onPrev?: (() => void) | null;
@@ -215,7 +215,7 @@ export default function ElementView({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <div className="relative h-[55vh] min-w-0 shrink-0 md:h-auto md:min-h-0 md:flex-1 md:shrink">
           {media}
-          {stack && stack.items.length > 1 && <StackStrip items={stack.items} currentId={item.id} onOpen={stack.onOpen} hrefFor={hrefFor} />}
+          {stack && stack.items.length > 1 && <StackStrip items={stack.items} currentId={item.id} onOpen={stack.onOpen} onArrange={stack.onArrange} hrefFor={hrefFor} />}
         </div>
         <aside className="w-full shrink-0 border-t border-hairline md:min-h-0 md:w-[380px] md:overflow-y-auto md:border-l md:border-t-0">
           {info}
@@ -1157,50 +1157,128 @@ function Related({
   );
 }
 
-/** The items saved from this one's source, in the order they were saved. */
+/**
+ * The items saved from this one's source, in the stack's order. Drag a thumbnail to
+ * rearrange them; the first is the cover the grid shows.
+ */
 function StackStrip({
   items,
   currentId,
   onOpen,
   hrefFor,
+  onArrange,
 }: {
   items: LibraryItem[];
   currentId: string;
   onOpen?: (id: string) => void;
   hrefFor?: (id: string) => string;
+  /** Save a new order (every id, cover first). Without it the strip only navigates. */
+  onArrange?: (ids: string[]) => void;
 }) {
-  const at = items.findIndex((it) => it.id === currentId);
+  const given = items.map((it) => it.id).join(' ');
+  const [order, setOrder] = useState(() => items.map((it) => it.id));
+  useEffect(() => setOrder(given.split(' ')), [given]);
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const dragged = useRef(false);
+  const orderRef = useRef(order);
+  orderRef.current = order;
+
+  const commit = (next: string[]) => {
+    if (next.join(' ') !== given) onArrange?.(next);
+  };
+  const at = order.indexOf(currentId);
+
   return (
-    <nav
-      aria-label="From the same source"
-      className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-4 md:bottom-5"
-    >
-      <div className="flex max-w-full gap-1.5 overflow-x-auto p-0.5">
-        {items.map((it, i) => {
-          const on = it.id === currentId;
-          const cls = `relative block h-11 w-11 shrink-0 overflow-hidden rounded-[6px] bg-well outline-none transition-[opacity,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ink/40 ${
+    <nav aria-label="From the same source" className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-4 md:bottom-5">
+      <Reorder.Group
+        as="div"
+        axis="x"
+        values={order}
+        onReorder={setOrder}
+        className="flex max-w-full gap-1.5 overflow-x-auto p-0.5"
+      >
+        {order.map((id, i) => {
+          const it = byId.get(id);
+          if (!it) return null;
+          const on = id === currentId;
+          const cls = `relative block h-11 w-11 overflow-hidden rounded-[6px] bg-well outline-none transition-[opacity,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ink/40 ${
             on ? 'shadow-[0_0_0_1.5px_rgb(var(--ink))]' : 'opacity-60 shadow-[0_0_0_1px_rgba(0,0,0,0.06)] hover:opacity-100'
-          }`;
+          } ${onArrange ? 'cursor-grab active:cursor-grabbing' : ''}`;
           const inner = it.thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={it.thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={it.thumb} alt="" loading="lazy" draggable={false} className="pointer-events-none h-full w-full object-cover" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-[11px] text-muted">{i + 1}</span>
           );
-          const label = `${i + 1} of ${items.length}: ${it.title}`;
-          return hrefFor ? (
-            <Link key={it.id} href={hrefFor(it.id)} className={cls} aria-label={label} aria-current={on ? 'true' : undefined} title={label}>
-              {inner}
-            </Link>
-          ) : (
-            <button key={it.id} type="button" onClick={() => onOpen?.(it.id)} className={cls} aria-label={label} aria-current={on ? 'true' : undefined} title={label}>
-              {inner}
-            </button>
+          const label = `${i + 1} of ${order.length}${i === 0 ? ' (cover)' : ''}: ${it.title}`;
+          // A drag that ends over a thumbnail isn't a click on it.
+          const guard = (e: React.MouseEvent) => {
+            if (dragged.current) {
+              e.preventDefault();
+              dragged.current = false;
+              return true;
+            }
+            return false;
+          };
+          return (
+            <Reorder.Item
+              key={id}
+              value={id}
+              as="div"
+              drag={onArrange ? 'x' : false}
+              dragListener={Boolean(onArrange)}
+              onDragStart={() => {
+                dragged.current = true;
+              }}
+              onDragEnd={() => {
+                commit(orderRef.current);
+                // Let the click that follows the drop see the flag, then clear it.
+                window.setTimeout(() => (dragged.current = false), 0);
+              }}
+              className="shrink-0"
+              whileDrag={{ scale: 1.08, zIndex: 1 }}
+            >
+              {hrefFor ? (
+                <Link
+                  href={hrefFor(id)}
+                  draggable={false}
+                  onClick={(e) => guard(e)}
+                  className={cls}
+                  aria-label={label}
+                  aria-current={on ? 'true' : undefined}
+                  title={label}
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => !guard(e) && onOpen?.(id)}
+                  className={cls}
+                  aria-label={label}
+                  aria-current={on ? 'true' : undefined}
+                  title={label}
+                >
+                  {inner}
+                </button>
+              )}
+            </Reorder.Item>
           );
         })}
-      </div>
-      <p className="tabular-nums text-muted">
-        {at + 1} of {items.length} from this source
+      </Reorder.Group>
+      <p className="flex items-baseline gap-2 tabular-nums text-muted">
+        <span title={onArrange ? 'Drag to rearrange. The first is the cover.' : undefined}>
+          {at + 1} of {order.length} from this source
+        </span>
+        {onArrange && at > 0 && (
+          <button
+            type="button"
+            onClick={() => commit([currentId, ...order.filter((x) => x !== currentId)])}
+            className="text-muted underline decoration-black/20 underline-offset-2 transition-colors duration-150 ease-out hover:text-ink"
+          >
+            Make cover
+          </button>
+        )}
       </p>
     </nav>
   );

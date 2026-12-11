@@ -39,8 +39,16 @@ export type Stacked = {
 };
 
 const added = (it: LibraryItem) => it.dateAdded ?? '';
+const placeOf = (it: LibraryItem) => (typeof it.stackOrder === 'number' ? it.stackOrder : Number.POSITIVE_INFINITY);
 
-/** Fold items that share a source into stacks. The first one saved leads, so a post reads in its own order. */
+/** A stack's order: the one you arranged, then (for anything not yet placed) the order saved. */
+export const byStackOrder = (a: LibraryItem, b: LibraryItem) =>
+  placeOf(a) - placeOf(b) || added(a).localeCompare(added(b)) || a.id.localeCompare(b.id);
+
+/**
+ * Fold items that share a source into stacks. The cover leads: the first in the order you
+ * arranged, or else the first one saved, so a post reads in its own order.
+ */
 export function stackBySource(items: LibraryItem[]): Stacked {
   const byKey = new Map<string, LibraryItem[]>();
   for (const it of items) {
@@ -65,7 +73,7 @@ export function stackBySource(items: LibraryItem[]): Stacked {
     }
     if (placed.has(k!)) continue;
     placed.add(k!);
-    const ordered = [...group].sort((a, b) => added(a).localeCompare(added(b)) || a.id.localeCompare(b.id));
+    const ordered = [...group].sort(byStackOrder);
     leads.push(ordered[0]);
     expanded.push(...ordered);
     stacks.set(ordered[0].id, ordered);
