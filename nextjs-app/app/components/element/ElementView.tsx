@@ -94,8 +94,11 @@ export default function ElementView({
   pin,
   labels,
   onFindColor,
+  stack,
 }: {
   item: LibraryItem;
+  /** The other items saved from the same source (a post's other images), this one included. */
+  stack?: { items: LibraryItem[]; onOpen?: (id: string) => void } | null;
   variant: ElementVariant;
   position?: ElementPosition | null;
   onPrev?: (() => void) | null;
@@ -181,7 +184,7 @@ export default function ElementView({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-      className="flex h-full w-full items-center justify-center p-4 md:p-8"
+      className={`flex h-full w-full items-center justify-center p-4 md:p-8 ${stack && stack.items.length > 1 ? 'pb-20 md:pb-24' : ''}`}
     >
       <Media
         item={item}
@@ -210,7 +213,10 @@ export default function ElementView({
         pin={pin}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-        <div className="relative h-[55vh] min-w-0 shrink-0 md:h-auto md:min-h-0 md:flex-1 md:shrink">{media}</div>
+        <div className="relative h-[55vh] min-w-0 shrink-0 md:h-auto md:min-h-0 md:flex-1 md:shrink">
+          {media}
+          {stack && stack.items.length > 1 && <StackStrip items={stack.items} currentId={item.id} onOpen={stack.onOpen} hrefFor={hrefFor} />}
+        </div>
         <aside className="w-full shrink-0 border-t border-hairline md:min-h-0 md:w-[380px] md:overflow-y-auto md:border-l md:border-t-0">
           {info}
         </aside>
@@ -1148,6 +1154,55 @@ function Related({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The items saved from this one's source, in the order they were saved. */
+function StackStrip({
+  items,
+  currentId,
+  onOpen,
+  hrefFor,
+}: {
+  items: LibraryItem[];
+  currentId: string;
+  onOpen?: (id: string) => void;
+  hrefFor?: (id: string) => string;
+}) {
+  const at = items.findIndex((it) => it.id === currentId);
+  return (
+    <nav
+      aria-label="From the same source"
+      className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-4 md:bottom-5"
+    >
+      <div className="flex max-w-full gap-1.5 overflow-x-auto p-0.5">
+        {items.map((it, i) => {
+          const on = it.id === currentId;
+          const cls = `relative block h-11 w-11 shrink-0 overflow-hidden rounded-[6px] bg-well outline-none transition-[opacity,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ink/40 ${
+            on ? 'shadow-[0_0_0_1.5px_rgb(var(--ink))]' : 'opacity-60 shadow-[0_0_0_1px_rgba(0,0,0,0.06)] hover:opacity-100'
+          }`;
+          const inner = it.thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={it.thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-[11px] text-muted">{i + 1}</span>
+          );
+          const label = `${i + 1} of ${items.length}: ${it.title}`;
+          return hrefFor ? (
+            <Link key={it.id} href={hrefFor(it.id)} className={cls} aria-label={label} aria-current={on ? 'true' : undefined} title={label}>
+              {inner}
+            </Link>
+          ) : (
+            <button key={it.id} type="button" onClick={() => onOpen?.(it.id)} className={cls} aria-label={label} aria-current={on ? 'true' : undefined} title={label}>
+              {inner}
+            </button>
+          );
+        })}
+      </div>
+      <p className="tabular-nums text-muted">
+        {at + 1} of {items.length} from this source
+      </p>
+    </nav>
   );
 }
 

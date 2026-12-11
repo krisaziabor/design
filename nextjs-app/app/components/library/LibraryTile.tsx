@@ -41,8 +41,11 @@ function LibraryTile({
   onOpen,
   onTogglePin,
   onHover,
+  stack,
 }: {
   item: LibraryItem;
+  /** How many items share this one's source (it leads the stack). */
+  stack?: number;
   index: number;
   selected: boolean;
   /** Keyboard cursor is on this tile. */
@@ -93,7 +96,7 @@ function LibraryTile({
         onClick={() => onOpen(item.id)}
         style={{ aspectRatio: aspect ?? tileAspect(item), borderRadius: 'var(--tile-radius, 4px)' }}
         className="relative block w-full overflow-hidden bg-well outline-none"
-        aria-label={item.title}
+        aria-label={stack && stack > 1 ? `${item.title}, 1 of ${stack} from this source` : item.title}
       >
         {item.thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -129,6 +132,17 @@ function LibraryTile({
         />
       </button>
 
+      {/* A stack: items saved from the same source. Open it to step through them. */}
+      {stack !== undefined && stack > 1 && (
+        <span
+          className="pointer-events-none absolute left-2 top-2 flex h-6 items-center gap-1 rounded-box border border-black/[0.08] bg-off-white/85 px-1.5 tabular-nums text-ink backdrop-blur-sm"
+          aria-hidden
+        >
+          <StackIcon />
+          {stack}
+        </span>
+      )}
+
       {caption && (
         <p className="truncate pt-1.5 font-content text-muted" style={{ height: CAPTION_PX }} title={item.title}>
           {item.title}
@@ -152,6 +166,15 @@ function LibraryTile({
         </button>
       )}
     </div>
+  );
+}
+
+function StackIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+      <rect x="1.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor" />
+      <path d="M3.5 1.5h5.8a1.2 1.2 0 0 1 1.2 1.2v5.8" stroke="currentColor" strokeLinecap="round" />
+    </svg>
   );
 }
 

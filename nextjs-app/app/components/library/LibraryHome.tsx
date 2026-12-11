@@ -23,6 +23,7 @@ import { MAX_PINS, usePins } from '@/app/lib/use-pins';
 import { useSavedSearches } from '@/app/lib/use-saved-searches';
 import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
 import { useDialogs } from '@/app/components/shell/Dialog';
+import { stackBySource, type Stacked } from '@/app/lib/source-group';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
@@ -416,19 +417,35 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     saved.save({ ...savedMatch, picks: smart.picks });
   }, [smart, savedMatch, currentSearch.query, saved]);
 
+  // Items from the same exact source (a post's four images) show as one stack, led by
+  // the first one saved. Each search heading stacks its own items.
+  const stacked = useMemo(() => {
+    const parts: Stacked[] = sections ? sections.map((sec) => stackBySource(sec.items)) : [stackBySource(visibleItems)];
+    const stacks = new Map<string, LibraryItem[]>();
+    const leadOf = new Map<string, string>();
+    for (const part of parts) {
+      part.stacks.forEach((v, k) => stacks.set(k, v));
+      part.leadOf.forEach((v, k) => leadOf.set(k, v));
+    }
+    return { parts, leads: parts.flatMap((x) => x.leads), expanded: parts.flatMap((x) => x.expanded), stacks, leadOf };
+  }, [sections, visibleItems]);
+  /** Every item, each stack's members together: the order the detail view walks. */
+  const walkItems = stacked.expanded;
+  const leadIdOf = useCallback((id: string | null) => (id ? stacked.leadOf.get(id) ?? id : null), [stacked]);
+
   // Recent reel: the newest saves (by date, ignoring pins), then everything else as a list.
   const { reelItems, restItems } = useMemo(() => {
     // Search results read as a list under their headings, not a reel.
-    if (settings.layout !== 'reel' || sections) return { reelItems: [] as LibraryItem[], restItems: visibleItems };
-    const reel = [...visibleItems]
+    if (settings.layout !== 'reel' || sections) return { reelItems: [] as LibraryItem[], restItems: stacked.leads };
+    const reel = [...stacked.leads]
       .sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''))
       .slice(0, REEL_SIZE);
     const ids = new Set(reel.map((it) => it.id));
-    return { reelItems: reel, restItems: visibleItems.filter((it) => !ids.has(it.id)) };
-  }, [settings.layout, visibleItems, sections]);
+    return { reelItems: reel, restItems: stacked.leads.filter((it) => !ids.has(it.id)) };
+  }, [settings.layout, stacked, sections]);
 
-  /** Items j/k walk through, in on-screen order. */
-  const navItems = settings.layout === 'reel' ? restItems : visibleItems;
+  /** Items j/k walk through, in on-screen order (one per stack). */
+  const navItems = settings.layout === 'reel' ? restItems : stacked.leads;
 
 
   // ── Item actions ─────────────────────────────────────────
@@ -455,9 +472,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const moveCursor = useCallback(
     (delta: number) => {
       // With an item open, walk everything on screen (the reel included), in order.
-      const list = previewId ? visibleItems : navItems;
+      // With an item open, step through each stack's members too.
+      const list = previewId ? walkItems : navItems;
       if (!list.length) return;
-      const from = list.findIndex((it) => it.id === (previewId ?? cursorId));
+      const at = previewId ?? cursorId;
+      const lead = previewId ? null : leadIdOf(at);
+      const from = list.findIndex((it) => it.id === at || it.id === lead);
       const nextIndex = from < 0 ? (delta > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, from + delta));
       const next = list[nextIndex];
       lastKeyNavAt.current = performance.now();
@@ -467,7 +487,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         document.querySelector(`[data-item-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' }),
       );
     },
-    [cursorId, navItems, previewId, setParams, visibleItems],
+    [cursorId, navItems, previewId, setParams, walkItems, leadIdOf],
   );
 
   const onHover = useCallback((id: string | null) => {
@@ -816,7 +836,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const tooltipDetail = tipOn ? whyById.get(hoverId!) ?? null : null;
 
   // ── Detail view ──────────────────────────────────────────
-  const previewIndex = previewId ? visibleItems.findIndex((it) => it.id === previewId) : -1;
+  const previewIndex = previewId ? walkItems.findIndex((it) => it.id === previewId) : -1;
+  const previewStack = previewId ? stacked.stacks.get(leadIdOf(previewId)!) ?? null : null;
   const positionLabel =
     [activeType?.name, activeCollection?.name, filters.kind ? KIND_LABELS[filters.kind] : null, deferredQuery.trim() ? `“${deferredQuery.trim()}”` : null]
       .filter(Boolean)
@@ -824,13 +845,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   // Warm the large stills you're likely to open next: either side of the open item, else what you're pointing at.
   usePreloadStills(
     previewIndex >= 0
-      ? [visibleItems[previewIndex + 1], visibleItems[previewIndex - 1], visibleItems[previewIndex + 2]]
+      ? [walkItems[previewIndex + 1], walkItems[previewIndex - 1], walkItems[previewIndex + 2]]
       : [hoverId ? byId.get(hoverId) : cursorId ? byId.get(cursorId) : null],
   );
-  const related = useMemo(
-    () => (previewItem ? relatedFor(previewItem, data.items, allCollections) : []),
-    [previewItem, data.items, allCollections],
-  );
+  const related = useMemo(() => {
+    if (!previewItem) return [];
+    // Its own stack shows above; leave those out of “More from”.
+    const own = new Set(previewStack?.map((it) => it.id) ?? []);
+    return relatedFor(previewItem, own.size ? data.items.filter((it) => !own.has(it.id)) : data.items, allCollections);
+  }, [previewItem, previewStack, data.items, allCollections]);
 
   // The uniform grid's tile width, so tiles can ask for an image that size.
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
@@ -848,8 +871,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     <LibraryTile
       item={it}
       index={i}
-      selected={previewId === it.id}
-      cursor={cursorId === it.id}
+      selected={leadIdOf(previewId) === it.id}
+      cursor={leadIdOf(cursorId) === it.id}
+      stack={stacked.stacks.get(it.id)?.length}
       pinned={pinnedIds.includes(it.id)}
       canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
       caption={showCaption}
@@ -897,8 +921,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       <LibraryList
         items={items}
         names={names}
-        selectedId={previewId}
-        cursorId={cursorId}
+        selectedId={leadIdOf(previewId)}
+        cursorId={leadIdOf(cursorId)}
+        stacks={stacked.stacks}
         onOpen={openPreview}
         onHover={onHover}
         why={why}
@@ -1107,14 +1132,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               {sections ? (
                 <>
                   {sections.map((sec, si) => {
-                    const offset = sections.slice(0, si).reduce((n, x) => n + x.items.length, 0);
+                    const offset = stacked.parts.slice(0, si).reduce((n, x) => n + x.leads.length, 0);
                     return (
                       <section key={sec.key} className={si > 0 ? 'mt-10' : undefined} aria-label={sec.label}>
                         <h2 className="mb-3 flex items-baseline gap-2 font-content italic text-muted">
                           {sec.label}
                           <span className="not-italic font-sans tabular-nums text-muted/70">{sec.items.length}</span>
                         </h2>
-                        {renderItems(sec.items, offset, si === 0, sec.why.size > 0 ? sec.why : undefined)}
+                        {renderItems(stacked.parts[si]?.leads ?? sec.items, offset, si === 0, sec.why.size > 0 ? sec.why : undefined)}
                       </section>
                     );
                   })}
@@ -1122,7 +1147,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 </>
               ) : (
                 <>
-                  {settings.layout !== 'reel' && renderItems(visibleItems, 0, true)}
+                  {settings.layout !== 'reel' && renderItems(stacked.leads, 0, true)}
                   {settings.layout === 'reel' && (
                     <>
                       <RecentReel
@@ -1138,8 +1163,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                           <LibraryList
                             items={restItems}
                             names={names}
-                            selectedId={previewId}
-                            cursorId={cursorId}
+                            selectedId={leadIdOf(previewId)}
+                            cursorId={leadIdOf(cursorId)}
+                            stacks={stacked.stacks}
                             onOpen={openPreview}
                             onHover={onHover}
                           />
@@ -1162,9 +1188,10 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             <ElementView
               item={previewItem}
               variant="overlay"
-              position={previewIndex >= 0 ? { index: previewIndex, total: visibleItems.length, label: positionLabel } : null}
+              position={previewIndex >= 0 ? { index: previewIndex, total: walkItems.length, label: positionLabel } : null}
               onPrev={previewIndex > 0 ? () => moveCursor(-1) : null}
-              onNext={previewIndex >= 0 && previewIndex < visibleItems.length - 1 ? () => moveCursor(1) : null}
+              onNext={previewIndex >= 0 && previewIndex < walkItems.length - 1 ? () => moveCursor(1) : null}
+              stack={previewStack ? { items: previewStack, onOpen: openPreview } : null}
               onClose={closePreview}
               fullPageHref={fullPageHref(previewItem.id)}
               pin={{ pinned: pinnedIds.includes(previewItem.id), toggle: () => togglePin(previewItem.id) }}
@@ -1180,7 +1207,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               related={related}
               onOpenRelated={openPreview}
               onDeleted={(id) => {
-                const next = visibleItems[previewIndex + 1] ?? visibleItems[previewIndex - 1];
+                const next = walkItems[previewIndex + 1] ?? walkItems[previewIndex - 1];
                 setDeletedIds((s) => new Set(s).add(id));
                 if (next && next.id !== id) openPreview(next.id);
                 else closePreview();

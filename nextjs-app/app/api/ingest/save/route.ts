@@ -8,6 +8,7 @@ import { refArray } from '@/app/lib/ingest/refs';
 import { sanitizeCreator } from '@/app/lib/creator';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
+import { TEXT_ONLY_GROUP } from '@/app/lib/ingest/visuals';
 import { writeClient } from '@/sanity/lib/write-client';
 
 export const runtime = 'nodejs';
@@ -108,9 +109,9 @@ export async function POST(req: NextRequest) {
 
   // Filing: only accept ids that exist.
   const { types, collections } = await getTaxonomy();
-  const section = p.section === 'resources' ? 'resources' : 'library';
-  const typeId = section === 'library' ? types.find((t) => t.id === p.typeId)?.id ?? null : null;
-  const resourceGroup =
+  let section = p.section === 'resources' ? 'resources' : 'library';
+  let typeId = section === 'library' ? types.find((t) => t.id === p.typeId)?.id ?? null : null;
+  let resourceGroup =
     section === 'resources' && RESOURCE_GROUPS.includes(p.resourceGroup as (typeof RESOURCE_GROUPS)[number])
       ? p.resourceGroup
       : null;
@@ -158,6 +159,13 @@ export async function POST(req: NextRequest) {
         if (fileAsset) thumb = m;
         else image = m;
       }
+    }
+
+    // A post on X with nothing to look at is read, not looked at: it files under References.
+    if (p.source === 'x' && !image && !fileAsset && !thumb) {
+      section = 'resources';
+      typeId = null;
+      resourceGroup = TEXT_ONLY_GROUP;
     }
 
     // A screenshot added by hand to a link that couldn't be read: the item is still the link.

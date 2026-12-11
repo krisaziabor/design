@@ -1,5 +1,6 @@
 'use client';
 
+import { isTextOnlyPost, TEXT_ONLY_GROUP, type IngestVisual } from '@/app/lib/ingest/visuals';
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
@@ -42,6 +43,9 @@ type Meta = {
   creator: { name: string | null; handle: string | null; url: string | null } | null;
   imageUrl: string | null;
   videoUrl: string | null;
+  /** Every visual in the post; each becomes its own card and item. */
+  media?: IngestVisual[];
+  unread?: boolean;
 };
 
 type Entry = {
@@ -212,25 +216,48 @@ export default function AddTray({
           return;
         }
         const m: Meta = json.metadata;
-        patch(id, {
-          meta: m,
+        const visuals: IngestVisual[] = m.media?.length ? m.media : [{ imageUrl: m.imageUrl, videoUrl: m.videoUrl }];
+        const duplicate = existingUrls.has(m.url) || existingUrls.has(url);
+        // A post with several visuals: one card (and one item) per visual, filed on its own.
+        // They share the source, so the library stacks them back together.
+        const ids = visuals.map((_, i) => (i === 0 ? id : newId()));
+        const cardFor = (v: IngestVisual, i: number): Partial<Entry> => ({
+          meta: { ...m, imageUrl: v.imageUrl, videoUrl: v.videoUrl },
           url: m.url,
           title: m.title,
-          host: m.host,
-          preview: m.imageUrl,
-          kind: m.videoUrl ? 'video' : m.source === 'image' ? 'image' : 'link',
-          duplicate: existingUrls.has(m.url) || existingUrls.has(url),
+          host: visuals.length > 1 ? `${m.host} · ${i + 1} of ${visuals.length}` : m.host,
+          preview: v.imageUrl,
+          kind: v.videoUrl ? 'video' : m.source === 'image' ? 'image' : 'link',
+          duplicate,
         });
-        await suggest(id, {
-          title: m.title,
-          url: m.url,
-          host: m.host,
-          siteName: m.siteName,
-          author: m.author,
-          description: m.description,
-          mediaKind: m.videoUrl ? 'video post' : m.source === 'image' ? 'image' : 'link',
-          imageUrl: m.imageUrl,
+        setEntries((list) => {
+          const at = list.findIndex((e) => e.id === id);
+          if (at < 0) return list;
+          const first = { ...list[at], ...cardFor(visuals[0], 0) };
+          const rest: Entry[] = visuals.slice(1).map((v, i) => ({ ...first, ...cardFor(v, i + 1), id: ids[i + 1], stage: 'filing', comment: '' }));
+          return [...list.slice(0, at), first, ...rest, ...list.slice(at + 1)];
         });
+        const textOnly = isTextOnlyPost(m);
+        await Promise.all(
+          visuals.map(async (v, i) => {
+            await suggest(ids[i], {
+              title: m.title,
+              url: m.url,
+              host: m.host,
+              siteName: m.siteName,
+              author: m.author,
+              description: m.description,
+              mediaKind: v.videoUrl ? 'video post' : m.source === 'image' ? 'image' : textOnly ? 'text-only post' : 'link',
+              imageUrl: v.imageUrl,
+            });
+            // Nothing to look at: it's read, not looked at, so it lives under References.
+            if (textOnly)
+              patch(ids[i], (e) => ({
+                filing: { ...e.filing, section: 'resources', typeId: null, resourceGroup: TEXT_ONLY_GROUP },
+                reason: 'A post with only text goes under Resources › References.',
+              }));
+          }),
+        );
       })();
     },
     [existingUrls, patch, suggest],

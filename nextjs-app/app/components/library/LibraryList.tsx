@@ -29,8 +29,11 @@ export default function LibraryList({
   onOpen,
   onHover,
   why,
+  stacks,
 }: {
   items: LibraryItem[];
+  /** Stacks of items from one source, by lead id: the row says how many. */
+  stacks?: Map<string, LibraryItem[]>;
   /** Why each item is here (search results): shown under its title. */
   why?: Map<string, string>;
   names: Map<string, string>;
@@ -51,6 +54,7 @@ export default function LibraryList({
           onOpen={onOpen}
           onHover={onHover}
           why={why?.get(it.id) ?? null}
+          stack={stacks?.get(it.id)?.length ?? 0}
         />
       ))}
     </ul>
@@ -65,9 +69,11 @@ const Row = memo(function Row({
   onOpen,
   onHover,
   why,
+  stack,
 }: {
   item: LibraryItem;
   why: string | null;
+  stack: number;
   category: string;
   active: boolean;
   cursor: boolean;
@@ -99,7 +105,10 @@ const Row = memo(function Row({
           )}
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-content text-ink">{item.title}</span>
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate font-content text-ink">{item.title}</span>
+            {stack > 1 && <span className="shrink-0 tabular-nums text-muted">{stack} from this source</span>}
+          </span>
           {why && (
             <span className="block truncate font-content italic text-muted" title={why}>
               {why}

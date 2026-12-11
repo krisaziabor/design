@@ -29,7 +29,10 @@ export default function ElementPage({
   related,
   types,
   collections,
+  stack,
 }: {
+  /** Items saved from the same source, this one included (two or more). */
+  stack: LibraryItem[] | null;
   item: LibraryItem;
   prevId: string | null;
   nextId: string | null;
@@ -155,6 +158,7 @@ export default function ElementPage({
             }
             related={related}
             hrefFor={hrefFor}
+            stack={stack ? { items: stack } : null}
             labels={{
               type: types.find((t) => t.id === item.typeId)?.name ?? null,
               collections: item.collectionIds.map((id) => allCollections.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n)),

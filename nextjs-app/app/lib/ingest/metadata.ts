@@ -1,6 +1,7 @@
 import 'server-only';
 import { safeFetch } from './safe-fetch';
 import { handleFromProfileUrl, type Creator } from '@/app/lib/creator';
+import type { IngestVisual } from './visuals';
 
 /**
  * URL → metadata for the Add flow. A lean, serverless-friendly port of the
@@ -24,7 +25,23 @@ export type IngestMetadata = {
   imageUrl: string | null;
   /** Direct video file, when the source exposes one (X posts). */
   videoUrl: string | null;
+  /**
+   * Every visual in the post, in order: a post with four images lists four. Each is saved
+   * as its own item. Empty for a post that is only text. `imageUrl`/`videoUrl` are the first.
+   */
+  media: IngestVisual[];
+  /** The post's media couldn't be seen (read through oEmbed), so it may not be text-only. */
+  unread?: boolean;
 };
+
+export type { IngestVisual } from './visuals';
+
+/** What each source reader returns; `media` defaults to the one preview it found. */
+type RawMetadata = Omit<IngestMetadata, 'media' | 'unread'> & Partial<Pick<IngestMetadata, 'media' | 'unread'>>;
+
+/** The single visual a non-post page has (its preview picture), as a list. */
+const one = (imageUrl: string | null, videoUrl: string | null = null): IngestVisual[] =>
+  imageUrl || videoUrl ? [{ imageUrl, videoUrl }] : [];
 
 const HTML_MAX = 3 * 1024 * 1024;
 
@@ -114,7 +131,7 @@ const xCreator = (a: FxPost['author']): Creator | null =>
     ? { name: a.name ?? null, handle: a.screen_name ? `@${a.screen_name}` : null, url: a.screen_name ? `https://x.com/${a.screen_name}` : null }
     : null;
 
-async function fromX(url: URL): Promise<IngestMetadata> {
+async function fromX(url: URL): Promise<RawMetadata> {
   const m = url.pathname.match(/^\/([^/]+)\/status\/(\d+)/);
   const canonical = m ? `https://x.com/${m[1]}/status/${m[2]}` : url.toString();
   const fx = m ? await getJson<FxTweet>(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`) : null;
@@ -123,8 +140,20 @@ async function fromX(url: URL): Promise<IngestMetadata> {
     // A quote post with no media of its own: the media, and its maker, are in the quoted post.
     const own = Boolean(t.media?.videos?.length || t.media?.photos?.length);
     const from = !own && (t.quote?.media?.videos?.length || t.quote?.media?.photos?.length) ? t.quote! : t;
-    const video = from.media?.videos?.[0];
-    const photo = from.media?.photos?.[0];
+    // Every photo, video and GIF in the order the post shows them.
+    const all: IngestVisual[] = from.media?.all?.length
+      ? from.media.all
+          .filter((x) => x.url)
+          .map((x) =>
+            x.type === 'photo'
+              ? { imageUrl: twimgOriginal(x.url), videoUrl: null }
+              : { imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: x.url },
+          )
+      : [
+          ...(from.media?.photos ?? []).map((x) => ({ imageUrl: twimgOriginal(x.url), videoUrl: null })),
+          ...(from.media?.videos ?? []).map((x) => ({ imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: x.url })),
+        ];
+    const first = all[0] ?? { imageUrl: null, videoUrl: null };
     const creator = xCreator(from.author);
     const author = t.author?.name || (t.author?.screen_name ? `@${t.author.screen_name}` : null);
     const text = (t.text || '').replace(/https?:\/\/t\.co\/\S+/g, '').trim();
@@ -137,8 +166,9 @@ async function fromX(url: URL): Promise<IngestMetadata> {
       siteName: 'X',
       author,
       creator,
-      imageUrl: twimgOriginal(photo?.url ?? video?.thumbnail_url),
-      videoUrl: video?.url ?? null,
+      imageUrl: first.imageUrl,
+      videoUrl: first.videoUrl,
+      media: all,
     };
   }
   // Fallback: oEmbed gives text and author but no media.
@@ -161,6 +191,9 @@ async function fromX(url: URL): Promise<IngestMetadata> {
     creator: o?.author_name || o?.author_url ? oembedCreator(o.author_name, o.author_url) : m ? { name: null, handle: `@${m[1]}`, url: `https://x.com/${m[1]}` } : null,
     imageUrl: null,
     videoUrl: null,
+    // oEmbed can't see the media, so a post read this way isn't known to be text-only.
+    media: [],
+    unread: true,
   };
 }
 
@@ -177,7 +210,7 @@ function youTubeId(url: URL) {
   return url.searchParams.get('v') || url.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/)?.[1] || null;
 }
 
-async function fromYouTube(url: URL): Promise<IngestMetadata> {
+async function fromYouTube(url: URL): Promise<RawMetadata> {
   const id = youTubeId(url);
   const canonical = id ? `https://www.youtube.com/watch?v=${id}` : url.toString();
   const o = await getJson<{ title?: string; author_name?: string; author_url?: string; thumbnail_url?: string }>(
@@ -198,7 +231,7 @@ async function fromYouTube(url: URL): Promise<IngestMetadata> {
   };
 }
 
-async function fromVimeo(url: URL): Promise<IngestMetadata> {
+async function fromVimeo(url: URL): Promise<RawMetadata> {
   const o = await getJson<{ title?: string; author_name?: string; author_url?: string; thumbnail_url?: string; description?: string }>(
     `https://vimeo.com/api/oembed.json?width=1920&url=${encodeURIComponent(url.toString())}`,
   );
@@ -216,7 +249,7 @@ async function fromVimeo(url: URL): Promise<IngestMetadata> {
   };
 }
 
-async function fromTikTok(url: URL): Promise<IngestMetadata> {
+async function fromTikTok(url: URL): Promise<RawMetadata> {
   const o = await getJson<{ title?: string; author_name?: string; author_url?: string; author_unique_id?: string; thumbnail_url?: string }>(
     `https://www.tiktok.com/oembed?url=${encodeURIComponent(url.toString())}`,
   );
@@ -291,7 +324,7 @@ function metaTags(html: string) {
   };
 }
 
-async function fromWeb(url: URL): Promise<IngestMetadata> {
+async function fromWeb(url: URL): Promise<RawMetadata> {
   const res = await safeFetch(url.toString(), {
     maxBytes: HTML_MAX,
     accept: 'text/html,application/xhtml+xml,image/*;q=0.8,*/*;q=0.5',
@@ -362,8 +395,7 @@ async function fromWeb(url: URL): Promise<IngestMetadata> {
   };
 }
 
-export async function fetchMetadata(raw: string): Promise<IngestMetadata> {
-  const url = new URL(raw);
+async function read(url: URL): Promise<RawMetadata> {
   switch (classify(url)) {
     case 'x':
       return fromX(url);
@@ -376,6 +408,11 @@ export async function fetchMetadata(raw: string): Promise<IngestMetadata> {
     default:
       return fromWeb(url);
   }
+}
+
+export async function fetchMetadata(raw: string): Promise<IngestMetadata> {
+  const m = await read(new URL(raw));
+  return { ...m, media: m.media ?? one(m.imageUrl, m.videoUrl) };
 }
 
 /** Download a remote image or video for saving or for Claude. Returns null when it can't be fetched. */

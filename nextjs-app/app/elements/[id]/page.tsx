@@ -5,6 +5,7 @@ import ElementPage from '@/app/components/element/ElementPage';
 import { getLibraryData, getResourceItems } from '@/app/lib/library';
 import { KIND_LABELS, type ItemKind } from '@/app/lib/library-types';
 import { relatedFor } from '@/app/lib/related';
+import { stackBySource } from '@/app/lib/source-group';
 
 export const revalidate = 60;
 
@@ -50,19 +51,25 @@ export default async function Page({ params, searchParams }: Props) {
           (!collection || it.collectionIds.includes(collection.id)) &&
           (!kind || it.kind === kind),
       );
-  let index = list.findIndex((it) => it.id === item.id);
+  // Items from one source sit together, so prev / next steps through a post's images in order.
+  const filtered = stackBySource(list).expanded;
+  let index = filtered.findIndex((it) => it.id === item.id);
   // Arrived with filters that don't include this item: walk the whole library instead.
-  const walk = index >= 0 ? list : isResource ? resources : library.items;
+  const whole = index >= 0 ? null : stackBySource(isResource ? resources : library.items);
+  const walk = whole ? whole.expanded : filtered;
   if (index < 0) index = walk.findIndex((it) => it.id === item.id);
+  const all = stackBySource(isResource ? resources : library.items);
+  const stack = all.stacks.get(all.leadOf.get(item.id) ?? item.id) ?? null;
+  const own = new Set(stack?.map((it) => it.id) ?? []);
 
   const label = isResource
     ? 'Resources'
-    : index >= 0 && walk === list
+    : index >= 0 && walk === filtered
       ? [type?.name, collection?.name, kind ? KIND_LABELS[kind] : null].filter(Boolean).join(' · ') || null
       : null;
 
   const query = new URLSearchParams();
-  if (walk === list && !isResource) {
+  if (walk === filtered && !isResource) {
     if (typeSlug) query.set('type', typeSlug);
     if (collectionSlug) query.set('collection', collectionSlug);
     if (kind) query.set('kind', kind);
@@ -77,7 +84,8 @@ export default async function Page({ params, searchParams }: Props) {
       position={index >= 0 ? { index, total: walk.length, label } : null}
       query={query.toString()}
       isResource={isResource}
-      related={relatedFor(item, [...library.items, ...resources], library.collections)}
+      related={relatedFor(item, [...library.items, ...resources].filter((it) => !own.has(it.id)), library.collections)}
+      stack={stack}
       types={library.types}
       collections={library.collections}
     />

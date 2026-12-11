@@ -14,6 +14,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-10',
+    title: 'Posts with several pictures, stacked by source',
+    changes: [
+      'Adding an X post with several images or videos now makes a card for each one, so every visual is saved and filed on its own.',
+      'Items saved from the same source (the same post or page) now show as one stack in the grid, with a count in the corner. Open it to see a strip of the others under the picture; arrow keys step through them before moving on. In List view the row says how many there are.',
+      'A post with only text, no pictures, is now always filed under Resources › References.',
+    ],
+  },
+  {
+    date: '2026-12-10',
     title: 'Naming saved searches, and new dialogs',
     changes: [
       'Dialogs across the site are now a dark bar that rises from the bottom of the screen, wider and much shorter than the old card, so the page stays visible while you answer. Questions with one field or a yes/no fit on a single line; longer forms put their fields side by side.',
