@@ -24,8 +24,8 @@ import { resolveOpenGraphImage } from "@/sanity/lib/utils";
 // Die Grotesk, the interface face (Lector FSL, for content, is loaded in globals.css).
 const grotesk = localFont({
   src: [
-    { path: "./fonts/DieGrotesk-A-Regular.woff2", weight: "400" },
-    { path: "./fonts/DieGrotesk-A-Bold.woff2", weight: "700" },
+    { path: "../public/fonts/DieGrotesk-A-Regular.woff2", weight: "400" },
+    { path: "../public/fonts/DieGrotesk-A-Bold.woff2", weight: "700" },
   ],
   variable: "--font-grotesk",
   preload: false,

@@ -13,6 +13,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-12',
+    title: 'Take the design system to other tools',
+    changes: [
+      'The Type section of the design system now lists the font files, each with a sample and a Download button. Download fonts in the ··· menu saves them all at once.',
+      'A new Starter CSS section has the whole system as one plain stylesheet (colors, type, buttons, pills, fields, toasts, motion), ready to copy into a tool that has no framework.',
+      'A new Product section sets out how the small tools made for work should behave: one job, only what you’d miss in a week, defaults instead of settings, polish where your hands go.',
+      'Copy conversion prompt in the ··· menu gives you a step-by-step prompt for any assistant, Copilot included: it cuts an existing tool down to its one job, agrees the screen with you, then rebuilds it in this design system. The full system and font links come with it.',
+      'Copy and Download .md now include the font links and the starter CSS too.',
+    ],
+  },
+  {
     date: '2026-12-10',
     title: 'Posts with several pictures, stacked by source',
     changes: [
