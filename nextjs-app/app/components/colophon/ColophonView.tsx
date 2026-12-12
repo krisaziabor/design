@@ -6,7 +6,16 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
 import PillOutline from '@/app/components/shell/PillOutline';
 import { toast } from '@/app/components/shell/toast';
-import { DESIGN_SYSTEM, designSystemMarkdown, type Section, type Token } from '@/app/lib/design-system';
+import Menu from '@/app/components/shell/Menu';
+import {
+  DESIGN_SYSTEM,
+  FONTS,
+  conversionPromptMarkdown,
+  designSystemMarkdown,
+  type FontFile,
+  type Section,
+  type Token,
+} from '@/app/lib/design-system';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
 export type ColophonTab = 'colophon' | 'system';
@@ -20,6 +29,25 @@ const quiet = 'h-7 rounded-box px-2 text-muted transition-colors duration-150 ea
 const ext = 'underline decoration-black/20 underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-ink';
 
 const SECTION_IDS = DESIGN_SYSTEM.map((s) => s.id);
+const STARTER = DESIGN_SYSTEM.find((s) => s.code)?.code?.text ?? '';
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Fetch a font and save it under the name the starter CSS expects. */
+async function downloadFont(f: FontFile) {
+  try {
+    const res = await fetch(f.href);
+    if (!res.ok) throw new Error(String(res.status));
+    saveBlob(await res.blob(), f.file);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** ease-in-out (motion.ts EASE_IN_OUT) as a function of 0–1. */
 const easeInOut = (t: number) => {
@@ -191,22 +219,22 @@ export default function ColophonView({ initialTab }: { initialTab: ColophonTab }
     return () => window.removeEventListener('keydown', onKey);
   }, [tab, active, goTo]);
 
-  async function copy() {
+  const origin = () => window.location.origin;
+  async function copy(text: string, done: string) {
     try {
-      await navigator.clipboard.writeText(designSystemMarkdown());
-      toast.success('Design system copied as Markdown');
+      await navigator.clipboard.writeText(text);
+      toast.success(done);
     } catch {
       toast.error('Couldn’t copy');
     }
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([designSystemMarkdown()], { type: 'text/markdown;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), {
-      href: url,
-      download: 'design-system.md',
-    });
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const download = (text: string, name: string) => saveBlob(new Blob([text], { type: 'text/markdown;charset=utf-8' }), name);
+  async function downloadFonts() {
+    // One after another, so the browser doesn't drop any (it may ask once to allow several).
+    let failed = 0;
+    for (const f of FONTS) if (!(await downloadFont(f))) failed++;
+    if (failed) toast.error(`Couldn’t download ${failed} of ${FONTS.length} fonts`);
+    else toast.success(`${FONTS.length} fonts downloaded`);
   }
 
   return (
@@ -215,12 +243,43 @@ export default function ColophonView({ initialTab }: { initialTab: ColophonTab }
       actions={
         tab === 'system' && (
           <span className="-mr-2 flex items-center">
-            <button type="button" onClick={copy} className={quiet} title="Copy the design system as Markdown">
+            <button
+              type="button"
+              onClick={() => copy(designSystemMarkdown(origin()), 'Design system copied as Markdown')}
+              className={quiet}
+              title="Copy the design system as Markdown"
+            >
               Copy
             </button>
-            <button type="button" onClick={download} className={quiet} title="Download design-system.md">
+            <button
+              type="button"
+              onClick={() => download(designSystemMarkdown(origin()), 'design-system.md')}
+              className={quiet}
+              title="Download design-system.md"
+            >
               Download .md
             </button>
+            <Menu
+              label="More ways to take the design system"
+              items={[
+                {
+                  label: 'Copy conversion prompt',
+                  onSelect: () => copy(conversionPromptMarkdown(origin()), 'Conversion prompt copied, with the design system'),
+                },
+                { label: 'Download conversion prompt', onSelect: () => download(conversionPromptMarkdown(origin()), 'rebuild-a-tool.md') },
+                { kind: 'divider' },
+                { label: 'Copy starter CSS', onSelect: () => copy(STARTER, 'Starter CSS copied') },
+                { label: 'Download fonts', onSelect: downloadFonts },
+              ]}
+              triggerClassName={`${quiet} flex w-7 items-center justify-center`}
+              trigger={
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+                  <circle cx="3" cy="7" r="1.2" />
+                  <circle cx="7" cy="7" r="1.2" />
+                  <circle cx="11" cy="7" r="1.2" />
+                </svg>
+              }
+            />
           </span>
         )
       }
@@ -342,7 +401,8 @@ function Colophon({ onSystem }: { onSystem: () => void }) {
             <button type="button" onClick={onSystem} className={ext}>
               design system
             </button>
-            , which you can copy as Markdown for other projects. What changed and when is in the{' '}
+            , which you can copy as Markdown for other projects, with the fonts and a starter stylesheet. Its ··· menu also has a
+            prompt for rebuilding another tool in it. What changed and when is in the{' '}
             <Link href="/changelog" className={ext}>
               changelog
             </Link>
@@ -447,6 +507,7 @@ function SectionView({ s }: { s: Section }) {
       <h2 className="font-content text-[16px] italic text-muted">{s.title}</h2>
       {s.intro && <p className="mt-2 max-w-[620px] font-content text-[16px] leading-[1.55]">{s.intro}</p>}
       {s.tokens && <TokenTable section={s} />}
+      {s.id === 'type' && <FontFiles />}
       <ul className="mt-5 flex max-w-[680px] flex-col gap-3">
         {s.rules.map((r) => (
           <li key={r.rule} className="grid grid-cols-[14px_1fr] gap-1">
@@ -460,7 +521,81 @@ function SectionView({ s }: { s: Section }) {
           </li>
         ))}
       </ul>
+      {s.code && <CodeBlock code={s.code.text} />}
     </section>
+  );
+}
+
+/** The font files, each with a specimen and a download. */
+function FontFiles() {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function get(f: FontFile) {
+    setBusy(f.file);
+    const ok = await downloadFont(f);
+    setBusy(null);
+    if (ok) toast.success(`Downloaded ${f.file}`);
+    else toast.error(`Couldn’t download ${f.family} ${f.style}`);
+  }
+  return (
+    <div className="mt-5">
+      <h3 className="font-content italic text-muted">Font files</h3>
+      <ul className="mt-2 border-t border-hairline">
+        {FONTS.map((f) => (
+          <li key={f.file} className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-b border-hairline py-2">
+            <span
+              aria-hidden
+              className="text-[20px] leading-none text-ink"
+              style={{
+                fontFamily: f.family === 'Lector FSL' ? 'var(--font-lector)' : 'var(--font-sans-face)',
+                fontWeight: f.weight,
+                fontStyle: f.italic ? 'italic' : 'normal',
+              }}
+            >
+              Aa
+            </span>
+            <span className="min-w-0">
+              <span className="text-ink">
+                {f.family} {f.style}
+              </span>
+              <span className="text-ink/65"> {f.use}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => get(f)}
+              disabled={busy === f.file}
+              className={`${quiet} -mr-2 whitespace-nowrap disabled:text-black/30`}
+              title={`Save as ${f.file}`}
+            >
+              {busy === f.file ? 'Downloading…' : 'Download'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CodeBlock({ code }: { code: string }) {
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success('Starter CSS copied');
+    } catch {
+      toast.error('Couldn’t copy');
+    }
+  }
+  return (
+    <div className="mt-5 overflow-hidden rounded-box border border-hairline bg-surface">
+      <div className="flex items-center justify-between border-b border-hairline py-1 pl-4 pr-1.5">
+        <span className="font-content italic text-muted">starter.css</span>
+        <button type="button" onClick={copyCode} className={quiet}>
+          Copy
+        </button>
+      </div>
+      <pre className="max-h-[420px] overflow-auto p-4 font-mono text-[12px] leading-[1.55] text-ink/85">
+        <code>{code}</code>
+      </pre>
+    </div>
   );
 }
 

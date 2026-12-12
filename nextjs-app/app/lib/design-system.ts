@@ -24,7 +24,147 @@ export type Section = {
   intro?: string;
   tokens?: { caption: string; columns: [string, string, string]; rows: Token[] };
   rules: Rule[];
+  /** A block of code shown after the rules (the starter CSS). */
+  code?: { lang: string; text: string };
 };
+
+/** The font files, downloadable from the Type section (and linked from the Markdown). */
+export type FontFile = {
+  family: 'Die Grotesk' | 'Lector FSL';
+  style: string;
+  weight: 400 | 700;
+  italic?: boolean;
+  /** Same-origin path (signed in only) or an absolute URL. */
+  href: string;
+  /** The name it's saved under, and what the starter CSS expects in fonts/. */
+  file: string;
+  use: string;
+};
+
+export const FONTS: FontFile[] = [
+  { family: 'Die Grotesk', style: 'Regular', weight: 400, href: '/fonts/DieGrotesk-A-Regular.woff2', file: 'DieGrotesk-A-Regular.woff2', use: 'The interface. Nearly everything.' },
+  { family: 'Die Grotesk', style: 'Bold', weight: 700, href: '/fonts/DieGrotesk-A-Bold.woff2', file: 'DieGrotesk-A-Bold.woff2', use: 'Kept for completeness; the system uses regular only.' },
+  { family: 'Lector FSL', style: 'Regular', weight: 400, href: 'https://framerusercontent.com/assets/vVIFTY2PuwIapN7qdnad4UmbNg.woff2', file: 'LectorFSL-Regular.woff2', use: 'Content: titles, notes, anything Claude wrote.' },
+  { family: 'Lector FSL', style: 'Italic', weight: 400, italic: true, href: 'https://framerusercontent.com/assets/gIKaTQlrDZ7Ii4BzPli1xVtOIIE.woff2', file: 'LectorFSL-Italic.woff2', use: 'Section labels and quiet headings.' },
+  { family: 'Lector FSL', style: 'Bold', weight: 700, href: 'https://framerusercontent.com/assets/KKTMS6aDxphvlz9vQ9HtZgLlMrk.woff2', file: 'LectorFSL-Bold.woff2', use: 'Rarely; only where a pasted text needs it.' },
+];
+
+/**
+ * The system as plain CSS, no framework: what to start a new tool from. Keep it in step
+ * with globals.css and tailwind.config.ts.
+ */
+export const STARTER_CSS = `/* Fonts: download them from the colophon into a fonts/ folder beside this file. */
+@font-face { font-family: "Die Grotesk"; src: url("fonts/DieGrotesk-A-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Lector FSL"; src: url("fonts/LectorFSL-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Lector FSL"; src: url("fonts/LectorFSL-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+
+/* Theme: RGB channels, so rgb(var(--ink) / .5) works. Dark swaps the values, nothing else. */
+:root {
+  --bg: 248 248 248;       /* the page, never pure white */
+  --bg-2: 236 236 236;     /* hovers, quiet fills */
+  --surface: 255 255 255;  /* a raised card or a field */
+  --ink: 63 63 63;         /* text, the one primary button */
+  --muted: 140 140 140;    /* labels, metadata, quiet buttons */
+  --hairline: 228 228 228; /* every border and divider */
+  --well: 239 239 239;     /* behind media */
+  --tint: 13 14 18;        /* "black" at low opacity: hovers 4%, borders 8%, faint text 30% */
+
+  --font-sans: "Die Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Lector FSL", Georgia, serif;
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --fast: 150ms;
+  --standard: 220ms;
+  --panel: 260ms;
+  --radius: 4px;
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.04), 0 14px 36px -14px rgba(0, 0, 0, 0.22);
+  color-scheme: light;
+}
+:root.dark {
+  --bg: 22 22 23;
+  --bg-2: 40 40 42;
+  --surface: 33 33 35;
+  --ink: 224 224 221;
+  --muted: 128 128 128;
+  --hairline: 44 44 46;
+  --well: 32 32 34;
+  --tint: 255 255 255;
+  color-scheme: dark;
+}
+
+/* Base: one size, regular weight, hierarchy from color and the sans / serif split. */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font: 400 14px/1.4 var(--font-sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { margin: 0; font: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+::selection { background: rgba(139, 107, 90, 0.2); }
+.muted { color: rgb(var(--muted)); }
+.label { font-family: var(--font-serif); font-style: italic; color: rgb(var(--muted)); }
+.content { font-family: var(--font-serif); }
+.reading { font-family: var(--font-serif); font-size: 16px; line-height: 1.6; max-width: 720px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Layout */
+.bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; background: rgb(var(--bg) / 0.9); backdrop-filter: blur(12px); }
+.page { max-width: 880px; margin: 0 auto; padding: 0 16px 96px; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid rgb(var(--hairline)); }
+
+/* Buttons: quiet by default, one primary per surface. */
+.btn { height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius); background: transparent; color: rgb(var(--muted)); cursor: pointer; transition: background-color var(--fast) var(--ease-out), color var(--fast) var(--ease-out); }
+.btn:hover { background: rgb(var(--tint) / 0.04); color: rgb(var(--ink)); }
+.btn-primary { padding: 0 10px; background: rgb(var(--ink)); color: rgb(var(--bg)); }
+.btn-primary:hover { background: rgb(var(--ink) / 0.88); color: rgb(var(--bg)); }
+.btn:focus-visible, .pill:focus-visible { outline: 2px solid rgb(var(--ink) / 0.5); outline-offset: 2px; }
+
+/* Filter pills */
+.pill { height: 28px; padding: 0 10px; border: 1px solid rgb(var(--tint) / 0.08); border-radius: var(--radius); background: rgb(var(--tint) / 0.012); color: rgb(var(--muted)); cursor: pointer; transition: border-color var(--fast) var(--ease-out), color var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out); }
+.pill:hover { border-color: rgb(var(--tint) / 0.16); color: rgb(var(--ink)); }
+.pill[aria-pressed="true"] { border-color: transparent; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); color: rgb(var(--ink)); }
+
+/* Fields */
+.field { height: 28px; padding: 0 8px; border: 1px solid rgb(var(--hairline)); border-radius: var(--radius); background: rgb(var(--surface)); color: rgb(var(--ink)); outline: none; transition: border-color var(--fast) var(--ease-out); }
+.field::placeholder { color: rgb(var(--muted)); }
+.field:focus { border-color: rgb(var(--ink) / 0.4); }
+@media (pointer: coarse) { .field { font-size: 16px; } } /* stops iOS zooming */
+
+/* Floating cards, menus, the dock */
+.float { border: 1px solid rgb(var(--tint) / 0.08); border-radius: 10px; background: rgb(var(--bg) / 0.95); backdrop-filter: blur(12px); box-shadow: var(--shadow-float); }
+
+/* Toast: one inverted pill, bottom center */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: rgb(var(--ink)); color: rgb(var(--bg)); font-size: 13px; line-height: 1.35; }
+
+/* Status dots */
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: rgb(var(--muted)); }
+.dot.done { background: #3ab564; }
+.dot.partial { background: #f9bc15; }
+.dot.failed { background: #ef4434; }
+.dot.working { animation: pulse 1.2s ease-in-out infinite; }
+
+/* Keys */
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border: 1px solid rgb(var(--tint) / 0.1); border-radius: 5px; background: rgb(var(--surface)); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06); font: 12px var(--font-sans); }
+
+/* Placeholder lines while loading (show after 150ms) */
+.placeholder { height: 14px; border-radius: var(--radius); background: rgb(var(--tint) / 0.05); animation: pulse 1.4s ease-in-out infinite; }
+
+/* Motion: settle in, leave quietly. Add .enter to anything that appears. */
+@keyframes enter { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-4px); filter: blur(2px); } }
+@keyframes pulse { 50% { opacity: 0.4; } }
+.enter { animation: enter var(--standard) var(--ease-out) both; }
+.leave { animation: leave var(--standard) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes enter { from { opacity: 0; } }
+  @keyframes leave { to { opacity: 0; } }
+}
+`;
 
 export const DESIGN_SYSTEM: Section[] = [
   {
@@ -39,6 +179,24 @@ export const DESIGN_SYSTEM: Section[] = [
       { rule: 'Motion confirms, it never performs.', detail: 'Short, ease-out, small distances. If you notice the animation, it’s too much.' },
       { rule: 'Nothing leaves or disappears without a step you take.', detail: 'Composers collect first and send when you press Send. Deleting asks first and says what can’t be undone.' },
       { rule: 'Keyboard first, never keyboard only.', detail: 'Everything common has a single key; everything also works with a mouse or a finger.' },
+    ],
+  },
+  {
+    id: 'product',
+    title: 'Product',
+    intro:
+      'For the small tools made for work. A tool that disappoints once stops being opened, so each one does less and does it every time. The conversion prompt in ··· walks an assistant through cutting a tool down and restyling it.',
+    rules: [
+      { rule: 'One job, in one sentence.', detail: 'Say what it’s for the way a colleague would (“see which requests are waiting on me”). Anything that doesn’t serve that sentence goes.' },
+      { rule: 'Keep what you’d miss in a week.', detail: 'List every feature, screen and setting. Keep the three to five you’d notice gone after a week of use; the rest go on a Later list, not in the tool.' },
+      { rule: 'Small and reliable beats big and nearly there.', detail: 'Every feature is another way to fail. Once a tool lets you down, you stop trusting it, and you stop using it.' },
+      { rule: 'Open straight onto the work.', detail: 'No dashboard, no welcome, no empty home page. The first screen is the main job, with the cursor where you’ll type.' },
+      { rule: 'Defaults, not settings.', detail: 'Pick the sensible value and build it in. A setting is a decision put off; change the code when the default is wrong.' },
+      { rule: 'Faster than the old way, or it loses.', detail: 'If the spreadsheet, the email or the sticky note is quicker, people go back to it. Open in under a second; the main action is one key or one click.' },
+      { rule: 'Polish where hands go.', detail: 'The two or three things done every day get the keys, the motion and the care. Rare paths just have to work.' },
+      { rule: 'Never lose what someone typed.', detail: 'Save as you go. Keep the data somewhere plain (a file, localStorage, the existing system) and offer a copy or CSV export as the way out.' },
+      { rule: 'Add only from use.', detail: 'A feature earns its way in after you’ve reached for it three times, not because it’s easy to build.' },
+      { rule: 'Build it so a weaker assistant can hold it.', detail: 'One file, or the stack already there; no new dependencies unless they remove code. Ask for one change at a time and run it before the next.' },
     ],
   },
   {
@@ -190,12 +348,29 @@ export const DESIGN_SYSTEM: Section[] = [
       { rule: 'Keep a changelog in the same voice.', detail: 'Every change people would notice gets a line on the day it ships.' },
     ],
   },
+  {
+    id: 'starter',
+    title: 'Starter CSS',
+    intro:
+      'Everything above as plain CSS, with no framework or build step, for starting a new tool or restyling an old one. Put the font files in a fonts folder beside it; add the dark class to <html> for dark mode.',
+    rules: [
+      { rule: 'Use the variables, never raw hex.', detail: 'rgb(var(--ink)), rgb(var(--tint) / 0.08). That’s what lets dark mode and opacity work.' },
+      { rule: 'Classes: bar, page, row, btn, btn-primary, pill, field, float, toast, dot, placeholder, enter, leave, label, content, reading, num.', detail: 'Mark the active pill with aria-pressed="true".' },
+    ],
+    code: { lang: 'css', text: STARTER_CSS },
+  },
 ];
 
 const cell = (s: string) => s.replace(/\|/g, '\\|');
 
-/** The whole system as Markdown, for pasting into another project or a prompt. */
-export function designSystemMarkdown() {
+/** A font's download link, absolute so it works outside the site. */
+const fontUrl = (f: FontFile, origin: string) => (f.href.startsWith('/') ? `${origin}${f.href}` : f.href);
+
+/**
+ * The whole system as Markdown, for pasting into another project or a prompt. `origin`
+ * makes the site's own font links absolute.
+ */
+export function designSystemMarkdown(origin = '') {
   const out: string[] = [
     '# Design system',
     '',
@@ -213,6 +388,108 @@ export function designSystemMarkdown() {
     }
     for (const r of s.rules) out.push(`- **${r.rule}**${r.detail ? ` ${r.detail}` : ''}`);
     out.push('');
+    if (s.id === 'type') {
+      out.push('**Font files** (save each under the name given, in a fonts/ folder; the Die Grotesk links need you signed in to the library)', '');
+      for (const f of FONTS) out.push(`- [${f.family} ${f.style}](${fontUrl(f, origin)}) → \`fonts/${f.file}\`: ${f.use}`);
+      out.push('', 'If the files aren’t available, fall back to Helvetica Neue / Arial for the interface and Georgia for content.', '');
+    }
+    if (s.code) out.push('```' + s.code.lang, s.code.text.trimEnd(), '```', '');
   }
   return out.join('\n').trimEnd() + '\n';
+}
+
+/**
+ * A prompt for rebuilding an existing work tool in this system with whatever assistant is
+ * at hand (Copilot, ChatGPT) or by hand: first cut it down to its one job, then restyle
+ * it. The whole system follows it, so it stands alone.
+ */
+export function conversionPromptMarkdown(origin = '') {
+  const prompt = `# Rebuild a work tool in this design system
+
+Paste this whole file into your assistant, then paste the tool’s code (or describe what it does and who uses it). Work through the steps in order and stop where it says to wait for me.
+
+## Your role
+
+You’re helping me rebuild a small internal productivity tool so it’s calm, fast and reliable enough that I keep using it. I’d rather have a tool that does less and does it every time than one with many features that half work. Cutting comes first; styling comes after. Don’t add anything I didn’t ask for: put ideas on a Later list instead.
+
+## How we work
+
+- One change per reply. Give me the whole file if it’s under about 300 lines, otherwise the exact lines to replace and where.
+- After each change, tell me what to check by hand before we go on.
+- If something is unclear, ask me one question rather than guessing.
+- Prefer the stack the tool already uses. If it’s a fresh start, use a single HTML file with plain JavaScript and the starter CSS below. No new libraries unless they remove more code than they add.
+- Keep files small enough to read in one go (under about 300 lines). Split by job, not by type.
+
+## Step 1: Find the one job
+
+Read the tool and tell me:
+
+1. **The job, in one sentence**, the way a colleague would say it (“see which requests are waiting on me”, “log time against a project in five seconds”).
+2. **An inventory**: a table of every feature, screen, setting and integration, with columns *What it is* · *How often it’s used (daily / weekly / rarely / never)* · *Would I miss it after a week without it?* · *Keep / Cut / Later*.
+3. **The Keep list**: aim for three to five things. If it’s longer, say which are weakest.
+
+Rules of thumb for the inventory:
+
+- Keep what’s done daily and the thing that justifies opening the tool at all.
+- Cut settings: pick the sensible default and build it in.
+- Cut dashboards, charts and counts that nobody acts on.
+- Cut alternative views of the same data; keep the one that matches the job.
+- Cut onboarding, empty home pages, roles and permissions in a tool used by one person or one team.
+- Replace integrations and exports with a Copy button or a CSV / Markdown download where you can.
+- Merge two screens that show the same thing.
+- When in doubt, it goes on Later. Later is a list in a text file, not code.
+
+**Stop here and wait for me to agree the Keep list.**
+
+## Step 2: Shape the one screen
+
+Describe the screen before writing code:
+
+- It opens straight onto the job, with focus where I’ll type. No landing page.
+- A top bar: the tool’s name on the left, one to three quiet actions on the right.
+- The content: a list of rows or a single form, up to 880px wide, reading text up to 720px.
+- One primary button on the screen at most. Everything else is a quiet button.
+- A key for each Keep-list action (a single letter, never while typing in a field; ↵ saves in a composer, Esc cancels). List them in a table.
+- Every state: **empty** (one sentence and the action that fills it), **loading** (placeholder lines, only after 150ms), **error** (says what didn’t happen and offers to try again: “Couldn’t save”, never “Error 500”), **done** (a toast that says what happened and where it went).
+- Where the data lives, and how nothing typed is ever lost (save as you go, debounced).
+
+**Stop and wait for me to agree the screen.**
+
+## Step 3: Build it
+
+Build the Keep list only, one piece at a time, in this order: the data, the main list or form, the main action, then the other Keep items. Use the starter CSS from the design system below as-is, and its classes rather than new styles. When you need a style that isn’t there, build it from the variables, never raw colors.
+
+## Step 4: Apply the design system
+
+Go through the design system below and check the tool against it. In particular:
+
+- 14px type almost everywhere, regular weight only. Hierarchy from ink against muted grey and from the sans / serif split, never from bold or size.
+- Die Grotesk for the interface, Lector FSL for content people wrote and for italic section labels.
+- Never pure white or pure black. Hairline borders, not shadows, except for things that float.
+- 4px corners, 28px-tall controls, spacing in steps of 4, 8, 12, 16, 24, 32.
+- Dark mode by swapping the variables only.
+- Sentence case, verbs on buttons, curly quotes, an ellipsis for “there’s another step”, no exclamation marks, no emoji, no “successfully”.
+
+## Step 5: Polish only the daily path
+
+Pick the two or three things done every day and give each: a key, a hover state, a settle-in entrance (.enter: 6px lift and a 2px blur clearing, 220ms ease-out), and a toast that says where things went. Nothing slower than 260ms, no bounce, nothing that animates on every keystroke or scroll, fades only with reduced motion. Leave everything else still.
+
+## Step 6: Check before calling it done
+
+Go through this with me:
+
+- [ ] It opens onto the job in under a second.
+- [ ] Every Keep-list item works, with the keyboard and with the mouse.
+- [ ] Nothing from the Cut list crept back in.
+- [ ] Empty, loading, error and done all look right.
+- [ ] Light and dark both read well; nothing is pure white or black.
+- [ ] Refreshing mid-task loses nothing.
+- [ ] No errors in the console.
+
+Then give me the Later list, ranked by how often I’d reach for each item.
+
+---
+
+`;
+  return prompt + designSystemMarkdown(origin);
 }
