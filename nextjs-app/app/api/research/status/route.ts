@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/app/lib/auth/server';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
-import { arenaWaiting, briefStatus, type StatusSearch } from '@/app/lib/research-status';
+import { sourceOf } from '@/app/lib/mobbin-types';
+import { briefStatus, siteWaiting, type StatusSearch } from '@/app/lib/research-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ const QUERY = `*[_type == "mobbinBrief" && (count(searches[status in ["queued", 
 
 /**
  * GET → where recent Research briefs stand, for the status pill and the sidebar dot on
- * every page, plus which briefs have Are.na searches waiting for the site to run.
+ * every page, plus which briefs have Are.na or museum searches waiting for the site to run.
  */
 export async function GET() {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -26,7 +27,7 @@ export async function GET() {
   const briefs = raw.map((b) => {
     const searches: StatusSearch[] = (b.searches ?? []).map((s: any) => ({
       key: s._key,
-      source: s.source === 'arena' ? 'arena' : 'mobbin',
+      source: sourceOf(s.source),
       turnKey: s.turnKey ?? null,
       status: ['queued', 'running', 'done', 'failed', 'stopped'].includes(s.status) ? s.status : 'queued',
       stage: s.stage ?? null,
@@ -47,11 +48,11 @@ export async function GET() {
         requestedAt: b.requestedAt ?? null,
         updatedAt: b._updatedAt,
       }),
-      arena: arenaWaiting(searches),
+      waiting: siteWaiting(searches),
     };
   });
   return NextResponse.json({
     briefs: briefs.map((b) => b.status),
-    arenaWaiting: briefs.filter((b) => b.arena).map((b) => b.status.id),
+    siteWaiting: briefs.filter((b) => b.waiting).map((b) => b.status.id),
   });
 }

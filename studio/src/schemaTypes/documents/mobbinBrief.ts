@@ -1,8 +1,8 @@
 /**
  * A research brief (shown on /research; the type keeps its original name): a few
  * sentences describing a design problem. Claude (in the web app) turns it into searches
- * on Mobbin and/or Are.na. Mobbin searches run in a scheduled Claude task
- * (scripts/mobbin-bridge.mjs); Are.na searches run on the site (app/lib/arena-run.ts).
+ * on Mobbin, Are.na and/or museum collections. Mobbin searches run in a scheduled Claude task
+ * (scripts/mobbin-bridge.mjs); the others run on the site (app/lib/research-run.ts).
  * Kept results are copied into Sanity so they outlive the sources' image links.
  */
 const STATUS = ['queued', 'running', 'done', 'failed', 'stopped']
@@ -22,7 +22,24 @@ export default {
       description: 'Where Claude may search for this brief',
       type: 'array',
       of: [{type: 'string'}],
-      options: {list: [{title: 'Mobbin', value: 'mobbin'}, {title: 'Are.na', value: 'arena'}]},
+      options: {list: [{title: 'Mobbin', value: 'mobbin'}, {title: 'Are.na', value: 'arena'}, {title: 'Museums', value: 'museum'}]},
+    },
+    {
+      name: 'fromNotes',
+      title: 'Started from notes',
+      description: 'The library notes this brief came from, so Go further can look at their pictures again',
+      type: 'array',
+      of: [
+        {
+          type: 'object',
+          name: 'mobbinNote',
+          fields: [
+            {name: 'itemId', title: 'Item', type: 'string'},
+            {name: 'noteKey', title: 'Note', type: 'string'},
+          ],
+          preview: {select: {title: 'itemId'}},
+        },
+      ],
     },
     {
       name: 'feedback',
@@ -87,10 +104,12 @@ export default {
           type: 'object',
           name: 'mobbinSearch',
           fields: [
-            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena']}},
+            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena', 'museum']}},
             {name: 'query', type: 'string'},
             {name: 'platform', type: 'string', options: {list: ['ios', 'web']}},
             {name: 'why', title: 'Why', type: 'string'},
+            {name: 'trait', title: 'Trait', description: 'Go further: the one thing about the reference this follows', type: 'string'},
+            {name: 'leap', title: 'Leap into another field', type: 'boolean'},
             {name: 'turnKey', title: 'Follow-up', type: 'string'},
             {name: 'status', type: 'string', options: {list: STATUS}},
             {name: 'stage', type: 'string', options: {list: ['searching', 'reviewing', 'saving']}},
@@ -116,10 +135,11 @@ export default {
           name: 'mobbinResult',
           fields: [
             {name: 'searchKey', type: 'string'},
-            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena']}},
+            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena', 'museum']}},
             {name: 'mobbinId', title: 'Source id', type: 'string'},
             {name: 'sourceUrl', title: 'Original link', type: 'url'},
             {name: 'context', title: 'Found in', type: 'string'},
+            {name: 'maker', title: 'Made by', type: 'string'},
             {name: 'appName', type: 'string'},
             {name: 'platform', type: 'string'},
             {name: 'mobbinUrl', type: 'url'},

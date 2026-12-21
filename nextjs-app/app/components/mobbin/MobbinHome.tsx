@@ -9,6 +9,7 @@ import { SidebarButton, SidebarItem, SidebarSection } from '@/app/components/she
 import Menu, { type MenuItem } from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import {
+  GO_FURTHER,
   isPending,
   type FeedbackRating,
   type MobbinBrief,
@@ -40,7 +41,7 @@ const quiet =
 /**
  * Research briefs, laid out like a chat: briefs on the left, the selected brief as a
  * thread on the right. Claude plans searches from what you write and picks the source
- * for each. Are.na searches run here, on the server; Mobbin searches run in the hourly
+ * for each. Are.na and museum searches run here, on the server; Mobbin searches run in the hourly
  * scheduled task. Both report each step, so the thread fills in live.
  */
 export default function MobbinHome({ data }: { data: MobbinData }) {
@@ -61,7 +62,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { confirm, prompt, dialog } = useDialogs();
 
-  // Waiting Are.na searches are run by the ResearchDock (on every page, so a brief keeps
+  // Waiting Are.na and museum searches are run by the ResearchDock (on every page, so a brief keeps
   // going wherever you are); refresh when one of its runs finishes, and tell it about changes.
   useEffect(() => {
     const onRan = () => router.refresh();
@@ -117,10 +118,10 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
-  async function submitNew(text: string, platform: MobbinPlatformHint, sources: ResearchSource[]) {
+  async function submitNew(text: string, platform: MobbinPlatformHint, sources: ResearchSource[], further: boolean) {
     setPlanningNew(text);
     try {
-      const json = await api('/api/mobbin/briefs', 'POST', { brief: text, platform, sources });
+      const json = await api('/api/mobbin/briefs', 'POST', { brief: text, platform, sources, further });
       select(json.id);
       router.refresh();
       return true;
@@ -132,11 +133,11 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
-  async function submitFollowUp(text: string) {
+  async function submitFollowUp(text: string, further = false) {
     if (!selected) return false;
-    setPlanningFollowUp(text);
+    setPlanningFollowUp(text || GO_FURTHER);
     try {
-      await api(`/api/mobbin/briefs/${selected.id}`, 'POST', { text });
+      await api(`/api/mobbin/briefs/${selected.id}`, 'POST', { text, further });
       router.refresh();
       return true;
     } catch (e) {
@@ -151,7 +152,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   async function remove(b: MobbinBrief) {
     const ok = await confirm({
       title: `Delete “${b.title}”?`,
-      body: `Its ${b.results.length} screens go with it. Screens already saved to the library stay.`,
+      body: `Its ${b.results.length} results go with it. Anything already saved to the library stays.`,
       confirmLabel: 'Delete brief',
       destructive: true,
     });
@@ -277,7 +278,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
       selected.id,
       { action: 'stop' },
       (b) => ({ ...b, searches: b.searches.map((s) => (isPending(s) ? { ...s, status: 'stopped', stage: null } : s)) }),
-      'Stopped. Screens already saved stay.',
+      'Stopped. What’s already in stays.',
     );
   }
 
@@ -392,7 +393,8 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
               <Composer
                 mode="follow-up"
                 busy={Boolean(planningFollowUp)}
-                onSubmit={submitFollowUp}
+                onSubmit={(text) => submitFollowUp(text)}
+                onFurther={(text) => submitFollowUp(text, true)}
                 inputRef={inputRef}
                 running={selectedRunning}
                 onStop={stop}

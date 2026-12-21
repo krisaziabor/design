@@ -1,8 +1,19 @@
 export type MobbinPlatform = 'ios' | 'web';
-/** Where a search runs: Mobbin (product screens, via the scheduled task) or Are.na (art, editorial, visual culture; run by the site). */
-export type ResearchSource = 'mobbin' | 'arena';
-export const RESEARCH_SOURCES: ResearchSource[] = ['mobbin', 'arena'];
-export const SOURCE_LABELS: Record<ResearchSource, string> = { mobbin: 'Mobbin', arena: 'Are.na' };
+/**
+ * Where a search runs: Mobbin (product screens, via the scheduled task), Are.na (art,
+ * editorial, visual culture) or museums (objects, prints, craft: the Met, the V&A and
+ * Cleveland together). The site runs the last two itself.
+ */
+export type ResearchSource = 'mobbin' | 'arena' | 'museum';
+export const RESEARCH_SOURCES: ResearchSource[] = ['mobbin', 'arena', 'museum'];
+export const SOURCE_LABELS: Record<ResearchSource, string> = { mobbin: 'Mobbin', arena: 'Are.na', museum: 'Museums' };
+/** Anything unknown (and every search from before Are.na) is Mobbin's. */
+export const sourceOf = (s: unknown): ResearchSource => (s === 'arena' || s === 'museum' ? s : 'mobbin');
+/** “Mobbin”, “Mobbin and Are.na”, “Mobbin, Are.na and museums”. */
+export function sourceList(sources: ResearchSource[]) {
+  const names = RESEARCH_SOURCES.filter((s) => sources.includes(s)).map((s) => (s === 'museum' ? 'museums' : SOURCE_LABELS[s]));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
+}
 export type MobbinPlatformHint = MobbinPlatform | 'any';
 export type MobbinStatus = 'queued' | 'running' | 'done' | 'failed' | 'stopped';
 
@@ -17,6 +28,9 @@ export type MobbinSearch = {
   platform: MobbinPlatform;
   /** Which part of the brief this search covers. */
   why: string | null;
+  /** Go further: the one thing about the reference this search follows, and whether it looks for it in another field. */
+  trait: string | null;
+  leap: boolean;
   status: MobbinStatus;
   /** While running: what the Mac is doing right now. */
   stage: MobbinStage | null;
@@ -39,8 +53,10 @@ export type MobbinResult = {
   source: ResearchSource;
   /** Are.na: the site the block was saved from, when it's a link or a scraped image. */
   sourceUrl: string | null;
-  /** Are.na: the channels it was found in. */
+  /** Are.na: the channels it was found in. Museums: which one, and the image's terms. */
   context: string | null;
+  /** Museums: who made it. */
+  maker: string | null;
   mobbinId: string;
   appName: string;
   platform: MobbinPlatform;
@@ -84,5 +100,24 @@ export type MobbinData = { briefs: MobbinBrief[]; folders: MobbinFolder[] };
 
 export const isPending = (s: { status: MobbinStatus }) => s.status === 'queued' || s.status === 'running';
 
+/** What a one-press “Go further” says in the thread when nothing was typed. */
+export const GO_FURTHER = 'Go further: find the same moves in other fields.';
+
 /** How often the cloud scheduled task checks the Mobbin queue (hourly, on the hour). */
 export const MAC_CHECK_MINUTES = 60;
+
+const MUSEUM_HOSTS: [string, string][] = [
+  ['metmuseum.org', 'The Met'],
+  ['vam.ac.uk', 'V&A'],
+  ['clevelandart.org', 'Cleveland Museum'],
+];
+/** Where a result's own link goes, for “Open on …”. */
+export function openLabel(r: { source: ResearchSource; mobbinUrl: string }) {
+  if (r.source !== 'museum') return SOURCE_LABELS[r.source];
+  try {
+    const host = new URL(r.mobbinUrl).hostname;
+    return MUSEUM_HOSTS.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1] ?? 'the museum';
+  } catch {
+    return 'the museum';
+  }
+}

@@ -23,7 +23,7 @@ export type NoteChip = {
 };
 
 /** A brief whose plan is still being written (the POST hasn't returned), or failed to be. */
-export type Planning = { tempId: string; title: string; chips: NoteChip[]; extra: string; error: string | null; at: string };
+export type Planning = { tempId: string; title: string; chips: NoteChip[]; extra: string; further: boolean; error: string | null; at: string };
 
 /** When you last looked at each brief; `hidden` is the phase you closed it from the pill at. */
 type Seen = Record<string, { at: string; hidden?: ResearchPhase }>;
@@ -33,12 +33,12 @@ type State = {
   briefs: BriefStatus[];
   planning: Planning[];
   seen: Seen;
-  draft: { chips: NoteChip[]; extra: string } | null;
+  draft: { chips: NoteChip[]; extra: string; further: boolean } | null;
 };
 
 const SEEN_KEY = 'library:research-seen';
 export const MAX_DRAFT_NOTES = 5;
-/** Fired after the site runs a brief's Are.na searches, so an open Research page can refresh. */
+/** Fired after the site runs a brief's Are.na or museum searches, so an open Research page can refresh. */
 export const RESEARCH_RAN_EVENT = 'library:research-ran';
 
 let state: State = { loaded: false, briefs: [], planning: [], seen: {}, draft: null };
@@ -125,7 +125,7 @@ export function topPhase(s: State): ResearchPhase | 'planning' | null {
 
 /** Add a note to the peek composer (opening it). Adding the same note twice does nothing. */
 export function addToResearch(chip: NoteChip) {
-  const d = state.draft ?? { chips: [], extra: '' };
+  const d = state.draft ?? { chips: [], extra: '', further: false };
   if (d.chips.some((c) => c.itemId === chip.itemId && c.key === chip.key)) return set({ draft: { ...d } });
   set({ draft: { ...d, chips: [...d.chips, chip].slice(-MAX_DRAFT_NOTES) } });
 }
@@ -135,6 +135,7 @@ export function removeChip(itemId: string, key: string) {
   set({ draft: chips.length ? { ...state.draft, chips } : null });
 }
 export const setExtra = (extra: string) => state.draft && set({ draft: { ...state.draft, extra } });
+export const setFurther = (further: boolean) => state.draft && set({ draft: { ...state.draft, further } });
 export const closeDraft = () => set({ draft: null });
 
 let refreshNow: () => void = () => {};
@@ -153,12 +154,12 @@ export async function sendDraft(): Promise<string | null> {
   if (!d?.chips.length) return null;
   const tempId = `planning-${Date.now()}`;
   const title = d.chips.length === 1 ? `From a note on “${d.chips[0].title}”` : `From ${d.chips.length} notes`;
-  set({ draft: null, planning: [...state.planning, { tempId, title, chips: d.chips, extra: d.extra, error: null, at: new Date().toISOString() }] });
+  set({ draft: null, planning: [...state.planning, { tempId, title, chips: d.chips, extra: d.extra, further: d.further, error: null, at: new Date().toISOString() }] });
   try {
     const res = await fetch('/api/mobbin/briefs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brief: d.extra.trim() || undefined, fromNotes: d.chips.map((c) => ({ itemId: c.itemId, key: c.key })) }),
+      body: JSON.stringify({ brief: d.extra.trim() || undefined, fromNotes: d.chips.map((c) => ({ itemId: c.itemId, key: c.key })), further: d.further }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error || 'Couldn’t start the brief');
@@ -188,6 +189,6 @@ export async function sendDraft(): Promise<string | null> {
 export function retryPlanning(tempId: string) {
   const p = state.planning.find((x) => x.tempId === tempId);
   if (!p) return;
-  set({ planning: state.planning.filter((x) => x !== p), draft: { chips: p.chips, extra: p.extra } });
+  set({ planning: state.planning.filter((x) => x !== p), draft: { chips: p.chips, extra: p.extra, further: p.further } });
 }
 export const dropPlanning = (tempId: string) => set({ planning: state.planning.filter((x) => x.tempId !== tempId) });

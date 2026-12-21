@@ -13,6 +13,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-21',
+    title: 'Research that goes further',
+    changes: [
+      'Go further, in Research and in the small composer that opens from a note, looks past more of the same. Claude picks out three to five specific traits of your reference (say, a white line drawn over a photo), then runs two searches for each: one for the trait itself, and a leap, the same move already made in another field or century.',
+      'Results are grouped under the trait they follow, and each one says what it shares with your reference.',
+      'Already have a brief? Go further sits beside More results. Press it on its own, or type first to say which way to go. If the brief came from a note, Claude looks at that picture again.',
+      'Museums are a new source beside Mobbin and Are.na: the Met, the V&A and the Cleveland Museum of Art, searched together. Results show the maker, date and which museum, and saving one keeps the maker.',
+      'Are.na and museum searches now run three at a time, so a long brief finishes sooner.',
+    ],
+  },
+  {
     date: '2026-12-12',
     title: 'Take the design system to other tools',
     changes: [
