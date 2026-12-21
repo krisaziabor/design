@@ -4,12 +4,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getSession } from '@/app/lib/auth/server';
 import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
 import { getRecentFeedback } from '@/app/lib/research-feedback';
-import { RESEARCH_SOURCES, type ResearchSource } from '@/app/lib/mobbin-types';
+import { notePictures } from '@/app/lib/research-notes';
+import { GO_FURTHER, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 type Search = { _key: string; status?: string; hasResults?: boolean };
 
@@ -98,8 +99,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const platform = body.addSearch.platform === 'ios' ? 'ios' : 'web';
     if (query.length < 2) return NextResponse.json({ error: 'Type a search' }, { status: 400 });
     if (searches.length >= 24) return NextResponse.json({ error: "This brief has plenty of searches; start a new one" }, { status: 400 });
-    const source = body.addSearch.source === 'arena' ? 'arena' : 'mobbin';
-    insert = searchItem(newKey(), { query, platform: source === 'arena' ? 'web' : platform, source }, now);
+    const source = sourceOf(body.addSearch.source);
+    insert = searchItem(newKey(), { query, platform: source === 'mobbin' ? platform : 'web', source }, now);
     set.requestedAt = now;
   }
 
@@ -139,29 +140,34 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json({ ok: true });
 }
 
-/** POST { text } → a follow-up: Claude plans new searches in the light of the brief; they're queued. */
+/**
+ * POST { text, further? } → a follow-up: Claude plans new searches in the light of the brief;
+ * they're queued. With `further`, text is optional and the plan follows the reference's traits.
+ */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'Claude is not configured' }, { status: 503 });
   const { id } = await params;
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
-  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '';
+  const further = body.further === true;
+  const text = (typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '') || (further ? GO_FURTHER : '');
   if (text.length < 2) return NextResponse.json({ error: 'Type a follow-up' }, { status: 400 });
 
   const doc = await writeClient.fetch<{
     brief: string;
     platform: string | null;
     sources: string[] | null;
+    fromNotes: { itemId?: string; noteKey?: string }[] | null;
     searches: { query: string; platform: string; source?: string }[] | null;
-  } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, sources, "searches": searches[]{ query, platform, source } }`, { id });
+  } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, sources, fromNotes, "searches": searches[]{ query, platform, source } }`, { id });
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const earlier = (doc.searches ?? []).map((s) => ({
     query: s.query,
     platform: (s.platform === 'ios' ? 'ios' : 'web') as 'ios' | 'web',
-    source: (s.source === 'arena' ? 'arena' : 'mobbin') as ResearchSource,
+    source: sourceOf(s.source),
   }));
-  const stored: ResearchSource[] = Array.isArray(doc.sources) ? RESEARCH_SOURCES.filter((s) => doc.sources!.includes(s)) : ['mobbin'];
+  const stored: ResearchSource[] = Array.isArray(doc.sources) ? RESEARCH_SOURCES.filter((s) => doc.sources!.includes(s) || (further && s === 'museum')) : further ? ['mobbin', 'museum'] : ['mobbin'];
   const sources = process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
   if (!sources.length) return NextResponse.json({ error: 'Are.na is not connected yet (ARENA_ACCESS_TOKEN)' }, { status: 503 });
   if (earlier.length >= 24) return NextResponse.json({ error: 'This brief has plenty of searches; start a new one' }, { status: 400 });
@@ -169,7 +175,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let plan;
   try {
     const platform = doc.platform === 'ios' || doc.platform === 'web' ? doc.platform : 'any';
-    plan = await planBrief(doc.brief, platform, { text, earlier }, { sources, feedback: await getRecentFeedback().catch(() => []) });
+    plan = await planBrief(doc.brief, platform, { text, earlier }, {
+      sources,
+      feedback: await getRecentFeedback().catch(() => []),
+      images: further ? await notePictures(doc.fromNotes) : [],
+      further,
+    });
   } catch (e) {
     if (e instanceof PlanRefusedError) return NextResponse.json({ error: e.message }, { status: 422 });
     if (e instanceof Anthropic.APIError) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { uuid } from '@sanity/uuid';
 import { getSession } from '@/app/lib/auth/server';
+import { sourceOf } from '@/app/lib/mobbin-types';
 import { refArray } from '@/app/lib/ingest/refs';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
 import { writeClient } from '@/sanity/lib/write-client';
@@ -9,7 +10,7 @@ import { writeClient } from '@/sanity/lib/write-client';
 export const runtime = 'nodejs';
 
 /**
- * POST { briefId, key } → saves one Mobbin result into the library, reusing its image.
+ * POST { briefId, key } → saves one Research result into the library, reusing its image.
  * Mobbin screens are screens from inside a product, so they file as Interfaces
  * (plus the Mobile collection for iOS); change it from the detail panel if needed.
  */
@@ -28,48 +29,51 @@ export async function POST(req: NextRequest) {
       note?: string;
       source?: string;
       sourceUrl?: string;
+      maker?: string;
       imageRef?: string;
       saved?: string;
     } | null;
   } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, source, sourceUrl, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, source, sourceUrl, maker, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
     { id: body.briefId, key: body.key },
   );
   if (!q?.result?.imageRef) return NextResponse.json({ error: 'Result not found' }, { status: 404 });
   if (q.result.saved) return NextResponse.json({ id: q.result.saved, existing: true });
 
-  const arena = q.result.source === 'arena';
+  const source = sourceOf(q.result.source);
+  const mobbin = source === 'mobbin';
   const { types, collections } = await getTaxonomy();
-  // Are.na finds span every kind of thing, so they're left for you to file.
-  const typeId = arena ? null : types.find((t) => t.slug === 'interfaces')?.id ?? null;
+  // Are.na and museum finds span every kind of thing, so they're left for you to file.
+  const typeId = !mobbin ? null : types.find((t) => t.slug === 'interfaces')?.id ?? null;
   const mobile = q.result.platform === 'ios' ? collections.find((c) => c.slug === 'mobile')?.id : undefined;
   const ext = q.result.imageRef.split('-').pop() ?? 'webp';
   let url: string | undefined;
   try {
-    const u = new URL((arena ? q.result.sourceUrl || q.result.mobbinUrl : q.result.mobbinUrl) ?? '');
-    if (!arena) u.search = '';
+    const u = new URL((mobbin ? q.result.mobbinUrl : q.result.sourceUrl || q.result.mobbinUrl) ?? '');
+    if (mobbin) u.search = '';
     url = u.toString();
   } catch {}
 
   const id = uuid();
   const now = new Date().toISOString();
-  const appName = q.result.appName || (arena ? 'Are.na find' : 'Mobbin screen');
+  const appName = q.result.appName || (mobbin ? 'Mobbin screen' : source === 'arena' ? 'Are.na find' : 'Museum find');
   await writeClient
     .transaction()
     .create({
       _id: id,
       _type: 'elements',
-      fileName: (arena ? appName : `${appName} · ${q.title}`).slice(0, 200),
+      fileName: (mobbin ? `${appName} · ${q.title}` : appName).slice(0, 200),
       fileType: ext,
-      eagleId: `${arena ? 'arena' : 'mobbin'}-${id}`,
+      eagleId: `${source}-${id}`,
       ...(url ? { url } : {}),
+      ...(q.result.maker?.trim() ? { creator: { _type: 'creator', name: q.result.maker.trim().slice(0, 120) } } : {}),
       ...(q.result.note?.trim() ? { claudeNote: q.result.note.trim().slice(0, 2000) } : {}),
       image: { _type: 'image', asset: { _type: 'reference', _ref: q.result.imageRef } },
       fileUploaded: true,
       section: 'library',
       ...(typeId ? { libraryType: { _type: 'reference', _ref: typeId } } : {}),
       collections: refArray(mobile ? [mobile] : []),
-      tags: [arena ? 'arena' : 'mobbin'],
+      tags: [source],
       dateAdded: now,
       dateUpdated: now,
     })

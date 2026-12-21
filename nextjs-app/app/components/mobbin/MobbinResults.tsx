@@ -4,11 +4,13 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
-import type { MobbinPlatform, MobbinResult, MobbinSearch } from '@/app/lib/mobbin-types';
+import { openLabel, SOURCE_LABELS, type MobbinPlatform, type MobbinResult, type MobbinSearch } from '@/app/lib/mobbin-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
-export function gridCols(platform: MobbinPlatform) {
+export function gridCols(platform: MobbinPlatform, small = false) {
   // Row order, so screens read left to right in Mobbin's ranking. Screens on one platform share a shape.
+  // Museum objects and trait sections are read as a set, so they run three across.
+  if (platform === 'web' && small) return 'grid grid-cols-2 lg:grid-cols-3 items-start';
   return platform === 'ios' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start' : 'grid grid-cols-1 sm:grid-cols-2 items-start';
 }
 
@@ -16,18 +18,20 @@ export function gridCols(platform: MobbinPlatform) {
 export function ResultGrid({
   results,
   platform,
+  small,
   incoming = 0,
   onOpen,
   onSave,
 }: {
   results: MobbinResult[];
   platform: MobbinPlatform;
+  small?: boolean;
   incoming?: number;
   onOpen: (key: string) => void;
   onSave: (r: MobbinResult) => void;
 }) {
   return (
-    <div className={`${gridCols(platform)} gap-x-3 gap-y-5`}>
+    <div className={`${gridCols(platform, small)} gap-x-3 gap-y-5`}>
       {results.map((r) => (
         <motion.figure
           key={r.key}
@@ -42,14 +46,17 @@ export function ResultGrid({
             onClick={() => onOpen(r.key)}
             className="block w-full overflow-hidden rounded-[6px] bg-off-white-dark shadow-[0_0_0_1px_rgba(0,0,0,0.05)]"
             style={{ aspectRatio: r.aspect ?? undefined }}
-            aria-label={`View ${r.appName} screen`}
+            aria-label={`View ${r.appName}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {r.thumb && <img src={r.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
           </button>
           <figcaption className="mt-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-ink/80">{r.appName}</span>
+              <span className="truncate text-ink/80">
+                {r.appName}
+                {r.maker && <span className="text-muted">, {r.maker}</span>}
+              </span>
               <SaveButton r={r} onSave={() => onSave(r)} />
             </div>
             {r.note && <p className="mt-0.5 line-clamp-4 font-content text-[14px] leading-[1.45] text-muted">{r.note}</p>}
@@ -145,6 +152,7 @@ export function Lightbox({
           <div className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 md:px-6" onClick={(e) => e.stopPropagation()}>
             <span className="min-w-0 flex-1 truncate">
               {live.appName}
+              {live.maker && <span className="text-muted">, {live.maker}</span>}
               <span className="ml-2 tabular-nums text-muted">
                 {index + 1} / {results.length}
               </span>
@@ -168,7 +176,7 @@ export function Lightbox({
                 className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
               >
                 <span className="hidden sm:inline">Open on </span>
-                {live.source === 'arena' ? 'Are.na ↗' : 'Mobbin ↗'}
+                {openLabel(live)} ↗
               </a>
               <SaveButton r={live} onSave={() => onSave(live)} solid />
               <button type="button" onClick={() => setOpenKey(null)} className="h-7 rounded-box px-2 text-muted hover:text-ink" aria-label="Close">
@@ -184,7 +192,7 @@ export function Lightbox({
                 <motion.img
                   key={live.key}
                   src={live.full}
-                  alt={`${live.appName} screen`}
+                  alt={live.appName}
                   initial={{ opacity: 0, scale: 0.985 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: DURATION.standard, ease: EASE_OUT }}
@@ -204,19 +212,22 @@ export function Lightbox({
               >
                 {live.note && (
                   <>
-                    <p className="mb-1.5 font-content italic text-muted">Why it fits</p>
+                    <p className="mb-1.5 font-content italic text-muted">{search?.trait ? 'What it shares' : 'Why it fits'}</p>
                     <p className="font-content text-[17px] leading-[1.55] text-ink">{live.note}</p>
                   </>
                 )}
                 {search && (
                   <div className={live.note ? 'mt-5 border-t border-hairline pt-4' : ''}>
                     <p className="text-muted">
-                      From “{search.query}” <span className="text-black/35">· {search.source === 'arena' ? 'Are.na' : search.platform === 'ios' ? 'iOS' : 'Web'}</span>
+                      From “{search.query}” <span className="text-black/35">· {search.source !== 'mobbin' ? SOURCE_LABELS[search.source] : search.platform === 'ios' ? 'iOS' : 'Web'}
+                        {search.leap && ' · Leap'}
+                      </span>
                     </p>
+                    {search.trait && <p className="mt-0.5">{search.trait}</p>}
                     {search.why && <p className="mt-0.5 font-content italic text-muted">{search.why}</p>}
                   </div>
                 )}
-                {live.context && <p className="mt-3 text-muted">Found in {live.context}</p>}
+                {live.context && <p className="mt-3 text-muted">{live.source === 'museum' ? live.context : `Found in ${live.context}`}</p>}
               </motion.aside>
             )}
           </div>

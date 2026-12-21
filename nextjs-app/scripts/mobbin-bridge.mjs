@@ -35,7 +35,7 @@ const client = createClient({
 
 const MAX_PER_RUN = 6;
 const RESULTS_PER_SEARCH = 15;
-// Only Mobbin searches belong to this task; Are.na searches run on the site.
+// Only Mobbin searches belong to this task; Are.na and museum searches run on the site.
 const MOBBIN = 'coalesce(source, "mobbin") == "mobbin"';
 const STALE_MS = 20 * 60 * 1000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -83,7 +83,7 @@ async function pending() {
     `*[_type == "mobbinBrief" && count(searches[${MOBBIN} && status == "queued"]) > 0]{
       _id, title, brief, "exclude": results[].mobbinId,
       "turns": turns[]{ _key, text },
-      "queued": searches[${MOBBIN} && status == "queued"]{ _key, query, platform, why, turnKey, requestedAt }
+      "queued": searches[${MOBBIN} && status == "queued"]{ _key, query, platform, why, trait, turnKey, requestedAt }
     }`,
   );
   const jobs = briefs
@@ -114,7 +114,8 @@ async function pending() {
         brief: b.brief ?? '',
         query: s.query,
         platform: s.platform === 'ios' ? 'ios' : 'web',
-        why: s.why ?? '',
+        // A “Go further” search follows one trait of the reference; judge its screens on that.
+        why: s.trait ? `Follows this trait of the reference: ${s.trait}. ${s.why ?? ''}`.trim() : s.why ?? '',
         follow_up: s.turnKey ? (b.turns ?? []).find((t) => t._key === s.turnKey)?.text ?? '' : '',
         limit: RESULTS_PER_SEARCH,
         exclude_screen_ids: (b.exclude ?? []).filter(Boolean),

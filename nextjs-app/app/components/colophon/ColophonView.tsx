@@ -384,8 +384,10 @@ function Colophon({ onSystem }: { onSystem: () => void }) {
         <Row label="Claude">
           <p>Claude files what you add (a title, a Type, Collections) and plans Research briefs.</p>
           <p>
-            Research searches <A href="https://www.are.na">Are.na</A> and <A href="https://mobbin.com">Mobbin</A>. Much of the site was
-            built with Claude Code, from ideas left with <kbd className="font-sans">i</kbd>.
+            Research searches <A href="https://www.are.na">Are.na</A>, <A href="https://mobbin.com">Mobbin</A> and the open collections of{' '}
+            <A href="https://www.metmuseum.org">the Met</A>, <A href="https://www.vam.ac.uk">the V&amp;A</A> and{' '}
+            <A href="https://www.clevelandart.org">Cleveland</A>. Go further follows a method from Ibelick’s{' '}
+            <A href="https://github.com/ibelick/skills">find-references</A> skill. Much of the site was built with Claude Code, from ideas left with <kbd className="font-sans">i</kbd>.
           </p>
         </Row>
         <Row label="Inspiration">

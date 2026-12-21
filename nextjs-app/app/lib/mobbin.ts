@@ -1,6 +1,6 @@
 import 'server-only';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
-import { RESEARCH_SOURCES, type MobbinBrief, type MobbinData, type MobbinStatus, type ResearchSource } from './mobbin-types';
+import { RESEARCH_SOURCES, sourceOf, type MobbinBrief, type MobbinData, type MobbinStatus } from './mobbin-types';
 
 const QUERY = `{
   "briefs": *[_type == "mobbinBrief"] | order(coalesce(requestedAt, _createdAt) desc) {
@@ -8,8 +8,8 @@ const QUERY = `{
     "feedback": feedback[]{ _key, turnKey, rating, text, at }, "folderId": folder._ref, requestedAt,
     "turns": turns[]{ _key, text, at },
     "events": events[]{ _key, at, text, searchKey },
-    "searches": searches[]{ _key, source, turnKey, query, platform, why, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
-    "results": results[]{ _key, searchKey, source, sourceUrl, context, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
+    "searches": searches[]{ _key, source, turnKey, query, platform, why, trait, leap, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
+    "results": results[]{ _key, searchKey, source, sourceUrl, context, maker, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
   },
   "folders": *[_type == "mobbinFolder"] | order(lower(name) asc) { _id, name }
 }`;
@@ -23,7 +23,6 @@ function media(ref: string | null | undefined, params: string) {
 
 const STATUSES: MobbinStatus[] = ['queued', 'running', 'done', 'failed', 'stopped'];
 const platformOf = (p: unknown) => (p === 'ios' ? 'ios' : 'web');
-const sourceOf = (s: unknown): ResearchSource => (s === 'arena' ? 'arena' : 'mobbin');
 
 export async function getMobbinData(): Promise<MobbinData> {
   const raw = await clientNoCdn.fetch(QUERY, {}, { next: { revalidate: 0, tags: ['mobbin'] } });
@@ -55,6 +54,8 @@ export async function getMobbinData(): Promise<MobbinData> {
           query: s.query ?? '',
           platform: platformOf(s.platform),
           why: s.why || null,
+          trait: s.trait || null,
+          leap: Boolean(s.leap),
           status: STATUSES.includes(s.status) ? s.status : 'queued',
           stage: ['searching', 'reviewing', 'saving'].includes(s.stage) ? s.stage : null,
           found: typeof s.found === 'number' ? s.found : null,
@@ -73,6 +74,7 @@ export async function getMobbinData(): Promise<MobbinData> {
             source: sourceOf(r.source),
             sourceUrl: r.sourceUrl || null,
             context: r.context || null,
+            maker: r.maker || null,
             mobbinId: r.mobbinId,
             appName: r.appName ?? 'Unknown app',
             platform: platformOf(r.platform),

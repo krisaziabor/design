@@ -7,7 +7,7 @@
  *   done     every search finished
  *   error    nothing is still running and at least one search failed
  */
-import { MAC_CHECK_MINUTES, SOURCE_LABELS, type MobbinStatus, type ResearchSource } from './mobbin-types';
+import { MAC_CHECK_MINUTES, SOURCE_LABELS, sourceOf, type MobbinStatus, type ResearchSource } from './mobbin-types';
 
 export type ResearchPhase = 'working' | 'partial' | 'done' | 'error';
 
@@ -45,13 +45,13 @@ export type BriefStatus = {
 
 const pending = (s: { status: MobbinStatus }) => s.status === 'queued' || s.status === 'running';
 
-const ARENA_STALE_MS = 10 * 60 * 1000;
-/** Are.na searches the site should run now: queued, or claimed by a run that died. */
-export const arenaWaiting = (searches: { source: ResearchSource; status: MobbinStatus; startedAt: string | null }[]) =>
+const SITE_STALE_MS = 10 * 60 * 1000;
+/** Are.na and museum searches the site should run now: queued, or claimed by a run that died. */
+export const siteWaiting = (searches: { source: ResearchSource; status: MobbinStatus; startedAt: string | null }[]) =>
   searches.some(
     (s) =>
-      s.source === 'arena' &&
-      (s.status === 'queued' || (s.status === 'running' && (!s.startedAt || Date.now() - Date.parse(s.startedAt) > ARENA_STALE_MS))),
+      s.source !== 'mobbin' &&
+      (s.status === 'queued' || (s.status === 'running' && (!s.startedAt || Date.now() - Date.parse(s.startedAt) > SITE_STALE_MS))),
   );
 
 /** The next hourly Mobbin check, as “4 PM” or “4:30 PM”. */
@@ -90,13 +90,13 @@ export function briefStatus(b: {
       ? 'error'
       : 'done';
 
-  const sources: SourceLine[] = (['arena', 'mobbin'] as ResearchSource[])
+  const sources: SourceLine[] = (['arena', 'museum', 'mobbin'] as ResearchSource[])
     .map((source) => {
       const list = turn.filter((s) => s.source === source);
       if (!list.length) return null;
       const left = list.filter(pending);
       const bad = list.filter((s) => s.status === 'failed');
-      const kept = inTurn.filter((r) => (r.source === 'arena' ? 'arena' : 'mobbin') === source).length;
+      const kept = inTurn.filter((r) => sourceOf(r.source) === source).length;
       let text: string;
       if (left.length) {
         const running = left.find((s) => s.status === 'running');

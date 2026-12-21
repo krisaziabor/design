@@ -1,6 +1,7 @@
 import 'server-only';
 import { writeClient } from '@/sanity/lib/write-client';
 import type { PastFeedback } from './mobbin-plan';
+import { SOURCE_LABELS, sourceOf } from './mobbin-types';
 
 /**
  * The designer's latest ratings of research results, with the brief and searches each
@@ -24,7 +25,7 @@ export async function getRecentFeedback(limit = 15): Promise<PastFeedback[]> {
       const turn = f.turnKey ? b.turns?.find((t) => t._key === f.turnKey) : null;
       const searches = (b.searches ?? [])
         .filter((s) => (f.turnKey ? s.turnKey === f.turnKey : !s.turnKey))
-        .map((s) => `${s.query} (${s.source === 'arena' ? 'Are.na' : 'Mobbin'})`);
+        .map((s) => `${s.query} (${SOURCE_LABELS[sourceOf(s.source)]})`);
       return {
         at: f.at,
         rating: f.rating,

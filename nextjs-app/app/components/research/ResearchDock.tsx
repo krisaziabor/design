@@ -10,6 +10,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import IdeaCapture from '@/app/components/shell/IdeaCapture';
 import PinnedIdeaCard from '@/app/components/shell/PinnedIdea';
 import { DOCK_CARD } from '@/app/components/shell/dock';
+import { FURTHER_TITLE, LeapIcon } from '@/app/components/mobbin/MobbinThread';
 import { clock, noteWhen } from '@/app/lib/notes';
 import type { BriefStatus, ResearchPhase } from '@/app/lib/research-status';
 import {
@@ -23,6 +24,7 @@ import {
   sendDraft,
   setBriefs,
   setExtra,
+  setFurther,
   topPhase,
   useResearch,
   visibleBriefs,
@@ -382,12 +384,18 @@ function Peek() {
             className="mt-2 block w-full resize-none bg-transparent px-0.5 py-1 text-[14px] placeholder:text-muted focus:outline-none"
           />
           <div className="mt-1 flex items-center justify-between gap-3">
-            <span
-              className="truncate text-muted"
-              title="Add more notes from their ··· menu, on any item"
+            <button
+              type="button"
+              aria-pressed={draft.further}
+              onClick={() => setFurther(!draft.further)}
+              title={FURTHER_TITLE}
+              className={`-ml-1 flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 transition-colors duration-150 ease-out ${
+                draft.further ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
+              }`}
             >
-              Searches Mobbin and Are.na
-            </span>
+              <LeapIcon />
+              Go further
+            </button>
             <button
               type="submit"
               className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-off-white transition-opacity duration-150 ease-out hover:opacity-85"
@@ -493,11 +501,11 @@ function Pill() {
 
 /* ---------------------------------------------------------------- the dock */
 
-const arenaInFlight = new Set<string>();
+const inFlight = new Set<string>();
 
 /**
  * Bottom right of every page: the idea card, the peek composer for sending notes to Research, and a pill
- * that follows briefs while they search. It also runs waiting Are.na searches, so a brief
+ * that follows briefs while they search. It also runs waiting Are.na and museum searches, so a brief
  * started anywhere keeps going without the Research page open.
  */
 export default function ResearchDock() {
@@ -512,21 +520,21 @@ export default function ResearchDock() {
     if (signin) return;
     let t: number | undefined;
     let alive = true;
-    const runArena = (id: string) => {
-      if (arenaInFlight.has(id)) return;
-      arenaInFlight.add(id);
-      fetch('/api/research/arena', {
+    const runSite = (id: string) => {
+      if (inFlight.has(id)) return;
+      inFlight.add(id);
+      fetch('/api/research/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ briefId: id }),
       })
         .then(async (res) => {
           if (!res.ok)
-            toast.error((await res.json().catch(() => ({}))).error || 'Are.na searches failed');
+            toast.error((await res.json().catch(() => ({}))).error || 'The searches failed');
         })
         .catch(() => {})
         .finally(() => {
-          arenaInFlight.delete(id);
+          inFlight.delete(id);
           window.dispatchEvent(new Event(RESEARCH_RAN_EVENT));
           tick();
         });
@@ -543,11 +551,11 @@ export default function ResearchDock() {
             return;
           }
           if (res.ok) {
-            const j: { briefs: BriefStatus[]; arenaWaiting: string[] } = await res.json();
+            const j: { briefs: BriefStatus[]; siteWaiting: string[] } = await res.json();
             setBriefs(j.briefs);
-            j.arenaWaiting.forEach(runArena);
+            j.siteWaiting.forEach(runSite);
             delay =
-              j.briefs.some((b) => b.pending === 'running') || arenaInFlight.size
+              j.briefs.some((b) => b.pending === 'running') || inFlight.size
                 ? 4000
                 : j.briefs.some((b) => b.pending)
                   ? 20_000
