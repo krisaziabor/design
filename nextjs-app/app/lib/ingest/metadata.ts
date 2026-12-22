@@ -1,5 +1,5 @@
 import 'server-only';
-import { safeFetch } from './safe-fetch';
+import { assertPublicUrl, safeFetch } from './safe-fetch';
 import { handleFromProfileUrl, type Creator } from '@/app/lib/creator';
 import type { IngestVisual } from './visuals';
 
@@ -48,6 +48,8 @@ const HTML_MAX = 3 * 1024 * 1024;
 /** The site turned the read away (a bot check, or no entry without signing in). Its message is shown as is. */
 export class ReadBlockedError extends Error {}
 const JSON_MAX = 1024 * 1024;
+/** The biggest video that's copied into the library. */
+export const MAX_REMOTE_VIDEO = 120 * 1024 * 1024;
 
 export function hostOf(url: string) {
   try {
@@ -112,14 +114,43 @@ export function imageFallback(url: string): string | null {
 
 // ─── X / Twitter ────────────────────────────────────────────────────────────
 
+type FxVideo = { url: string; duration?: number; formats?: { url: string; bitrate?: number; container?: string; codec?: string }[] };
+
+/** A file's size without downloading it; null when the server doesn't say. */
+async function sizeOf(url: string) {
+  try {
+    const res = await fetch(await assertPublicUrl(url), { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+    return res.ok ? Number(res.headers.get('content-length')) || null : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The best copy of an X video that's small enough to save. X keeps several sizes, and the
+ * biggest of a long one can be close to a gigabyte. Bitrates overstate, so real sizes are
+ * checked whenever the estimate is too big or missing. When nothing fits, it's the biggest,
+ * and saving says the video was left behind.
+ */
+async function videoThatFits(v: FxVideo): Promise<string> {
+  const copies = (v.formats ?? []).filter((f) => f.container === 'mp4' && f.codec !== 'hevc' && f.bitrate).sort((a, b) => b.bitrate! - a.bitrate!);
+  for (const c of copies) {
+    const guess = v.duration ? (c.bitrate! * v.duration) / 8 : Infinity;
+    if (guess <= MAX_REMOTE_VIDEO) return c.url;
+    const size = await sizeOf(c.url);
+    if (size && size <= MAX_REMOTE_VIDEO) return c.url;
+  }
+  return v.url;
+}
+
 type FxPost = {
   url?: string;
   text?: string;
   author?: { name?: string; screen_name?: string };
   media?: {
     photos?: { url: string }[];
-    videos?: { url: string; thumbnail_url?: string }[];
-    all?: { type: string; url: string; thumbnail_url?: string }[];
+    videos?: (FxVideo & { thumbnail_url?: string })[];
+    all?: (FxVideo & { type: string; thumbnail_url?: string })[];
   };
   /** The post this one quotes; often where the video actually lives. */
   quote?: FxPost;
@@ -142,16 +173,18 @@ async function fromX(url: URL): Promise<RawMetadata> {
     const from = !own && (t.quote?.media?.videos?.length || t.quote?.media?.photos?.length) ? t.quote! : t;
     // Every photo, video and GIF in the order the post shows them.
     const all: IngestVisual[] = from.media?.all?.length
-      ? from.media.all
-          .filter((x) => x.url)
-          .map((x) =>
-            x.type === 'photo'
-              ? { imageUrl: twimgOriginal(x.url), videoUrl: null }
-              : { imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: x.url },
-          )
+      ? await Promise.all(
+          from.media.all
+            .filter((x) => x.url)
+            .map(async (x) =>
+              x.type === 'photo'
+                ? { imageUrl: twimgOriginal(x.url), videoUrl: null }
+                : { imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: await videoThatFits(x) },
+            ),
+        )
       : [
           ...(from.media?.photos ?? []).map((x) => ({ imageUrl: twimgOriginal(x.url), videoUrl: null })),
-          ...(from.media?.videos ?? []).map((x) => ({ imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: x.url })),
+          ...(await Promise.all((from.media?.videos ?? []).map(async (x) => ({ imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: await videoThatFits(x) })))),
         ];
     const first = all[0] ?? { imageUrl: null, videoUrl: null };
     const creator = xCreator(from.author);
@@ -422,7 +455,7 @@ export async function fetchMedia(
   maxBytes: number,
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
   try {
-    const res = await safeFetch(url, { maxBytes, accept: kind === 'image' ? 'image/*' : 'video/*', timeoutMs: 30_000 });
+    const res = await safeFetch(url, { maxBytes, accept: kind === 'image' ? 'image/*' : 'video/*', timeoutMs: kind === 'video' ? 70_000 : 30_000 });
     if (res.status !== 200 || !res.contentType.startsWith(`${kind}/`)) return null;
     return { buffer: res.body, contentType: res.contentType.split(';')[0] };
   } catch {

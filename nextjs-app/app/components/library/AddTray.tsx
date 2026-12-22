@@ -376,6 +376,7 @@ export default function AddTray({
         const title = e.title.trim() || 'Item';
         const action = itemId ? { label: 'Open', onClick: () => router.push(`/elements/${itemId}`) } : undefined;
         if (noteFailed) toast.error(`Added “${title}”, but its note didn’t save`, { action, duration: 6000 });
+        else if (json.videoMissed) toast.error(`Added “${title}” as a link: its video couldn’t be copied`, { action, duration: 7000 });
         else toast.success(`Added “${title}”`, { action, duration: 5000 });
         if (anotherRef.current) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
         window.setTimeout(() => {

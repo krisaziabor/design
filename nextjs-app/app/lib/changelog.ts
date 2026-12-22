@@ -14,6 +14,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-22',
+    title: 'Long videos from X save as videos',
+    changes: [
+      'Adding an X post with a long or very high-resolution video now saves the sharpest copy that fits (up to 120 MB). Before, the site only tried the biggest one, and quietly saved a link when it was too large.',
+      'If a video still can’t be copied, the message after saving says so.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Go further from an item, or any part of it',
     changes: [
       'An open item has a Go further button in its top bar (two dots and a hop between them), or press f. It opens the small research composer with the item’s picture in it, ready to send. In the Library, f also works on the item you’re on without opening it, and it’s in ⌘K.',

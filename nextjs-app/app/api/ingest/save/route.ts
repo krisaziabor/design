@@ -3,7 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { uuid } from '@sanity/uuid';
 import { del, get } from '@vercel/blob';
 import { getSession } from '@/app/lib/auth/server';
-import { fetchMedia, imageFallback } from '@/app/lib/ingest/metadata';
+import { fetchMedia, imageFallback, MAX_REMOTE_VIDEO } from '@/app/lib/ingest/metadata';
 import { refArray } from '@/app/lib/ingest/refs';
 import { sanitizeCreator } from '@/app/lib/creator';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
@@ -16,7 +16,6 @@ export const maxDuration = 120;
 
 const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
 const MAX_REMOTE_IMAGE = 25 * 1024 * 1024;
-const MAX_REMOTE_VIDEO = 120 * 1024 * 1024;
 
 const EXT_BY_TYPE: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -132,9 +131,11 @@ export async function POST(req: NextRequest) {
       if (!primary) return NextResponse.json({ error: 'Upload not found' }, { status: 400 });
       blobToDelete = p.blobUrl;
     }
+    let videoMissed = false;
     if (!primary && p.remoteVideoUrl) {
       const v = await fetchMedia(p.remoteVideoUrl, 'video', MAX_REMOTE_VIDEO);
       if (v) primary = { ...v, filename: `${title || 'video'}.${EXT_BY_TYPE[v.contentType] ?? 'mp4'}` };
+      else videoMissed = true;
     }
     const poster = await fileToMedia(form.get('poster') as File | null);
 
@@ -209,7 +210,7 @@ export async function POST(req: NextRequest) {
 
     if (blobToDelete) await del(blobToDelete).catch(() => {});
     revalidateTag('library');
-    return NextResponse.json({ id });
+    return NextResponse.json({ id, videoMissed });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not save' }, { status: 500 });
   }
