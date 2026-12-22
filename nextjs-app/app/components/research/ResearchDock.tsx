@@ -279,14 +279,14 @@ function Chip({ c, removable }: { c: NoteChip; removable: boolean }) {
               ))}
             </span>
           )}
-          <span className="truncate">{sub || 'Note'}</span>
+          <span className="truncate">{sub || (c.kind === 'item' ? 'The whole item' : 'Note')}</span>
         </span>
       </span>
       {removable && (
         <button
           type="button"
           onClick={() => removeChip(c.itemId, c.key)}
-          aria-label="Remove this note"
+          aria-label={`Remove “${c.title}”`}
           className="shrink-0 px-1 text-muted opacity-0 transition-opacity duration-150 ease-out hover:text-ink focus-visible:opacity-100 group-hover/chip:opacity-100 touch:opacity-100"
         >
           ×
@@ -300,10 +300,11 @@ function Peek() {
   const { draft } = useResearch();
   const router = useRouter();
   const input = useRef<HTMLTextAreaElement>(null);
-  const count = draft?.chips.length ?? 0;
+  const chips = draft?.chips;
+  const count = chips?.length ?? 0;
   useEffect(() => {
-    if (count) input.current?.focus({ preventScroll: true });
-  }, [count]);
+    if (chips?.length) input.current?.focus({ preventScroll: true });
+  }, [chips]);
   useEffect(() => {
     const el = input.current;
     if (!el) return;
@@ -350,7 +351,8 @@ function Peek() {
         >
           <div className="mb-2 flex items-baseline justify-between">
             <p className="font-content italic text-muted">
-              Research {count > 1 ? `${count} notes` : 'this note'}
+              {draft.further ? 'Go further from' : 'Research'}{' '}
+              {count > 1 ? `these ${count}` : draft.chips[0].kind === 'note' ? 'this note' : draft.chips[0].region ? 'this area' : 'this item'}
             </p>
             <button
               type="button"
@@ -383,7 +385,12 @@ function Peek() {
             aria-label="Anything else to look for"
             className="mt-2 block w-full resize-none bg-transparent px-0.5 py-1 text-[14px] placeholder:text-muted focus:outline-none"
           />
-          <div className="mt-1 flex items-center justify-between gap-3">
+          <p className="mt-1 px-0.5 text-muted">
+            {draft.further
+              ? 'Claude looks at the picture, picks out three to five traits, and finds each one in other fields.'
+              : 'Claude looks at the picture and searches for more references like it.'}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-3">
             <button
               type="button"
               aria-pressed={draft.further}

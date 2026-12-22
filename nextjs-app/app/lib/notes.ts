@@ -88,6 +88,21 @@ export function noteMarkdown(note: Note, item: NoteItemContext, origin: string) 
   return lines.join('\n');
 }
 
+/**
+ * What Research is asked when a brief starts from an item, or from something marked on it
+ * without saving a note. `picture` is what goes with it: the marked area, the whole item, or nothing.
+ */
+export function markBrief(mark: Pick<Note, 'text' | 'region' | 'time' | 'end' | 'colors'>, item: NoteItemContext, picture: 'area' | 'item' | null) {
+  const parts = [`Starting from “${item.title}”${item.type ? ` (${item.type})` : ''} in my library.`];
+  if (mark.text.trim()) parts.push(mark.text.trim());
+  if (mark.end != null && mark.time != null) parts.push(`It’s about the stretch of the video from ${clock(mark.time)} to ${clock(mark.end)}.`);
+  if (mark.region) parts.push(`I marked ${describeRegion(mark.region)} of the ${item.isVideo ? 'video frame' : 'image'}${picture === 'area' ? ' (attached)' : ''}.`);
+  if (picture === 'item') parts.push(`The ${item.isVideo ? 'video’s cover' : 'whole image'} is attached.`);
+  if (mark.colors.length) parts.push(`Colors I picked out: ${mark.colors.join(', ')}.`);
+  parts.push(`Find references that share what makes ${mark.region ? 'this area' : 'it'} distinctive.`);
+  return parts.join('\n\n');
+}
+
 /** What Research is asked when a brief starts from a note. */
 export function noteBrief(note: Note, item: NoteItemContext) {
   const parts = [`From a note on “${item.title}”${item.type ? ` (${item.type})` : ''} in my library.`];

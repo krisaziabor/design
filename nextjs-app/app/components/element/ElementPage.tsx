@@ -11,7 +11,7 @@ import ItemFiling from '@/app/components/library/ItemFiling';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { copyImageAsPng } from '@/app/lib/copy-image';
 import { usePins } from '@/app/lib/use-pins';
-import ElementView, { NOTE_INPUT_ID, usePreloadStills, type ElementPosition, type RelatedGroup } from './ElementView';
+import ElementView, { GO_FURTHER_ID, NOTE_INPUT_ID, usePreloadStills, type ElementPosition, type RelatedGroup } from './ElementView';
 
 function isTyping(el: EventTarget | null) {
   const t = el as HTMLElement | null;
@@ -102,6 +102,9 @@ export default function ElementPage({
         break;
       case 'n':
         document.getElementById(NOTE_INPUT_ID)?.focus();
+        break;
+      case 'f':
+        document.getElementById(GO_FURTHER_ID)?.click();
         break;
       case '[':
         setSidebarOpen((v) => !v);

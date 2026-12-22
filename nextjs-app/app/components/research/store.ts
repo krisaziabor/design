@@ -7,12 +7,30 @@
  * dot and the notes panel all read and write it.
  */
 import { useSyncExternalStore } from 'react';
+import type { LibraryItem } from '@/app/lib/library-types';
+import type { NoteRegion } from '@/app/lib/notes';
 import type { BriefStatus, ResearchPhase } from '@/app/lib/research-status';
 
-/** A note waiting in the peek composer, shown as a small card. */
+/** Something marked on an item but not saved as a note: sent along with the brief itself. */
+export type Mark = {
+  text: string;
+  region: NoteRegion | null;
+  time: number | null;
+  end: number | null;
+  colors: string[];
+  /** The marked area, as a data URL. */
+  snapshot: string | null;
+};
+
+/** What a brief will start from, waiting in the peek composer as a small card: a saved note, a mark, or a whole item. */
 export type NoteChip = {
+  kind: 'note' | 'mark' | 'item';
   itemId: string;
+  /** The note's key; for a mark or an item, something that tells it from the others. */
   key: string;
+  mark?: Mark;
+  /** Called once it has gone into a brief, so the mark can be cleared where it was made. */
+  onSent?: () => void;
   title: string;
   text: string;
   thumb: string | null;
@@ -123,11 +141,28 @@ export function topPhase(s: State): ResearchPhase | 'planning' | null {
 
 /* ---- the peek composer ---- */
 
-/** Add a note to the peek composer (opening it). Adding the same note twice does nothing. */
-export function addToResearch(chip: NoteChip) {
+/** A whole item as a starting point. */
+export const itemChip = (item: Pick<LibraryItem, 'id' | 'title' | 'thumb'>): NoteChip => ({
+  kind: 'item',
+  itemId: item.id,
+  key: 'item',
+  title: item.title,
+  text: '',
+  thumb: item.thumb,
+  colors: [],
+  time: null,
+  region: false,
+});
+
+/**
+ * Add a starting point to the peek composer (opening it). The same one twice just refreshes
+ * its card, and marking an area of an item already there narrows it to the area. `further`
+ * switches Go further on; left out, the switch stays as it is.
+ */
+export function addToResearch(chip: NoteChip, further?: boolean) {
   const d = state.draft ?? { chips: [], extra: '', further: false };
-  if (d.chips.some((c) => c.itemId === chip.itemId && c.key === chip.key)) return set({ draft: { ...d } });
-  set({ draft: { ...d, chips: [...d.chips, chip].slice(-MAX_DRAFT_NOTES) } });
+  const others = d.chips.filter((c) => c.itemId !== chip.itemId || (c.key !== chip.key && !(chip.kind === 'mark' && c.kind === 'item')));
+  set({ draft: { ...d, further: further ?? d.further, chips: [...others, chip].slice(-MAX_DRAFT_NOTES) } });
 }
 export function removeChip(itemId: string, key: string) {
   if (!state.draft) return;
@@ -153,13 +188,18 @@ export async function sendDraft(): Promise<string | null> {
   const d = state.draft;
   if (!d?.chips.length) return null;
   const tempId = `planning-${Date.now()}`;
-  const title = d.chips.length === 1 ? `From a note on “${d.chips[0].title}”` : `From ${d.chips.length} notes`;
+  const [first] = d.chips;
+  const title =
+    d.chips.length > 1
+      ? `From ${d.chips.length} references`
+      : `From ${first.kind === 'note' ? 'a note on ' : first.region ? 'an area of ' : ''}“${first.title}”`;
   set({ draft: null, planning: [...state.planning, { tempId, title, chips: d.chips, extra: d.extra, further: d.further, error: null, at: new Date().toISOString() }] });
+  d.chips.forEach((c) => c.onSent?.());
   try {
     const res = await fetch('/api/mobbin/briefs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brief: d.extra.trim() || undefined, fromNotes: d.chips.map((c) => ({ itemId: c.itemId, key: c.key })), further: d.further }),
+      body: JSON.stringify({ brief: d.extra.trim() || undefined, fromNotes: d.chips.map((c) => (c.kind === 'note' ? { itemId: c.itemId, key: c.key } : { itemId: c.itemId, mark: c.mark })), further: d.further }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error || 'Couldn’t start the brief');

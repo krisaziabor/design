@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
 import Menu from '@/app/components/shell/Menu';
-import { addToResearch } from '@/app/components/research/store';
+import { LeapIcon } from '@/app/components/mobbin/MobbinThread';
+import { addToResearch, itemChip } from '@/app/components/research/store';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { isLight, paletteFromPixels, rgbToHex } from '@/app/lib/color';
@@ -13,7 +14,8 @@ import { clock, MAX_NOTE_COLORS, MIN_CLIP, noteMarkdown, noteWhen, type Note, ty
 /**
  * Notes that point at things: mark an area of the image (or of a paused video frame), pick
  * colors from it, choose a clip of a video, write about it, or any mix. Each note can be copied as a prompt, start a
- * Research brief, or (from its colors) find other items in that color.
+ * Research brief, or (from its colors) find other items in that color. Research can also start
+ * from what's marked without saving it, or from the whole item.
  */
 
 export type Tool = 'area' | 'color' | null;
@@ -46,6 +48,10 @@ export function useAnnotate(item: LibraryItem) {
   /** A saved note's clip, playing on a loop. */
   const [loop, setLoop] = useState<ClipRange | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  /** What's typed in the notes composer (kept there; read here when Research starts from it). */
+  const words = useRef('');
+  /** Set once what was marked has gone into a brief, so the composer can let go of its words. */
+  const [sent, setSent] = useState<{ text: string } | null>(null);
   const mediaEl = useRef<MediaEl | null>(null);
   const canvas = useRef<{ key: string; ctx: CanvasRenderingContext2D; w: number; h: number } | null>(null);
 
@@ -129,7 +135,7 @@ export function useAnnotate(item: LibraryItem) {
   );
 
   /**
-   * The marked area (up to 1200px wide), as a JPEG data URL. Images are re-read from the
+   * The marked area (up to 1200px wide and 2400px tall), as a JPEG data URL. Images are re-read from the
    * file the page loaded: with srcset, Chrome crops in the bitmap's own pixels rather than
    * the size it reports, so cropping the <img> itself lands in the wrong place.
    */
@@ -147,7 +153,7 @@ export function useAnnotate(item: LibraryItem) {
     if (!nw || !nh) return null;
     const sw = r.w * nw;
     const sh = r.h * nh;
-    const scale = Math.min(1, 1200 / sw);
+    const scale = Math.min(1, 1200 / sw, 2400 / sh);
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(sw * scale));
     c.height = Math.max(1, Math.round(sh * scale));
@@ -233,6 +239,38 @@ export function useAnnotate(item: LibraryItem) {
     [loop, seek],
   );
 
+  /**
+   * Go further from what's marked and typed, or from the whole item when there's nothing.
+   * It only opens the small composer; once sent, the mark is cleared if it hasn't changed since.
+   */
+  const goFurther = useCallback(async () => {
+    const { region, colors, end } = draft;
+    const text = words.current.trim();
+    if (!text && !region && !colors.length && end == null) return addToResearch(itemChip(item), true);
+    const snapshot = region ? (draft.snapshot ?? (await snapshotOf(region))) : null;
+    const time = draft.time;
+    addToResearch(
+      {
+        kind: 'mark',
+        itemId: item.id,
+        key: `mark:${JSON.stringify([region, time, end])}`,
+        mark: { text, region, time, end, colors, snapshot },
+        title: item.title,
+        text,
+        thumb: snapshot ?? item.thumb,
+        colors,
+        time,
+        end,
+        region: Boolean(region),
+        onSent: () => {
+          setDraft((d) => (d.region === region && d.colors === colors && d.end === end ? EMPTY : d));
+          setSent({ text });
+        },
+      },
+      true,
+    );
+  }, [draft, item, snapshotOf]);
+
   const draftClip = useMemo(() => (draft.time != null && draft.end != null ? { start: draft.time, end: draft.end } : null), [draft.time, draft.end]);
   const clip = useMemo<VideoClip | null>(
     () =>
@@ -269,6 +307,9 @@ export function useAnnotate(item: LibraryItem) {
     playNote,
     loop,
     clip,
+    words,
+    sent,
+    goFurther,
   };
 }
 
@@ -281,6 +322,12 @@ const box = (r: NoteRegion): React.CSSProperties => ({
   top: `${r.y * 100}%`,
   width: `${r.w * 100}%`,
   height: `${r.h * 100}%`,
+});
+
+/** Under the marked area, lined up with its nearer side; inside its bottom edge when there's no room below. */
+const furtherSpot = (r: NoteRegion): React.CSSProperties => ({
+  ...(r.x + r.w / 2 > 0.5 ? { right: `${(1 - r.x - r.w) * 100}%` } : { left: `${r.x * 100}%` }),
+  ...(r.y + r.h > 0.88 ? { bottom: `calc(${(1 - r.y - r.h) * 100}% + 8px)` } : { top: `calc(${(r.y + r.h) * 100}% + 8px)` }),
 });
 
 /**
@@ -396,6 +443,24 @@ export function AnnotationLayer({ a }: { a: Annotate }) {
           className="pointer-events-none absolute rounded-[4px] bg-white/10 shadow-[0_0_0_1.5px_white,0_0_0_2.5px_rgba(0,0,0,0.45)]"
           style={box((live ?? draft.region)!)}
         />
+      )}
+      {/* The quickest way from an area to references: no note, no trip to the panel. */}
+      {draft.region && !live && !tool && (
+        <button
+          type="button"
+          onClick={(e) => {
+            // The media underneath zooms, plays or opens a site when clicked.
+            e.preventDefault();
+            e.stopPropagation();
+            a.goFurther();
+          }}
+          title="Go further from this area  f"
+          className="pointer-events-auto absolute flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 text-[13px] text-[#3f3f3f] shadow-[0_0_0_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.18)] transition-colors duration-150 ease-out hover:text-black"
+          style={furtherSpot(draft.region)}
+        >
+          <LeapIcon />
+          Go further
+        </button>
       )}
       {tool === 'color' && loupe?.hex && (
         <span
@@ -552,6 +617,13 @@ export function NotesPanel({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => setText(''), [item.id]);
+  useEffect(() => {
+    a.words.current = text;
+  }, [a.words, text]);
+  // Its words went into a brief: clear them, unless you've written more since.
+  useEffect(() => {
+    if (a.sent) setText((t) => (t.trim() === a.sent!.text ? '' : t));
+  }, [a.sent]);
 
   const hasDraft = Boolean(text.trim() || draft.region || draft.colors.length || draft.end != null);
   const numberOf = useMemo(() => {
@@ -618,6 +690,7 @@ export function NotesPanel({
   // Opens the peek composer bottom right; nothing is sent until you press Send there.
   function research(n: Note) {
     addToResearch({
+      kind: 'note',
       itemId: item.id,
       key: n.key,
       title: context.title,
@@ -759,6 +832,16 @@ export function NotesPanel({
             </>
           )}
           <span className="flex-1" />
+          <button
+            type="button"
+            onClick={a.goFurther}
+            disabled={!hasDraft || busy}
+            title="Go further from this, without saving a note"
+            aria-label="Go further from this, without saving a note"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-box text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink disabled:text-black/25 disabled:hover:bg-transparent"
+          >
+            <LeapIcon />
+          </button>
           <button
             type="button"
             onClick={save}

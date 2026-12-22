@@ -25,6 +25,7 @@ import { hostOf, type RelatedGroup } from '@/app/lib/related';
 import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } from '@/app/lib/creator';
 import { useRouter } from 'next/navigation';
 import { AnnotationLayer, NotesPanel, useAnnotate, type VideoClip } from './Annotations';
+import { LeapIcon } from '@/app/components/mobbin/MobbinThread';
 import ShareDialog from './ShareDialog';
 import { MIN_CLIP, noteWhen } from '@/app/lib/notes';
 
@@ -34,6 +35,8 @@ export type ElementVariant = 'overlay' | 'page';
 export type ElementPosition = { index: number; total: number; label: string | null };
 
 export const NOTE_INPUT_ID = 'element-note-input';
+/** The toolbar's Go further button, so `f` can press it from the page's key handler. */
+export const GO_FURTHER_ID = 'element-go-further';
 
 // ── Helpers ────────────────────────────────────────────────
 
@@ -210,6 +213,9 @@ export default function ElementView({
         page={variant === 'page'}
         onDelete={remove}
         onShare={() => setSharing(true)}
+        // It starts from a picture, so an item without one needs an area marked first.
+        onFurther={item.image || annotate.draft.region ? annotate.goFurther : undefined}
+        marked={Boolean(annotate.draft.region)}
         pin={pin}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
@@ -244,6 +250,8 @@ function Toolbar({
   page,
   onDelete,
   onShare,
+  onFurther,
+  marked,
   pin,
 }: {
   item: LibraryItem;
@@ -257,6 +265,9 @@ function Toolbar({
   onDelete?: () => void;
   /** Make a one-time link to this item. */
   onShare?: () => void;
+  /** Open the research composer with this item, or the area marked on it. */
+  onFurther?: () => void;
+  marked?: boolean;
   pin?: { pinned: boolean; toggle: () => void };
 }) {
   const canCopy = Boolean(item.image || item.thumb) && item.kind !== 'pdf';
@@ -289,6 +300,18 @@ function Toolbar({
         </span>
       )}
       <span className="flex-1" />
+      {onFurther && (
+        <button
+          id={GO_FURTHER_ID}
+          type="button"
+          className={quiet}
+          onClick={onFurther}
+          title={`Go further from this ${marked ? 'area' : 'item'}  f`}
+          aria-label={`Go further from this ${marked ? 'area' : 'item'}`}
+        >
+          <LeapIcon size={14} />
+        </button>
+      )}
       {canCopy && (
         <button type="button" className={quiet} onClick={copy} title="Copy image as PNG  c" aria-label="Copy image as PNG">
           <CopyIcon />

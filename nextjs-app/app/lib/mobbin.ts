@@ -5,11 +5,15 @@ import { RESEARCH_SOURCES, sourceOf, type MobbinBrief, type MobbinData, type Mob
 const QUERY = `{
   "briefs": *[_type == "mobbinBrief"] | order(coalesce(requestedAt, _createdAt) desc) {
     _id, _createdAt, title, brief, platform, summary, sources, pinned,
+    "from": fromNotes[]{ _key, itemId, noteKey, "snapshot": snapshot.asset._ref },
     "feedback": feedback[]{ _key, turnKey, rating, text, at }, "folderId": folder._ref, requestedAt,
     "turns": turns[]{ _key, text, at },
     "events": events[]{ _key, at, text, searchKey },
     "searches": searches[]{ _key, source, turnKey, query, platform, why, trait, leap, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
     "results": results[]{ _key, searchKey, source, sourceUrl, context, maker, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
+  },
+  "started": *[_type == "elements" && _id in *[_type == "mobbinBrief"].fromNotes[].itemId]{
+    _id, fileName, url, "image": coalesce(image.asset._ref, thumbnail.asset._ref), "notes": comments[defined(snapshot)]{ _key, "ref": snapshot.asset._ref }
   },
   "folders": *[_type == "mobbinFolder"] | order(lower(name) asc) { _id, name }
 }`;
@@ -26,6 +30,7 @@ const platformOf = (p: unknown) => (p === 'ios' ? 'ios' : 'web');
 
 export async function getMobbinData(): Promise<MobbinData> {
   const raw = await clientNoCdn.fetch(QUERY, {}, { next: { revalidate: 0, tags: ['mobbin'] } });
+  const started = new Map<string, any>((raw.started ?? []).map((e: any) => [e._id, e]));
   return {
     briefs: raw.briefs.map(
       (b: any): MobbinBrief => ({
@@ -39,6 +44,14 @@ export async function getMobbinData(): Promise<MobbinData> {
         feedback: (b.feedback ?? [])
           .filter((f: any) => f.rating && f.at)
           .map((f: any) => ({ key: f._key, turnKey: f.turnKey ?? null, rating: f.rating, text: f.text || null, at: f.at })),
+        from: (b.from ?? []).flatMap((f: any) => {
+          const item = started.get(f.itemId);
+          const area = f.snapshot ?? item?.notes?.find((n: any) => n._key === f.noteKey)?.ref;
+          const pic = media(area ?? item?.image, 'w=480&auto=format&q=82');
+          if (!pic) return [];
+          const title = item?.fileName?.replace(/\.[a-z0-9]{2,5}$/i, '') || item?.url || 'Untitled';
+          return [{ key: f._key, itemId: item ? f.itemId : null, title, src: pic.src, aspect: pic.aspect, area: Boolean(area) }];
+        }),
         pinned: Boolean(b.pinned),
         folderId: b.folderId ?? null,
         requestedAt: b.requestedAt ?? null,

@@ -1,40 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/app/lib/auth/server';
-import { normalizeHex } from '@/app/lib/color';
-import { imageRefToUrl, MAX_NOTE_COLORS, type Note, type NoteRegion, MIN_CLIP } from '@/app/lib/notes';
+import { readMark, readSnapshot } from '@/app/lib/note-input';
+import { imageRefToUrl, type Note } from '@/app/lib/notes';
 import { writeClient } from '@/sanity/lib/write-client';
 
 export const runtime = 'nodejs';
 
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const KEY_RE = /^[A-Za-z0-9_-]+$/;
-const MAX_SNAPSHOT_BYTES = 2_000_000;
 
 const unauthorized = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
-
-function readRegion(v: unknown): NoteRegion | null {
-  if (!v || typeof v !== 'object') return null;
-  const { x, y, w, h } = v as Record<string, unknown>;
-  const nums = [x, y, w, h].map(Number);
-  if (nums.some((n) => !Number.isFinite(n))) return null;
-  const [cx, cy] = nums.slice(0, 2).map((n) => Math.min(1, Math.max(0, n)));
-  const cw = Math.min(1 - cx, Math.max(0, nums[2]));
-  const ch = Math.min(1 - cy, Math.max(0, nums[3]));
-  if (cw < 0.005 || ch < 0.005) return null;
-  const r = (n: number) => Math.round(n * 10000) / 10000;
-  return { x: r(cx), y: r(cy), w: r(cw), h: r(ch) };
-}
-
-/** A JPEG or PNG data URL → bytes, or null. */
-function readSnapshot(v: unknown): { bytes: Buffer; ext: 'jpg' | 'png' } | null {
-  if (typeof v !== 'string') return null;
-  const m = v.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return null;
-  const bytes = Buffer.from(m[2], 'base64');
-  if (!bytes.length || bytes.length > MAX_SNAPSHOT_BYTES) return null;
-  return { bytes, ext: m[1] === 'png' ? 'png' : 'jpg' };
-}
 
 /**
  * POST { elementId, text?, region?, time?, end?, colors?, snapshot? } → adds a note. It needs
@@ -46,14 +22,7 @@ export async function POST(req: NextRequest) {
   const elementId = String(body.elementId ?? '');
   if (!ID_RE.test(elementId)) return bad('Bad item');
 
-  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 4000) : '';
-  const region = readRegion(body.region);
-  const time = Number.isFinite(Number(body.time)) && body.time !== null && body.time !== undefined ? Math.max(0, Math.round(Number(body.time) * 100) / 100) : null;
-  const endRaw = body.end === null || body.end === undefined ? NaN : Number(body.end);
-  const end = time !== null && Number.isFinite(endRaw) && endRaw - time >= MIN_CLIP ? Math.round(endRaw * 100) / 100 : null;
-  const colors = [
-    ...new Set((Array.isArray(body.colors) ? body.colors : []).map((c: unknown) => (typeof c === 'string' ? normalizeHex(c) : null)).filter(Boolean) as string[]),
-  ].slice(0, MAX_NOTE_COLORS);
+  const { text, region, time, end, colors } = readMark(body);
   if (!text && !region && !colors.length && end === null) return bad('Write something, mark an area, pick a color or choose a clip');
 
   const exists = await writeClient.fetch<string | null>(`*[_type == "elements" && _id == $id][0]._id`, { id: elementId });

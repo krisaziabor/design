@@ -7,7 +7,7 @@ import { writeClient } from '@/sanity/lib/write-client';
 import { blockChannels, blockUrl, channelBlocks, searchBlocks, type ArenaBlock, type ArenaChannel } from './arena';
 import type { ClaudeImage } from './mobbin-plan';
 import { searchMuseums } from './museums';
-import { notePictures } from './research-notes';
+import { notePictures, type StoredStart } from './research-notes';
 
 /**
  * Runs a brief's queued Are.na and museum searches on the site, a few at a time:
@@ -56,7 +56,7 @@ type BriefDoc = {
   turns: { _key: string; text: string }[] | null;
   have: string[] | null;
   searches: Search[] | null;
-  fromNotes: { itemId?: string; noteKey?: string }[] | null;
+  fromNotes: StoredStart[] | null;
 };
 
 const STALE_MS = 10 * 60 * 1000;

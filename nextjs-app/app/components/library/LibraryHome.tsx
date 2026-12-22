@@ -8,6 +8,7 @@ import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react
 import { toast } from '@/app/components/shell/toast';
 import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
+import { addToResearch, itemChip } from '@/app/components/research/store';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import {
   LABELS,
@@ -18,7 +19,7 @@ import {
   useLibrarySettings,
 } from '@/app/lib/library-settings';
 import { copyImageAsPng, itemLink } from '@/app/lib/copy-image';
-import ElementView, { NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/components/element/ElementView';
+import ElementView, { GO_FURTHER_ID, NOTE_INPUT_ID, relatedFor, usePreloadStills } from '@/app/components/element/ElementView';
 import { MAX_PINS, usePins } from '@/app/lib/use-pins';
 import { useSavedSearches } from '@/app/lib/use-saved-searches';
 import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
@@ -639,6 +640,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         if (!previewId) return;
         document.getElementById(NOTE_INPUT_ID)?.focus();
         break;
+      case 'f':
+        goFurther();
+        break;
       case 'c':
         copyImage(targetItem);
         break;
@@ -748,6 +752,12 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     };
   }, []);
 
+  /** From the open item (or what's marked on it), else the one under the pointer or cursor. */
+  const goFurther = useCallback(() => {
+    if (previewId) document.getElementById(GO_FURTHER_ID)?.click();
+    else if (targetItem?.image) addToResearch(itemChip(targetItem), true);
+  }, [previewId, targetItem]);
+
   // ── ⌘K commands ──────────────────────────────────────────
   const commands = useMemo<Command[]>(() => {
     if (!paletteOpen) return [];
@@ -764,6 +774,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           run: () => togglePin(targetItem.id),
         },
       );
+      if (targetItem.image)
+        out.push({ id: 'item-further', group: 'This item', label: 'Go further from this item…', keywords: 'research references traits brief similar', hint: 'f', run: goFurther });
       if (!previewId) out.push({ id: 'item-open', group: 'This item', label: 'Open', hint: '↵', run: () => openPreview(targetItem.id) });
       const stackIds = stacked.stacks.get(stacked.leadOf.get(targetItem.id) ?? '')?.map((it) => it.id);
       if (previewId && stackIds) {
@@ -849,6 +861,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     }
     return out;
   }, [
+    goFurther,
     query,
     savedMatch,
     stacked,

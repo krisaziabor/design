@@ -71,10 +71,15 @@ export type MobbinResult = {
   savedElementId: string | null;
 };
 
+/** A picture a brief started from: an item in the library, or an area of one. `itemId` is null once the item is deleted. */
+export type BriefStart = { key: string; itemId: string | null; title: string; src: string; aspect: number; area: boolean };
+
 export type MobbinBrief = {
   id: string;
   title: string;
   brief: string;
+  /** The pictures it started from, shown above your words. */
+  from: BriefStart[];
   platform: MobbinPlatformHint;
   summary: string | null;
   /** Which sources Claude may use for this brief. */

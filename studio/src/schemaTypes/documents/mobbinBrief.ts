@@ -26,8 +26,8 @@ export default {
     },
     {
       name: 'fromNotes',
-      title: 'Started from notes',
-      description: 'The library notes this brief came from, so Go further can look at their pictures again',
+      title: 'Started from',
+      description: 'The library items or notes this brief came from, so Go further can look at their pictures again',
       type: 'array',
       of: [
         {
@@ -35,7 +35,8 @@ export default {
           name: 'mobbinNote',
           fields: [
             {name: 'itemId', title: 'Item', type: 'string'},
-            {name: 'noteKey', title: 'Note', type: 'string'},
+            {name: 'noteKey', title: 'Note', description: 'Empty when it started from the item itself', type: 'string'},
+            {name: 'snapshot', title: 'Marked area', type: 'image'},
           ],
           preview: {select: {title: 'itemId'}},
         },

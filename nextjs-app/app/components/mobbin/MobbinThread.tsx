@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   isPending,
@@ -8,6 +9,7 @@ import {
   RESEARCH_SOURCES,
   SOURCE_LABELS,
   sourceList,
+  type BriefStart,
   type FeedbackRating,
   type MobbinBrief,
   type MobbinEvent,
@@ -143,6 +145,33 @@ export function UserMessage({ text }: { text: string }) {
   );
 }
 
+/** The pictures a brief started from, above its words; each leads back to its item. */
+function StartPictures({ from }: { from: BriefStart[] }) {
+  return (
+    <div className="-mb-3 flex flex-wrap justify-end gap-2">
+      {from.map((f) => {
+        const label = `${f.area ? 'An area of ' : ''}“${f.title}”`;
+        const picture = (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={f.src}
+            alt={label}
+            className="h-32 max-w-[260px] rounded-[8px] bg-well object-cover object-top shadow-[0_0_0_1px_rgba(0,0,0,0.06)]"
+            style={{ aspectRatio: f.aspect }}
+          />
+        );
+        return f.itemId ? (
+          <Link key={f.key} href={`/elements/${f.itemId}`} title={label} className="transition-opacity duration-150 ease-out hover:opacity-85">
+            {picture}
+          </Link>
+        ) : (
+          <span key={f.key}>{picture}</span>
+        );
+      })}
+    </div>
+  );
+}
+
 function TurnView({
   turn,
   b,
@@ -190,6 +219,7 @@ function TurnView({
 
   return (
     <section className="flex flex-col gap-5">
+      {turn.key === null && b.from.length > 0 && <StartPictures from={b.from} />}
       <UserMessage text={turn.text} />
 
       {searches.length > 0 && (
@@ -631,9 +661,9 @@ function Activity({ events }: { events: MobbinEvent[] }) {
 export const FURTHER_TITLE = 'Break the reference into traits, and find each one in other fields and centuries';
 
 /** A hop from one dot to another. */
-export function LeapIcon() {
+export function LeapIcon({ size = 12 }: { size?: number }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden>
       <path d="M2 7C2.6 1.6 9.4 1.6 10 6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
       <circle cx="2" cy="9.4" r="1.5" fill="currentColor" />
       <circle cx="10" cy="9.4" r="1.5" fill="currentColor" />

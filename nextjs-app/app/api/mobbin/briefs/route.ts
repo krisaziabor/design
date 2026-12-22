@@ -8,16 +8,16 @@ import { getRecentFeedback } from '@/app/lib/research-feedback';
 import { RESEARCH_SOURCES, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { newKey, searchItem } from './shared';
-import { loadNote } from '@/app/lib/research-notes';
+import { loadStart } from '@/app/lib/research-notes';
 
-/** Notes one brief can start from. */
+/** Notes and items one brief can start from. */
 const MAX_NOTES = 5;
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 
 /**
- * POST { brief?, fromNotes?: { itemId, key }[], platform, sources?, further? } → Claude
+ * POST { brief?, fromNotes?: ({ itemId, key } | { itemId, mark? })[], platform, sources?, further? } → Claude
  * plans the searches. Mobbin ones wait for the scheduled task; the client then starts the rest.
  * With `further` they follow the reference's traits, each with a leap into another field.
  */
@@ -25,11 +25,11 @@ export async function POST(req: NextRequest) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'Claude is not configured' }, { status: 503 });
   const body = await req.json().catch(() => ({}));
-  // A brief can start from notes on items: their words, areas and colors, with the pictures,
-  // plus anything you added before sending.
+  // A brief can start from items: a note on one (`key`), something marked but not saved
+  // (`mark`), or the whole thing. Each brings its picture; what you typed goes first.
   const asks: unknown[] = Array.isArray(body.fromNotes) ? body.fromNotes.slice(0, MAX_NOTES) : body.fromNote ? [body.fromNote] : [];
-  const notes = await Promise.all(asks.map((n) => loadNote((n ?? {}) as { itemId?: unknown; key?: unknown }).catch(() => null)));
-  if (asks.length && notes.some((n) => !n)) return NextResponse.json({ error: asks.length > 1 ? 'One of those notes is gone' : 'That note is gone' }, { status: 404 });
+  const notes = await Promise.all(asks.map((n) => loadStart((n ?? {}) as Parameters<typeof loadStart>[0]).catch(() => null)));
+  if (asks.length && notes.some((n) => !n)) return NextResponse.json({ error: asks.length > 1 ? 'One of those is no longer in the library' : 'That’s no longer in the library' }, { status: 404 });
   const fromNotes = notes.filter((n): n is NonNullable<typeof n> => Boolean(n));
   const typed = typeof body.brief === 'string' ? body.brief.trim() : '';
   const brief = (fromNotes.length ? [typed, ...fromNotes.map((n) => n.brief)].filter(Boolean).join('\n\n---\n\n') : typed).slice(0, 6000);
@@ -63,6 +63,28 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 
+  // A marked area isn't saved anywhere else, so its picture is kept with the brief.
+  const starts = await Promise.all(
+    fromNotes.map(async (n) => {
+      const asset = n.snapshot
+        ? await writeClient.assets
+            .upload('image', n.snapshot.bytes, { filename: `research-${n.itemId}.${n.snapshot.ext}`, contentType: n.snapshot.ext === 'png' ? 'image/png' : 'image/jpeg' })
+            .catch((e) => {
+              // The brief still runs; looking again later uses the whole item.
+              console.error('research snapshot upload', e);
+              return null;
+            })
+        : null;
+      return {
+        _key: newKey(),
+        _type: 'mobbinNote',
+        itemId: n.itemId,
+        ...(n.key ? { noteKey: n.key } : {}),
+        ...(asset ? { snapshot: { _type: 'image', asset: { _type: 'reference', _ref: asset._id } } } : {}),
+      };
+    }),
+  );
+
   const id = `mobbinBrief-${uuid()}`;
   const now = new Date().toISOString();
   await writeClient.create({
@@ -73,7 +95,7 @@ export async function POST(req: NextRequest) {
     platform,
     sources: usable,
     // Kept so a later “Go further” can look at the same pictures.
-    ...(fromNotes.length ? { fromNotes: fromNotes.map((n) => ({ _key: newKey(), _type: 'mobbinNote', itemId: n.itemId, noteKey: n.key })) } : {}),
+    ...(starts.length ? { fromNotes: starts } : {}),
     pinned: false,
     requestedAt: now,
     searches: plan.searches.map((s) => searchItem(newKey(), s, now)),

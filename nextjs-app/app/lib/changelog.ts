@@ -13,6 +13,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-22',
+    title: 'Go further from an item, or any part of it',
+    changes: [
+      'An open item has a Go further button in its top bar (two dots and a hop between them), or press f. It opens the small research composer with the item’s picture in it, ready to send. In the Library, f also works on the item you’re on without opening it, and it’s in ⌘K.',
+      'Mark an area and a Go further button appears right under it, so a detail can start research without being saved as a note first. Words, colors and clips work too: use the same icon beside Save in the notes box.',
+      'If the item is already in the composer, marking an area narrows it to that area. Add more items or areas, up to five, to start from them together.',
+      'The composer now says what it will do with Go further on and off.',
+      'A brief that started from your library shows its pictures above your words in Research. Click one to go back to the item.',
+    ],
+  },
+  {
     date: '2026-12-21',
     title: 'Research that goes further',
     changes: [

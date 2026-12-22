@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getSession } from '@/app/lib/auth/server';
 import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
 import { getRecentFeedback } from '@/app/lib/research-feedback';
-import { notePictures } from '@/app/lib/research-notes';
+import { notePictures, type StoredStart } from '@/app/lib/research-notes';
 import { GO_FURTHER, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
@@ -127,7 +127,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const doc = await writeClient.fetch<{ refs: (string | null)[] | null } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ "refs": results[].image.asset._ref }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ "refs": array::unique([...results[].image.asset._ref, ...fromNotes[].snapshot.asset._ref]) }`,
     { id },
   );
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     brief: string;
     platform: string | null;
     sources: string[] | null;
-    fromNotes: { itemId?: string; noteKey?: string }[] | null;
+    fromNotes: StoredStart[] | null;
     searches: { query: string; platform: string; source?: string }[] | null;
   } | null>(`*[_type == "mobbinBrief" && _id == $id][0]{ brief, platform, sources, fromNotes, "searches": searches[]{ query, platform, source } }`, { id });
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
