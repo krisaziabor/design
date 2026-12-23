@@ -142,7 +142,7 @@ function Media({ item, token }: { item: SharedItem; token: string }) {
     return (
       <video
         src={`${base}/files/${item.file}`}
-        poster={item.image ? `${base}/images/${item.image.file}?w=1600&auto=format&q=85` : undefined}
+        poster={item.image ? `${base}/images/${item.image.file}?w=1600&auto=format&q=95` : undefined}
         controls
         autoPlay
         muted
@@ -160,7 +160,7 @@ function Media({ item, token }: { item: SharedItem; token: string }) {
     );
   }
   const src = item.image
-    ? `${base}/images/${item.image.file}?w=2000&fit=max&auto=format&q=88`
+    ? `${base}/images/${item.image.file}?w=2000&fit=max&auto=format&q=95`
     : item.file && ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'].includes(item.fileType)
       ? `${base}/files/${item.file}`
       : null;

@@ -41,7 +41,7 @@ const QUERY = `{
 
 const RESOURCES_QUERY = `*[${RESOURCES_FILTER}] | order(dateAdded desc) {${ITEM_FIELDS}}`;
 
-const THUMB_PARAMS = 'w=640&auto=format&q=82';
+const THUMB_PARAMS = 'w=640&auto=format&q=90';
 const RASTER = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
 const VIDEO = new Set(['mp4', 'mov', 'webm']);
 

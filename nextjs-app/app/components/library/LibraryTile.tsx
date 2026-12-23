@@ -10,7 +10,7 @@ const STAGGER_MS = 14;
 export const CAPTION_PX = 26;
 
 /** Widths Sanity resizes to for grid tiles; the browser picks one from the tile's size and the screen's density. */
-const TILE_WIDTHS = [320, 480, 640, 960, 1280, 1600, 2048, 2560];
+const TILE_WIDTHS = [320, 400, 480, 560, 640, 720, 800, 960, 1120, 1280, 1600, 2048, 2560];
 
 /** The original's pixel width, read from its /media URL (…-1200x800.jpg). */
 const originalWidth = (src: string | null) => Number(src?.match(/-(\d+)x\d+\.[a-z0-9]+(?:\?|$)/)?.[1]) || null;

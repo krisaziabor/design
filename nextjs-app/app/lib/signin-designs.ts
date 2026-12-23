@@ -11,6 +11,9 @@ import { sourceKey } from './source-group';
 
 export const SIGNIN_MAX = 18;
 
+/** Picture widths the page may ask for: enough for a third of a large retina screen, so text in them stays crisp. */
+export const SIGNIN_WIDTHS = [480, 560, 640, 720, 800, 880, 960, 1120, 1280, 1600];
+
 export type SigninDesign = { file: string; aspect: number };
 
 const GS_COLLECTIONS = `*[_type == "collection" && (_id == "collection-gs" || slug.current == "gs" || lower(name) in ["gs", "goldman sachs"])]._id`;

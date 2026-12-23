@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { safeNextPath } from '@/app/lib/auth/safeNext';
-import { getSigninDesigns, type SigninDesign } from '@/app/lib/signin-designs';
+import { getSigninDesigns, SIGNIN_WIDTHS, type SigninDesign } from '@/app/lib/signin-designs';
 import { MFA_COOKIE, verifyMfaTicket } from '@/app/lib/auth/session';
 import { Signature } from './Signature';
 
@@ -36,7 +36,7 @@ function columns(designs: SigninDesign[], n: number) {
 }
 
 /** A wall of chosen designs, running off the edge. Pictures only: nothing says what they are or where they're from. */
-function Wall({ designs, n, className }: { designs: SigninDesign[]; n: number; className: string }) {
+function Wall({ designs, n, sizes, className }: { designs: SigninDesign[]; n: number; sizes: string; className: string }) {
   return (
     <div aria-hidden className={`gap-3 overflow-hidden p-3 ${className}`}>
       {columns(designs, n).map((col, c) => (
@@ -48,7 +48,14 @@ function Wall({ designs, n, className }: { designs: SigninDesign[]; n: number; c
               style={{ aspectRatio: d.aspect, animationDelay: `${Math.min(d.i, 9) * 30}ms` }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/signin/media/${d.file}`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <img
+                src={`/signin/media/${d.file}?w=960`}
+                srcSet={SIGNIN_WIDTHS.map((w) => `/signin/media/${d.file}?w=${w} ${w}w`).join(', ')}
+                sizes={sizes}
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
               <div className="absolute inset-0 rounded-tile shadow-[inset_0_0_0_1px_rgb(var(--tint)/0.08)]" />
             </div>
           ))}
@@ -80,8 +87,8 @@ export default async function SignInPage({
     >
       {designs.length > 0 && (
         <>
-          <Wall designs={designs.slice(0, 9)} n={3} className="flex h-[36dvh] shrink-0 border-b border-hairline md:hidden" />
-          <Wall designs={designs} n={3} className="hidden h-dvh min-w-0 flex-1 border-r border-hairline md:sticky md:top-0 md:flex" />
+          <Wall designs={designs.slice(0, 9)} n={3} sizes="33vw" className="flex h-[36dvh] shrink-0 border-b border-hairline md:hidden" />
+          <Wall designs={designs} n={3} sizes="calc((100vw - 440px) / 3)" className="hidden h-dvh min-w-0 flex-1 border-r border-hairline md:sticky md:top-0 md:flex" />
         </>
       )}
       <div
@@ -92,7 +99,7 @@ export default async function SignInPage({
         <div className="w-[min(380px,calc(100vw-3rem))]">
           <h1>Welcome to my design library</h1>
           {/* Written once on arrival; the code step and a failed try find it already signed. */}
-          <Signature write={!ticket && !message} className="mt-5 h-auto w-[160px]" />
+          <Signature write={!ticket && !message} className="mt-4 w-[108px] text-ink/60" />
 
           {ticket ? (
             <div key="code" className="animate-tile-in mt-6 flex flex-col items-start gap-3">

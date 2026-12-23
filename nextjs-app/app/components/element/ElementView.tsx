@@ -45,7 +45,7 @@ const youtubeId = (url: string | null) => url?.match(/(?:youtube\.com\/.*[?&]v=|
 /** The best still for a given width: a resized copy of the image, else the original file, else the grid thumb. */
 function stillSrc(item: LibraryItem, width: number) {
   if (item.kind === 'gif' || item.fileType === 'svg') return item.file ?? item.image ?? item.thumb;
-  if (item.image) return `${item.image}?w=${width}&fit=max&auto=format&q=90`;
+  if (item.image) return `${item.image}?w=${width}&fit=max&auto=format&q=95`;
   return item.file && item.kind === 'image' ? item.file : item.thumb;
 }
 
@@ -60,7 +60,7 @@ function stillSrcSet(item: LibraryItem) {
   const max = Number(item.image.match(/-(\d+)x\d+\.[a-z0-9]+$/)?.[1]) || null;
   const widths = STILL_WIDTHS.filter((w) => !max || w < max);
   if (max && max <= 3840) widths.push(max);
-  return widths.map((w) => `${item.image}?w=${w}&fit=max&auto=format&q=90 ${w}w`).join(', ');
+  return widths.map((w) => `${item.image}?w=${w}&fit=max&auto=format&q=95 ${w}w`).join(', ');
 }
 
 /** Full-resolution source for the zoom view. */

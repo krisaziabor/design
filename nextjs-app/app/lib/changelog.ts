@@ -13,6 +13,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-23',
+    title: 'Sharper pictures',
+    changes: [
+      'Pictures on the sign-in page are now sized for your screen, so small text in them reads clearly. They were too small before, which made everything look soft.',
+      'Pictures in the library, in an open item and on share links are shown with less compression.',
+      'The signature on the sign-in page is smaller and softer, and writes itself again when you point at it.',
+    ],
+  },
+  {
     date: '2026-12-22',
     title: 'A sign-in page with your designs on it',
     changes: [
