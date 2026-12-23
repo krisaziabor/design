@@ -121,6 +121,12 @@ export default {
       description: 'Set when the source has a sharper video than the one saved here: the saved copy’s short side in pixels (720 for 720p).',
     },
     {
+      name: 'onSignIn',
+      title: 'Show on the sign-in page',
+      type: 'boolean',
+      description: 'Anyone can see its picture there. Items in GS never show, even with this on.',
+    },
+    {
       name: 'stackOrder',
       title: 'Place in its stack',
       type: 'number',

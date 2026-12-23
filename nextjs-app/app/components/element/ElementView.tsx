@@ -151,6 +151,36 @@ export default function ElementView({
         onDeleted(item.id);
       }
     : undefined;
+  // What the menu says straight after a change, until the page's own data catches up.
+  const [signIn, setSignIn] = useState(item.onSignIn);
+  useEffect(() => setSignIn(item.onSignIn), [item.id, item.onSignIn]);
+  const toggleSignIn = async () => {
+    const show = !signIn;
+    if (show) {
+      const ok = await confirm({
+        title: 'Show it on the sign-in page?',
+        body: 'Anyone who opens the sign-in page will see its picture, without its title, notes or source.',
+        confirmLabel: 'Show it',
+      });
+      if (!ok) return;
+    }
+    const res = await fetch('/api/signin-designs', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: item.id, show }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const j = await res?.json().catch(() => ({}));
+      toast.error(j?.error ?? 'Couldn’t change the sign-in page');
+      return;
+    }
+    setSignIn(show);
+    router.refresh();
+    toast.success(show ? 'On the sign-in page' : 'Off the sign-in page', {
+      action: { label: 'See it', onClick: () => window.open('/signin?preview', '_blank', 'noopener') },
+    });
+  };
+
   useEffect(() => {
     setZoom(false);
     setSharing(false);
@@ -213,6 +243,7 @@ export default function ElementView({
         page={variant === 'page'}
         onDelete={remove}
         onShare={() => setSharing(true)}
+        signIn={item.image ? { shown: signIn, toggle: toggleSignIn } : undefined}
         // It starts from a picture, so an item without one needs an area marked first.
         onFurther={item.image || annotate.draft.region ? annotate.goFurther : undefined}
         marked={Boolean(annotate.draft.region)}
@@ -250,6 +281,7 @@ function Toolbar({
   page,
   onDelete,
   onShare,
+  signIn,
   onFurther,
   marked,
   pin,
@@ -265,6 +297,8 @@ function Toolbar({
   onDelete?: () => void;
   /** Make a one-time link to this item. */
   onShare?: () => void;
+  /** Show its picture on the public sign-in page, or take it off. */
+  signIn?: { shown: boolean; toggle: () => void };
   /** Open the research composer with this item, or the area marked on it. */
   onFurther?: () => void;
   marked?: boolean;
@@ -335,6 +369,7 @@ function Toolbar({
           items={[
             ...(pin ? [{ label: pin.pinned ? 'Unpin' : 'Pin to top', onSelect: pin.toggle }] : []),
             ...(onShare ? [{ label: 'Share…', onSelect: onShare }] : []),
+            ...(signIn ? [{ label: signIn.shown ? 'Take off sign-in page' : 'Show on sign-in page…', onSelect: signIn.toggle }] : []),
             ...(onDelete ? [{ kind: 'divider' as const }, { label: 'Delete…', onSelect: onDelete }] : []),
           ]}
         />

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { safeNextPath } from '@/app/lib/auth/safeNext';
+import { getSigninDesigns, type SigninDesign } from '@/app/lib/signin-designs';
 import { MFA_COOKIE, verifyMfaTicket } from '@/app/lib/auth/session';
+import { Signature } from './Signature';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -18,12 +20,43 @@ const ERRORS: Record<string, string> = {
   config: 'Sign-in isn’t configured on this deployment.',
 };
 
-const DESCRIPTOR =
-  'A private collection of interfaces, motion, type and references.\nGathered over time, kept for reference.';
-
 const input =
   'w-full bg-transparent border-b border-hairline py-3 text-ink placeholder:text-muted focus:outline-none focus:border-black/30 transition-colors duration-150 ease-out';
 const action = '-mx-1 px-1 py-2 text-ink/80 hover:text-ink transition-colors duration-150 ease-out';
+
+/** Deals the designs into columns, each to the shortest so far, so the bottoms land close together. */
+function columns(designs: SigninDesign[], n: number) {
+  const cols = Array.from({ length: n }, () => ({ h: 0, items: [] as (SigninDesign & { i: number })[] }));
+  designs.forEach((d, i) => {
+    const c = cols.reduce((a, b) => (b.h < a.h ? b : a));
+    c.items.push({ ...d, i });
+    c.h += 1 / d.aspect;
+  });
+  return cols.map((c) => c.items).filter((c) => c.length);
+}
+
+/** A wall of chosen designs, running off the edge. Pictures only: nothing says what they are or where they're from. */
+function Wall({ designs, n, className }: { designs: SigninDesign[]; n: number; className: string }) {
+  return (
+    <div aria-hidden className={`gap-3 overflow-hidden p-3 ${className}`}>
+      {columns(designs, n).map((col, c) => (
+        <div key={c} className="flex min-w-0 flex-1 flex-col gap-3">
+          {col.map((d) => (
+            <div
+              key={d.file}
+              className="animate-tile-in relative shrink-0 overflow-hidden rounded-tile bg-well"
+              style={{ aspectRatio: d.aspect, animationDelay: `${Math.min(d.i, 9) * 30}ms` }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/signin/media/${d.file}`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute inset-0 rounded-tile shadow-[inset_0_0_0_1px_rgb(var(--tint)/0.08)]" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Two steps (after Kanon's sign-in): email + password, then the authenticator code.
@@ -38,15 +71,28 @@ export default async function SignInPage({
   const message = error ? ERRORS[error] ?? null : null;
   const ticket = await verifyMfaTicket((await cookies()).get(MFA_COOKIE)?.value);
   const nextPath = safeNextPath(next);
+  const designs = await getSigninDesigns();
 
   return (
     <main
-      className="min-h-dvh bg-off-white text-ink text-[14px] leading-[1.5]"
+      className="flex min-h-dvh flex-col bg-off-white text-ink text-[14px] leading-[1.5] md:flex-row"
       style={{ fontFamily: 'var(--font-sans-face)' }}
     >
-      <div className="flex min-h-dvh flex-col items-center justify-center px-6">
+      {designs.length > 0 && (
+        <>
+          <Wall designs={designs.slice(0, 9)} n={3} className="flex h-[36dvh] shrink-0 border-b border-hairline md:hidden" />
+          <Wall designs={designs} n={3} className="hidden h-dvh min-w-0 flex-1 border-r border-hairline md:sticky md:top-0 md:flex" />
+        </>
+      )}
+      <div
+        className={`flex flex-col items-center px-6 ${
+          designs.length ? 'flex-1 justify-start py-10 md:min-h-dvh md:w-[440px] md:flex-none md:justify-center' : 'min-h-dvh flex-1 justify-center'
+        }`}
+      >
         <div className="w-[min(380px,calc(100vw-3rem))]">
-          <p className="whitespace-pre-line text-muted">{DESCRIPTOR}</p>
+          <h1>Welcome to my design library</h1>
+          {/* Written once on arrival; the code step and a failed try find it already signed. */}
+          <Signature write={!ticket && !message} className="mt-5 h-auto w-[160px]" />
 
           {ticket ? (
             <div key="code" className="animate-tile-in mt-6 flex flex-col items-start gap-3">

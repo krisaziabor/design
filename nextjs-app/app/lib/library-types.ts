@@ -26,6 +26,8 @@ export type LibraryItem = {
   video: string | null;
   /** The saved video is a smaller copy than its source has: its short side in pixels (720 for 720p). */
   reducedTo: number | null;
+  /** Chosen for the public sign-in page. */
+  onSignIn: boolean;
   /** width / height when known. */
   aspect: number | null;
   /** Library Type (one per item); null for Resources items or anything unfiled. */

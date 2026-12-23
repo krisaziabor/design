@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-22',
+    title: 'A sign-in page with your designs on it',
+    changes: [
+      'The sign-in page can show a wall of designs beside the form. You choose each one: open an item, then ··· and Show on sign-in page…. Up to 18 fit, and the same menu takes one off.',
+      'The words above the form are now just “Welcome to my design library”, with my signature underneath. It writes itself when you arrive.',
+      'Visitors see small pictures only, with no titles, notes or sources. Videos and sites show their cover.',
+      'Nothing in GS can appear there, and neither can anything saved from the same source as a GS item. Filing an item in GS later takes it off by itself.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Long videos from X save as videos',
     changes: [
       'Adding an X post with a long or very high-resolution video now saves the sharpest copy that fits (up to 120 MB). Before, the site only tried the biggest one, and quietly saved a link when it was too large.',
