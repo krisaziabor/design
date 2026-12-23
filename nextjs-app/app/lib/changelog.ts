@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'Adding an X post with a long or very high-resolution video now saves the sharpest copy that fits (up to 120 MB). Before, the site only tried the biggest one, and quietly saved a link when it was too large.',
       'If a video still can’t be copied, the message after saving says so.',
+      'When the post has a sharper version than the one saved, a line under the video says so (“Saved at 720p · Full quality on X”) and links to it.',
     ],
   },
   {

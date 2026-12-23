@@ -115,6 +115,12 @@ export default {
       validation: (Rule) => Rule.max(12),
     },
     {
+      name: 'reducedTo',
+      title: 'Saved at a smaller size',
+      type: 'number',
+      description: 'Set when the source has a sharper video than the one saved here: the saved copy’s short side in pixels (720 for 720p).',
+    },
+    {
       name: 'stackOrder',
       title: 'Place in its stack',
       type: 'number',

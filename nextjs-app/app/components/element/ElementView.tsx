@@ -364,14 +364,16 @@ function Fitted({
   children,
   className = '',
   below,
+  belowHeight = 40,
 }: {
   aspect: number;
   children: React.ReactNode;
   className?: string;
-  /** A row under the box (video controls), kept to the box's width; 40px is set aside for it. */
+  /** A row under the box (video controls), kept to the box's width, with `belowHeight` px set aside for it. */
   below?: React.ReactNode;
+  belowHeight?: number;
 }) {
-  const room = below ? '(100cqh - 40px)' : '100cqh';
+  const room = below ? `(100cqh - ${belowHeight}px)` : '100cqh';
   const width = `min(100cqw, calc(${room} * ${aspect}))`;
   return (
     <div className="flex h-full w-full flex-col items-center justify-center [container-type:size]">
@@ -582,10 +584,17 @@ function VideoPlayer({
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle, toggleMute]);
 
+  const reduced = Boolean(item.reducedTo && item.url);
   return (
     <Fitted
       aspect={aspect}
-      below={<VideoControls videoRef={ref} duration={duration} playing={playing} muted={muted} toggle={toggle} toggleMute={toggleMute} clip={clip ?? null} />}
+      belowHeight={reduced ? 64 : 40}
+      below={
+        <>
+          <VideoControls videoRef={ref} duration={duration} playing={playing} muted={muted} toggle={toggle} toggleMute={toggleMute} clip={clip ?? null} />
+          {reduced && <FullQuality item={item} />}
+        </>
+      }
       className="group/media"
     >
       <video
@@ -614,6 +623,25 @@ function VideoPlayer({
       />
       {overlay}
     </Fitted>
+  );
+}
+
+/** Under a video whose source has a sharper copy, too big to save. */
+function FullQuality({ item }: { item: LibraryItem }) {
+  const host = hostOf(item.url);
+  return (
+    <p className="mt-1 h-5 truncate text-muted">
+      Saved at {item.reducedTo}p ·{' '}
+      <a
+        href={item.url!}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline decoration-black/15 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-ink hover:decoration-black/45"
+      >
+        Full quality on {host === 'x.com' || host === 'twitter.com' ? 'X' : host}
+      </a>{' '}
+      <span aria-hidden>↗</span>
+    </p>
   );
 }
 

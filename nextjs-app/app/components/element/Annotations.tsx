@@ -570,7 +570,7 @@ function ToolButton({ active, onClick, children, title }: { active: boolean; onC
       onClick={onClick}
       aria-pressed={active}
       title={title}
-      className={`flex h-7 items-center gap-1.5 rounded-box px-1.5 transition-colors duration-150 ease-out ${
+      className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-box px-1.5 transition-colors duration-150 ease-out ${
         active ? 'bg-ink text-off-white' : 'text-muted hover:bg-black/[0.04] hover:text-ink'
       }`}
     >
@@ -813,11 +813,12 @@ export function NotesPanel({
             <>
               <ToolButton active={tool === 'area'} onClick={() => a.setTool(tool === 'area' ? null : 'area')} title="Drag over the media to mark an area">
                 <AreaIcon />
-                Mark area
+                {/* Shorter beside Clip, so the row stays on one line. */}
+                {item.video ? 'Area' : 'Mark area'}
               </ToolButton>
               <ToolButton active={tool === 'color'} onClick={() => a.setTool(tool === 'color' ? null : 'color')} title="Click the media to pick colors">
                 <DropIcon />
-                Pick colors
+                {item.video ? 'Colors' : 'Pick colors'}
               </ToolButton>
               {item.video && (
                 <ToolButton

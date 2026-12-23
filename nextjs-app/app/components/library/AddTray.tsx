@@ -43,6 +43,7 @@ type Meta = {
   creator: { name: string | null; handle: string | null; url: string | null } | null;
   imageUrl: string | null;
   videoUrl: string | null;
+  reducedTo?: number | null;
   /** Every visual in the post; each becomes its own card and item. */
   media?: IngestVisual[];
   unread?: boolean;
@@ -222,7 +223,7 @@ export default function AddTray({
         // They share the source, so the library stacks them back together.
         const ids = visuals.map((_, i) => (i === 0 ? id : newId()));
         const cardFor = (v: IngestVisual, i: number): Partial<Entry> => ({
-          meta: { ...m, imageUrl: v.imageUrl, videoUrl: v.videoUrl },
+          meta: { ...m, imageUrl: v.imageUrl, videoUrl: v.videoUrl, reducedTo: v.reducedTo ?? null },
           url: m.url,
           title: m.title,
           host: visuals.length > 1 ? `${m.host} · ${i + 1} of ${visuals.length}` : m.host,
@@ -335,6 +336,7 @@ export default function AddTray({
           ...e.filing,
           remoteImageUrl: e.meta?.imageUrl ?? null,
           remoteVideoUrl: e.meta?.videoUrl ?? null,
+          reducedTo: e.meta?.reducedTo ?? null,
           creator: e.meta?.creator ?? null,
           fileName: e.file?.name ?? null,
           screenshot: Boolean(e.url && e.file),

@@ -130,17 +130,22 @@ async function sizeOf(url: string) {
  * The best copy of an X video that's small enough to save. X keeps several sizes, and the
  * biggest of a long one can be close to a gigabyte. Bitrates overstate, so real sizes are
  * checked whenever the estimate is too big or missing. When nothing fits, it's the biggest,
- * and saving says the video was left behind.
+ * and saving says the video was left behind. `reducedTo` is set when a sharper copy was passed over.
  */
-async function videoThatFits(v: FxVideo): Promise<string> {
+async function videoThatFits(v: FxVideo): Promise<{ videoUrl: string; reducedTo: number | null }> {
   const copies = (v.formats ?? []).filter((f) => f.container === 'mp4' && f.codec !== 'hevc' && f.bitrate).sort((a, b) => b.bitrate! - a.bitrate!);
+  const pick = (url: string) => {
+    // X puts each copy's size in its address: …/1440x720/….mp4
+    const size = url.match(/\/(\d+)x(\d+)\//);
+    return { videoUrl: url, reducedTo: url !== copies[0].url && size ? Math.min(Number(size[1]), Number(size[2])) : null };
+  };
   for (const c of copies) {
     const guess = v.duration ? (c.bitrate! * v.duration) / 8 : Infinity;
-    if (guess <= MAX_REMOTE_VIDEO) return c.url;
+    if (guess <= MAX_REMOTE_VIDEO) return pick(c.url);
     const size = await sizeOf(c.url);
-    if (size && size <= MAX_REMOTE_VIDEO) return c.url;
+    if (size && size <= MAX_REMOTE_VIDEO) return pick(c.url);
   }
-  return v.url;
+  return { videoUrl: v.url, reducedTo: null };
 }
 
 type FxPost = {
@@ -179,12 +184,12 @@ async function fromX(url: URL): Promise<RawMetadata> {
             .map(async (x) =>
               x.type === 'photo'
                 ? { imageUrl: twimgOriginal(x.url), videoUrl: null }
-                : { imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: await videoThatFits(x) },
+                : { imageUrl: twimgOriginal(x.thumbnail_url), ...(await videoThatFits(x)) },
             ),
         )
       : [
           ...(from.media?.photos ?? []).map((x) => ({ imageUrl: twimgOriginal(x.url), videoUrl: null })),
-          ...(await Promise.all((from.media?.videos ?? []).map(async (x) => ({ imageUrl: twimgOriginal(x.thumbnail_url), videoUrl: await videoThatFits(x) })))),
+          ...(await Promise.all((from.media?.videos ?? []).map(async (x) => ({ imageUrl: twimgOriginal(x.thumbnail_url), ...(await videoThatFits(x)) })))),
         ];
     const first = all[0] ?? { imageUrl: null, videoUrl: null };
     const creator = xCreator(from.author);

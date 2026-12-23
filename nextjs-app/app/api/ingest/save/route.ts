@@ -43,6 +43,8 @@ type Payload = {
   resourceGroup?: string | null;
   remoteImageUrl?: string | null;
   remoteVideoUrl?: string | null;
+  /** The remote video is a smaller copy than the source has: its short side in pixels. */
+  reducedTo?: number | null;
   blobUrl?: string | null;
   fileName?: string | null;
   /** The file is a screenshot of `url`, added by hand because the page couldn't be read. */
@@ -132,10 +134,13 @@ export async function POST(req: NextRequest) {
       blobToDelete = p.blobUrl;
     }
     let videoMissed = false;
+    let reducedTo: number | null = null;
     if (!primary && p.remoteVideoUrl) {
       const v = await fetchMedia(p.remoteVideoUrl, 'video', MAX_REMOTE_VIDEO);
-      if (v) primary = { ...v, filename: `${title || 'video'}.${EXT_BY_TYPE[v.contentType] ?? 'mp4'}` };
-      else videoMissed = true;
+      if (v) {
+        primary = { ...v, filename: `${title || 'video'}.${EXT_BY_TYPE[v.contentType] ?? 'mp4'}` };
+        if (Number.isInteger(p.reducedTo) && p.reducedTo! > 0 && p.reducedTo! < 10_000) reducedTo = p.reducedTo!;
+      } else videoMissed = true;
     }
     const poster = await fileToMedia(form.get('poster') as File | null);
 
@@ -198,6 +203,7 @@ export async function POST(req: NextRequest) {
       ...(creator ? { creator: { _type: 'creator', ...creator } } : {}),
       ...(imageField ? { image: imageField } : {}),
       ...(fileField ? { file: fileField } : {}),
+      ...(reducedTo ? { reducedTo } : {}),
       ...(thumbField ? { thumbnail: thumbField } : {}),
       fileUploaded: true,
       section,

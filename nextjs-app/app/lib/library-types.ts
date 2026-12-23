@@ -24,6 +24,8 @@ export type LibraryItem = {
   creator: Creator | null;
   /** Playable video file, loaded only on hover. */
   video: string | null;
+  /** The saved video is a smaller copy than its source has: its short side in pixels (720 for 720p). */
+  reducedTo: number | null;
   /** width / height when known. */
   aspect: number | null;
   /** Library Type (one per item); null for Resources items or anything unfiled. */
