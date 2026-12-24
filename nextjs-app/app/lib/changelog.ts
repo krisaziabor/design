@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'There’s now an exact preview of the sign-in page where you can move the designs around. Open it from the sidebar (Sign-in page) or ⌘K. Drag a design anywhere on the wall, or select it and use the arrow keys. Moves save as you go, and Undo takes back the last one.',
       'Scroll the wall there to reach designs below the fade, and press Replay to watch the opening again.',
+      'On tablets and narrow windows (under 1024px wide), the designs now sit above the form instead of squeezing in beside it.',
       'Videos on the sign-in page now play, silently and on a loop. Ones over 40 MB show their cover, and so do all of them if your device is set to reduce motion.',
     ],
   },

@@ -6,13 +6,13 @@ import { Signature } from './Signature';
 export function SigninFrame({ wall, opening, write, children }: { wall: ReactNode; opening: boolean; write: boolean; children: ReactNode }) {
   return (
     <main
-      className="flex min-h-dvh flex-col bg-off-white text-ink text-[14px] leading-[1.5] md:flex-row"
+      className="flex min-h-dvh flex-col bg-off-white text-ink text-[14px] leading-[1.5] lg:flex-row"
       style={{ fontFamily: 'var(--font-sans-face)' }}
     >
       {wall}
       <div
         className={`flex flex-col items-center px-6 ${
-          wall ? 'flex-1 justify-start py-10 md:min-h-dvh md:w-[440px] md:flex-none md:justify-center' : 'min-h-dvh flex-1 justify-center'
+          wall ? 'flex-1 justify-start py-10 lg:min-h-dvh lg:w-[440px] lg:flex-none lg:justify-center' : 'min-h-dvh flex-1 justify-center'
         }`}
       >
         <div className="w-[min(380px,calc(100vw-3rem))]">

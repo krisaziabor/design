@@ -5,7 +5,7 @@ import { SIGNIN_WIDTHS } from './widths';
 import { OPENING } from './opening';
 import type { WallTileData } from './wall-layout';
 
-const SIZES = '(min-width: 768px) calc((100vw - 440px) / 3), 33vw';
+const SIZES = '(min-width: 1024px) calc((100vw - 440px) / 3), 33vw';
 const media = (file: string) => `/signin/media/${file}`;
 
 /** Even when pictures arrive late and together, they still come in one after another. */

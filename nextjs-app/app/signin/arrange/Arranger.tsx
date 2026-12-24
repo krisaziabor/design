@@ -282,7 +282,7 @@ export function Arranger({ initial }: { initial: Columns }) {
         </div>
       </SigninFrame>
 
-      <div className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1 rounded-[10px] border border-hairline bg-off-white/95 p-1 text-[14px] leading-[1.4] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_14px_36px_-14px_rgba(0,0,0,0.22)] backdrop-blur-md md:bottom-auto md:left-auto md:right-3 md:top-3 md:translate-x-0">
+      <div className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1 rounded-[10px] border border-hairline bg-off-white/95 p-1 text-[14px] leading-[1.4] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_14px_36px_-14px_rgba(0,0,0,0.22)] backdrop-blur-md lg:bottom-auto lg:left-auto lg:right-3 lg:top-3 lg:translate-x-0">
         {tiles.length ? (
           <>
             <span role="status" className="whitespace-nowrap px-2 text-muted">
