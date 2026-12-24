@@ -820,6 +820,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       { id: 'sidebar', group: 'View', label: 'Toggle sidebar', hint: '[', run: () => setSidebarOpen((v) => !v) },
       { id: 'help', group: 'View', label: 'Keyboard shortcuts', hint: '?', run: () => setHelpOpen(true) },
       { id: 'dictionary', group: 'View', label: 'Dictionary: what each Type means', keywords: 'definitions types help', run: () => setDictionaryOpen(true) },
+      { id: 'arrange-signin', group: 'View', label: 'Arrange the sign-in page', keywords: 'login wall designs preview order move', run: () => router.push('/signin/arrange') },
       { id: 'go-resources', group: 'View', label: 'Go to Resources', keywords: 'links reading tools', run: () => router.push('/resources') },
     );
     out.push({ id: 'go-research', group: 'View', label: 'Research: plan searches from a brief', keywords: 'research mobbin arena are.na museum go further search screens references brief', run: () => router.push('/research') });

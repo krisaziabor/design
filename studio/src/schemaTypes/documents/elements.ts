@@ -124,7 +124,19 @@ export default {
       name: 'onSignIn',
       title: 'Show on the sign-in page',
       type: 'boolean',
-      description: 'Anyone can see its picture there. Items in GS never show, even with this on.',
+      description: 'Anyone can see its picture there, or watch it if it’s a video. Items in GS never show, even with this on.',
+    },
+    {
+      name: 'signInPlace',
+      title: 'Place on the sign-in page',
+      type: 'object',
+      description: 'Set by arranging the page on the site.',
+      readOnly: true,
+      hidden: ({ document }) => !document?.onSignIn,
+      fields: [
+        { name: 'column', title: 'Column', type: 'number' },
+        { name: 'row', title: 'Row', type: 'number' },
+      ],
     },
     {
       name: 'stackOrder',

@@ -159,7 +159,7 @@ export default function ElementView({
     if (show) {
       const ok = await confirm({
         title: 'Show it on the sign-in page?',
-        body: 'Anyone who opens the sign-in page will see its picture, without its title, notes or source.',
+        body: 'Anyone who opens the sign-in page will see its picture (or the video, playing silently), without its title, notes or source.',
         confirmLabel: 'Show it',
       });
       if (!ok) return;
@@ -177,7 +177,7 @@ export default function ElementView({
     setSignIn(show);
     router.refresh();
     toast.success(show ? 'On the sign-in page' : 'Off the sign-in page', {
-      action: { label: 'See it', onClick: () => window.open('/signin?preview', '_blank', 'noopener') },
+      action: { label: 'Arrange', onClick: () => router.push('/signin/arrange') },
     });
   };
 

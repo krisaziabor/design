@@ -33,6 +33,7 @@ const KINDS: { value: IdeaKind; label: string }[] = [
 const PAGES: Record<string, string> = {
   '/research': 'Research',
   '/ideas': 'Ideas',
+  '/signin/arrange': 'Sign-in page',
   '/dictionary': 'Dictionary',
   '/resources': 'Resources',
   '/changelog': 'Changelog',
