@@ -13,12 +13,12 @@ const STROKES = [
  * Writes itself once when `write` is set, and again each time it's pointed at. Otherwise,
  * and with reduced motion, it is simply there.
  */
-export function Signature({ write, className = '' }: { write: boolean; className?: string }) {
+export function Signature({ write, wait = 0, className = '' }: { write: boolean; /** Holds the first writing back, in ms. */ wait?: number; className?: string }) {
   const [run, setRun] = useState(0);
   const svg = useRef<SVGSVGElement>(null);
   const writing = write || run > 0;
   // Pointed at, there's no page load to wait for: the pen starts straight away.
-  const lead = run > 0 ? STROKES[0].at : 0;
+  const lead = run > 0 ? STROKES[0].at : -wait;
   const again = () => {
     // Let a signature that's still being written finish.
     if (!svg.current?.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) setRun((r) => r + 1);

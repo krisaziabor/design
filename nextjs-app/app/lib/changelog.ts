@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'Pictures on the sign-in page are now sized for your screen, so small text in them reads clearly. They were too small before, which made everything look soft.',
       'Pictures in the library, in an open item and on share links are shown with less compression.',
+      'The sign-in page opens in sequence: the designs settle in one by one, then the welcome line, then the signature. The wall of designs now fades into the page at the bottom. You can type the whole time.',
       'The signature on the sign-in page is smaller and softer, and writes itself again when you point at it.',
     ],
   },

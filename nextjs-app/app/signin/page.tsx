@@ -4,6 +4,7 @@ import { safeNextPath } from '@/app/lib/auth/safeNext';
 import { getSigninDesigns, SIGNIN_WIDTHS, type SigninDesign } from '@/app/lib/signin-designs';
 import { MFA_COOKIE, verifyMfaTicket } from '@/app/lib/auth/session';
 import { Signature } from './Signature';
+import { WallTile } from './WallTile';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -24,40 +25,47 @@ const input =
   'w-full bg-transparent border-b border-hairline py-3 text-ink placeholder:text-muted focus:outline-none focus:border-black/30 transition-colors duration-150 ease-out';
 const action = '-mx-1 px-1 py-2 text-ink/80 hover:text-ink transition-colors duration-150 ease-out';
 
+/**
+ * The page opens like a scene: the designs settle in one after another from the top, then
+ * the welcome line, then the signature. In ms from the page loading. The form is there from
+ * the start, so none of it is waited for.
+ */
+const OPENING = { firstDesign: 100, between: 60, welcome: 950, signature: 850 };
+
 /** Deals the designs into columns, each to the shortest so far, so the bottoms land close together. */
 function columns(designs: SigninDesign[], n: number) {
-  const cols = Array.from({ length: n }, () => ({ h: 0, items: [] as (SigninDesign & { i: number })[] }));
-  designs.forEach((d, i) => {
+  const cols = Array.from({ length: n }, () => ({ h: 0, items: [] as (SigninDesign & { top: number })[] }));
+  designs.forEach((d) => {
     const c = cols.reduce((a, b) => (b.h < a.h ? b : a));
-    c.items.push({ ...d, i });
+    c.items.push({ ...d, top: c.h });
     c.h += 1 / d.aspect;
   });
   return cols.map((c) => c.items).filter((c) => c.length);
 }
 
-/** A wall of chosen designs, running off the edge. Pictures only: nothing says what they are or where they're from. */
-function Wall({ designs, n, sizes, className }: { designs: SigninDesign[]; n: number; sizes: string; className: string }) {
+/**
+ * A wall of chosen designs, fading into the page at the bottom. Pictures only: nothing says
+ * what they are or where they're from.
+ */
+function Wall({ designs, n, sizes, opening, className }: { designs: SigninDesign[]; n: number; sizes: string; opening: boolean; className: string }) {
+  const cols = columns(designs, n);
+  const order = cols.flat().sort((a, b) => a.top - b.top).map((d) => d.file);
   return (
-    <div aria-hidden className={`gap-3 overflow-hidden p-3 ${className}`}>
-      {columns(designs, n).map((col, c) => (
+    <div
+      aria-hidden
+      className={`gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,black_62%,transparent)] ${className}`}
+    >
+      {cols.map((col, c) => (
         <div key={c} className="flex min-w-0 flex-1 flex-col gap-3">
           {col.map((d) => (
-            <div
+            <WallTile
               key={d.file}
-              className="animate-tile-in relative shrink-0 overflow-hidden rounded-tile bg-well"
-              style={{ aspectRatio: d.aspect, animationDelay: `${Math.min(d.i, 9) * 30}ms` }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`/signin/media/${d.file}?w=960`}
-                srcSet={SIGNIN_WIDTHS.map((w) => `/signin/media/${d.file}?w=${w} ${w}w`).join(', ')}
-                sizes={sizes}
-                alt=""
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 rounded-tile shadow-[inset_0_0_0_1px_rgb(var(--tint)/0.08)]" />
-            </div>
+              src={`/signin/media/${d.file}?w=960`}
+              srcSet={SIGNIN_WIDTHS.map((w) => `/signin/media/${d.file}?w=${w} ${w}w`).join(', ')}
+              sizes={sizes}
+              aspect={d.aspect}
+              turn={opening ? OPENING.firstDesign + order.indexOf(d.file) * OPENING.between : 0}
+            />
           ))}
         </div>
       ))}
@@ -79,6 +87,9 @@ export default async function SignInPage({
   const ticket = await verifyMfaTicket((await cookies()).get(MFA_COOKIE)?.value);
   const nextPath = safeNextPath(next);
   const designs = await getSigninDesigns();
+  // Only on arrival: the code step and a failed try find everything in place.
+  const arriving = !ticket && !message;
+  const opening = arriving && designs.length > 0;
 
   return (
     <main
@@ -87,8 +98,8 @@ export default async function SignInPage({
     >
       {designs.length > 0 && (
         <>
-          <Wall designs={designs.slice(0, 9)} n={3} sizes="33vw" className="flex h-[36dvh] shrink-0 border-b border-hairline md:hidden" />
-          <Wall designs={designs} n={3} sizes="calc((100vw - 440px) / 3)" className="hidden h-dvh min-w-0 flex-1 border-r border-hairline md:sticky md:top-0 md:flex" />
+          <Wall designs={designs.slice(0, 9)} n={3} sizes="33vw" opening={opening} className="flex h-[40dvh] shrink-0 md:hidden" />
+          <Wall designs={designs} n={3} sizes="calc((100vw - 440px) / 3)" opening={opening} className="hidden h-dvh min-w-0 flex-1 md:sticky md:top-0 md:flex" />
         </>
       )}
       <div
@@ -97,9 +108,10 @@ export default async function SignInPage({
         }`}
       >
         <div className="w-[min(380px,calc(100vw-3rem))]">
-          <h1>Welcome to my design library</h1>
-          {/* Written once on arrival; the code step and a failed try find it already signed. */}
-          <Signature write={!ticket && !message} className="mt-4 w-[108px] text-ink/60" />
+          <h1 className={opening ? 'animate-tile-in' : undefined} style={opening ? { animationDelay: `${OPENING.welcome}ms` } : undefined}>
+            Welcome to my design library
+          </h1>
+          <Signature write={arriving} wait={opening ? OPENING.signature : 0} className="mt-4 w-[108px] text-ink/60" />
 
           {ticket ? (
             <div key="code" className="animate-tile-in mt-6 flex flex-col items-start gap-3">

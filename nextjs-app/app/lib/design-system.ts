@@ -280,6 +280,7 @@ export const DESIGN_SYSTEM: Section[] = [
       { rule: 'Morph instead of replacing.', detail: 'An active filter’s outline slides to the next pill; a toast keeps its pill and swaps the words inside; folding sections animate their height.' },
       { rule: 'No springs that bounce, nothing slower than 260ms, nothing on every keystroke or scroll.', detail: 'One exception: the signature on the sign-in page takes about a second to write itself, on arrival and when pointed at, and never holds up the form.' },
       { rule: 'Jumps on a page glide.', detail: 'Ease-in-out, 280ms for a short hop up to 600ms for a long one, landing just under anything pinned. Scrolling yourself takes over at once.' },
+      { rule: 'The sign-in page opens like a scene.', detail: 'Order and stillness carry it, not bigger movement: designs settle in from the top, 60ms apart, then the welcome line at about a second, then the signature. Each one still takes 220ms. The form is there from the start, and the code step or a failed try skips it all.' },
       { rule: 'Reduced motion means fades only.', detail: 'The whole app sits in MotionConfig reducedMotion="user".' },
       { rule: 'Live values update every frame or not at all.', detail: 'A video playhead reads the time each frame rather than stepping four times a second.' },
     ],
