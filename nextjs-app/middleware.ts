@@ -10,6 +10,7 @@ const PUBLIC_PATHS = new Set(['/signin', '/api/auth/login', '/robots.txt']);
 
 function withPrivacyHeaders(res: NextResponse, pathname = '') {
   res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  // Other sites never learn where a visit came from. YouTube's player asks for the site's address on its own iframe.
   res.headers.set('Referrer-Policy', 'no-referrer');
   // The detail view embeds the library's own PDFs; nothing else may be framed, even by us.
   const ownPdf = pathname.startsWith('/media/files/') && pathname.endsWith('.pdf');

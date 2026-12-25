@@ -130,6 +130,8 @@ function Media({ item, token }: { item: SharedItem; token: string }) {
       <div className="mx-auto aspect-video w-full max-w-[960px] overflow-hidden rounded-[4px] border border-black/[0.08] bg-well">
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${yt}`}
+          // YouTube won’t play without knowing which site it’s on. This sends the site’s address only, never the page’s.
+          referrerPolicy="strict-origin"
           title={item.title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen

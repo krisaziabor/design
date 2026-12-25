@@ -14,6 +14,11 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-25',
+    title: 'YouTube videos play again',
+    changes: ['YouTube videos play in the library and on shared links, instead of showing “Error 153”.'],
+  },
+  {
+    date: '2026-12-25',
     title: 'Shuffle the library',
     changes: [
       'The shuffle button at the top of the library (or s) puts everything in random order, with the pictures gliding to new places. The same button, now an undo arrow, puts it all back.',
