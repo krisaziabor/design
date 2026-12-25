@@ -321,7 +321,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const smartForQuery = smart && smart.query === deferredQuery.trim() ? smart : null;
   const askClaude = useCallback(async () => {
     const q = deferredQuery.trim();
-    if (!terms.length) return toast('Type what you’re looking for first.');
+    if (!terms.length) return toast('Type something to look for first.');
     if (smart?.query === q) return;
     smartAbort.current?.abort();
     const ctrl = new AbortController();
@@ -1094,7 +1094,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 onClick={askClaude}
                 disabled={smartForQuery?.status === 'loading'}
                 className="shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-box border border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16] disabled:hover:text-muted disabled:hover:border-black/[0.08] transition-colors duration-150 ease-out"
-                title="Claude looks for what you mean, not just these words  ⌘↵"
+                title="Claude looks for the meaning, not just these words  ⌘↵"
               >
                 {smartForQuery?.status === 'loading' ? (
                   <>
@@ -1114,7 +1114,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 className={`shrink-0 h-7 px-2 rounded-box border transition-colors duration-150 ease-out ${
                   savedMatch ? 'border-black/[0.16] text-ink' : 'border-black/[0.08] text-muted hover:text-ink hover:border-black/[0.16]'
                 }`}
-                title={savedMatch ? 'Saved. Click to remove it from your saved searches' : 'Save this search to the sidebar and ⌘K'}
+                title={savedMatch ? 'Saved. Click to remove it from the saved searches' : 'Save this search to the sidebar and ⌘K'}
               >
                 {savedMatch ? 'Saved' : 'Save'}
               </button>
@@ -1128,7 +1128,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                 className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-box border border-black/[0.08] px-2 text-muted transition-colors duration-150 ease-out hover:border-black/[0.16] hover:text-ink"
                 title={`${reviewCount(toReview)}  g v`}
               >
-                Review <span className="tabular-nums text-black/30">{toReview}</span>
+                Review
+                <span aria-hidden className="ml-0.5 h-[7px] w-[7px] rounded-full bg-yellow-400" />
+                <span className="tabular-nums text-ink">{toReview}</span>
               </Link>
             )}
             <button
@@ -1462,7 +1464,7 @@ function SmartLooking({ className = '' }: { className?: string }) {
   return (
     <p className={`flex items-center gap-2 font-content italic text-muted ${className}`} role="status">
       <span className="h-[7px] w-[7px] rounded-full bg-muted motion-safe:animate-pulse" aria-hidden />
-      Claude is looking through your library…
+      Claude is looking through the library…
     </p>
   );
 }

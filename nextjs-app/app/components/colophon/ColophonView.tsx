@@ -368,7 +368,7 @@ function Colophon({ onSystem }: { onSystem: () => void }) {
             <span className="font-[family-name:var(--font-sans-face)]">Die Grotesk</span> for the interface.
           </p>
           <p>
-            <span className="font-[family-name:var(--font-lector)]">Lector FSL</span> for what you saved, notes and anything Claude wrote,
+            <span className="font-[family-name:var(--font-lector)]">Lector FSL</span> for saved titles, notes and anything Claude wrote,
             the same serif as <A href="https://krisaziabor.com">krisaziabor.com</A>.
           </p>
         </Row>
@@ -382,7 +382,7 @@ function Colophon({ onSystem }: { onSystem: () => void }) {
           </p>
         </Row>
         <Row label="Claude">
-          <p>Claude files what you add (a title, a Type, Collections) and plans Research briefs.</p>
+          <p>Claude files new items (a title, a Type, Collections) and plans Research briefs.</p>
           <p>
             Research searches <A href="https://www.are.na">Are.na</A>, <A href="https://mobbin.com">Mobbin</A> and the open collections of{' '}
             <A href="https://www.metmuseum.org">the Met</A>, <A href="https://www.vam.ac.uk">the V&amp;A</A> and{' '}
@@ -403,7 +403,7 @@ function Colophon({ onSystem }: { onSystem: () => void }) {
             <button type="button" onClick={onSystem} className={ext}>
               design system
             </button>
-            , which you can copy as Markdown for other projects, with the fonts and a starter stylesheet. Its ··· menu also has a
+            , which can be copied as Markdown for other projects, with the fonts and a starter stylesheet. Its ··· menu also has a
             prompt for rebuilding another tool in it. What changed and when is in the{' '}
             <Link href="/changelog" className={ext}>
               changelog

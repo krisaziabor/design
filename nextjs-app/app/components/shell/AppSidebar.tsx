@@ -78,6 +78,7 @@ export default function AppSidebar({
                       href={p.href}
                       active={active}
                       count={p.href === '/review' && toReview ? toReview : undefined}
+                      waiting={p.href === '/review'}
                       onClick={onClose}
                       aside={p.href === '/research' ? <ResearchDot onNavigate={onClose} /> : undefined}
                     />
@@ -126,6 +127,7 @@ export function SidebarSection({ title, action, children }: { title: string; act
 export function SidebarItem({
   label,
   count,
+  waiting,
   active,
   onClick,
   href,
@@ -134,6 +136,8 @@ export function SidebarItem({
 }: {
   label: string;
   count?: number;
+  /** The count is of things waiting for you: a dot leads it. */
+  waiting?: boolean;
   active: boolean;
   onClick?: () => void;
   href?: string;
@@ -147,7 +151,12 @@ export function SidebarItem({
   const inner = (
     <>
       <span className="truncate">{label}</span>
-      {count !== undefined && <span className="ml-auto tabular-nums text-black/30">{count}</span>}
+      {count !== undefined && (
+        <span className={`ml-auto flex items-center gap-1.5 tabular-nums ${waiting ? 'text-ink' : 'text-black/30'}`}>
+          {waiting && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-yellow-400" />}
+          {count}
+        </span>
+      )}
     </>
   );
   return (

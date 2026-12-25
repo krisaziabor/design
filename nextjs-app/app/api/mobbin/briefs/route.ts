@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const typed = typeof body.brief === 'string' ? body.brief.trim() : '';
   const brief = (fromNotes.length ? [typed, ...fromNotes.map((n) => n.brief)].filter(Boolean).join('\n\n---\n\n') : typed).slice(0, 6000);
   const platform = body.platform === 'ios' || body.platform === 'web' ? body.platform : 'any';
-  if (brief.length < 3) return NextResponse.json({ error: 'Describe what you are looking for' }, { status: 400 });
+  if (brief.length < 3) return NextResponse.json({ error: 'Describe what to look for' }, { status: 400 });
   const asked: ResearchSource[] = Array.isArray(body.sources) ? RESEARCH_SOURCES.filter((s) => body.sources.includes(s)) : [];
   const further = body.further === true;
   const picked: ResearchSource[] = asked.length ? asked : RESEARCH_SOURCES;

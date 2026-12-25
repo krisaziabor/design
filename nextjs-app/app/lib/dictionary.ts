@@ -5,7 +5,7 @@
  */
 
 export const DICTIONARY_INTRO =
-  'Every item has exactly one Type: what you’d reference it for. Format and source are recorded automatically and never decide the Type. Collections can overlap.';
+  'Every item has exactly one Type: what it would be referenced for. Format and source are recorded automatically and never decide the Type. Collections can overlap.';
 
 /** Checked in order; the first that fits wins. Names must match Type names. */
 export const DECIDING_ORDER: { question: string; type: string }[] = [
@@ -26,10 +26,10 @@ export const TIE_BREAKERS: { case: string; rule: string }[] = [
   { case: 'Launch or demo video', rule: 'Motion if the motion design is the point; Interfaces if the point is the UI being shown.' },
   { case: 'Diagrams and data', rule: 'Graphics & Illustration. Live, interactive charts inside a product are Interfaces.' },
   { case: 'Icons', rule: 'An icon set is Graphics & Illustration. Icon guidelines and cheatsheets go to Resources › References.' },
-  { case: 'Still unsure', rule: 'File it where you’d look for it next time, and add a Collection if it also belongs elsewhere.' },
+  { case: 'Still unsure', rule: 'File it where it would be looked for next time, and add a Collection if it also belongs elsewhere.' },
 ];
 
-export const RESOURCES_TEST = 'Not a Type: something you read or use, rather than look at for ideas, lives on the Resources page.';
+export const RESOURCES_TEST = 'Not a Type: something to read or use, rather than look at for ideas, lives on the Resources page.';
 
 export const RESOURCE_GROUP_DEFS: Record<string, string> = {
   Galleries: 'Inspiration directories and curated collections elsewhere.',

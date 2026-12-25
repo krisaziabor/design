@@ -60,7 +60,7 @@ export default async function SignInPage({
                 pattern="[0-9 ]{6,7}"
                 maxLength={7}
                 autoComplete="one-time-code"
-                placeholder="6-digit code from your authenticator"
+                placeholder="6-digit code from the authenticator"
                 required
                 autoFocus
                 className={`${input} tabular-nums tracking-[0.08em] placeholder:tracking-normal`}

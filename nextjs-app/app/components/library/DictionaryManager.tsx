@@ -19,7 +19,7 @@ function typeFields(t?: LibraryTypeDef): FieldSpec[] {
     { name: 'summary', label: 'Summary', value: t?.summary ?? '', placeholder: 'One line, shown on hover' },
     { name: 'unit', label: 'Unit', value: t?.unit ?? '', placeholder: 'What one item of this Type is' },
     { name: 'verb', label: 'Someone…', value: t?.verb ?? '', placeholder: 'visits, operates, looks at…' },
-    { name: 'referenceFor', label: 'You’d reference it for', value: t?.referenceFor ?? '', multiline: true },
+    { name: 'referenceFor', label: 'Referenced for', value: t?.referenceFor ?? '', multiline: true },
     { name: 'examples', label: 'Examples', value: t?.examples.join(', ') ?? '', placeholder: 'Comma separated' },
   ];
 }

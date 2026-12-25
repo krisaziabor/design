@@ -439,7 +439,7 @@ function FeedbackRow({ given, onRate }: { given: MobbinBrief['feedback']; onRate
   return (
     <div className="flex flex-col gap-1.5 border-t border-hairline pt-3">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span className="mr-1.5 text-muted">{last ? 'Your feedback' : 'How were these results?'}</span>
+        <span className="mr-1.5 text-muted">{last ? 'Feedback' : 'How were these results?'}</span>
         {RATINGS.map((r) => (
           <button
             key={r.value}
@@ -755,7 +755,7 @@ export function Composer({
         maxLength={4000}
         placeholder={
           mode === 'new'
-            ? 'Describe what you’re designing. Claude decides where to look and plans the searches.'
+            ? 'Describe the design problem. Claude decides where to look and plans the searches.'
             : 'Ask for something else to look at…'
         }
         aria-label={mode === 'new' ? 'Brief' : 'Follow-up'}
@@ -829,7 +829,7 @@ export function Composer({
                 type="button"
                 onClick={onMore}
                 disabled={running}
-                title={running ? 'Available once these searches finish' : 'Run every search again for screens you haven’t seen'}
+                title={running ? 'Available once these searches finish' : 'Run every search again for screens not shown yet'}
                 className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
               >
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>

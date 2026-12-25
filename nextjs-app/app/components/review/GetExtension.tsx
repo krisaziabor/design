@@ -44,8 +44,8 @@ export default function GetExtension({ empty }: { empty: boolean }) {
       <p className="mb-2 font-content italic">The Chrome extension</p>
       {current ? (
         <p>
-          On any page, press its button in Chrome’s toolbar or <kbd className="font-sans text-ink">⌥⇧L</kbd>, then click what you want: a picture, a video, part of the
-          page, or the whole page.
+          On any page, press its button in Chrome’s toolbar or <kbd className="font-sans text-ink">⌥⇧L</kbd>, then click a picture, a video, part of the page, or
+          the whole page.
         </p>
       ) : installed ? (
         <>
@@ -61,7 +61,7 @@ export default function GetExtension({ empty }: { empty: boolean }) {
             <li>Press Load unpacked and choose the unzipped folder.</li>
             <li>Pin it from the puzzle-piece menu, so its button is always there.</li>
           </ol>
-          <p className="mb-3">If Developer mode is greyed out, your company manages that Chrome and it can’t be installed there.</p>
+          <p className="mb-3">If Developer mode is greyed out, a company manages that Chrome and the extension can’t be installed there.</p>
           {download}
         </>
       )}

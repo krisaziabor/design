@@ -211,7 +211,7 @@ export default function AddTray({
         const json = res ? await res.json().catch(() => ({})) : {};
         if (!res?.ok || !json.metadata) {
           // Still fileable by hand: keep the bare link, and still suggest a Type from the address.
-          patch(id, { stage: 'filing', warning: json.error || 'Couldn’t read that page. You can still file it, and add a screenshot.' });
+          patch(id, { stage: 'filing', warning: json.error || 'Couldn’t read that page. It can still be filed, with a screenshot.' });
           const host = hostOf(url);
           await suggest(id, { title: host, url, host, siteName: null, author: null, description: null, mediaKind: 'link', imageUrl: null });
           return;
@@ -563,7 +563,7 @@ export default function AddTray({
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 flex flex-col gap-2">
               {entries.length === 0 && (
                 <p className="px-1 py-6 text-center text-muted">
-                  Links are read and filed for you.
+                  Links are read and filed automatically.
                   <br />
                   Drop images, video or PDFs anywhere on the page.
                 </p>
@@ -706,8 +706,8 @@ function Card({
               <button
                 type="button"
                 onClick={() => shotRef.current?.click()}
-                title={hasPicture ? 'Use your own screenshot (or drop one here)' : 'Add a screenshot (or drop one here)'}
-                aria-label={hasPicture ? 'Use your own screenshot' : 'Add a screenshot'}
+                title={hasPicture ? 'Use a different screenshot (or drop one here)' : 'Add a screenshot (or drop one here)'}
+                aria-label={hasPicture ? 'Use a different screenshot' : 'Add a screenshot'}
                 className={`group/shot absolute inset-0 z-10 flex items-center justify-center rounded-box text-[11px] text-muted transition-colors duration-150 ease-out hover:text-ink ${
                   hasPicture ? 'hover:bg-shade/40' : 'border border-dashed border-black/[0.16] hover:border-black/[0.3]'
                 }`}

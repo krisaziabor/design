@@ -62,7 +62,7 @@ export function useSavedSearches() {
       write((list) => {
         const rest = list.filter((x) => x.key !== s.key);
         if (rest.length >= MAX_SAVED_SEARCHES) {
-          toast(`You can keep up to ${MAX_SAVED_SEARCHES} searches. Remove one first.`);
+          toast(`Up to ${MAX_SAVED_SEARCHES} searches can be saved. Remove one first.`);
           return null;
         }
         // Updating one keeps its place; a new one goes first.

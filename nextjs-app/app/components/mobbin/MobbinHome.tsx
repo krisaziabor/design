@@ -407,7 +407,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${width} flex flex-col gap-5 pb-10 pt-8`}>
                 <UserMessage text={planningNew} />
-                <p className="text-shimmer">Reading your brief and planning searches</p>
+                <p className="text-shimmer">Reading the brief and planning searches</p>
               </div>
             </div>
             <div className={`${width} pb-5`}>

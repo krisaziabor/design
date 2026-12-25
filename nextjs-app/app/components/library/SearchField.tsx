@@ -62,7 +62,7 @@ function useValues(data: LibraryData): Record<SearchKey, Value[]> {
       kind: KINDS.filter((k) => kinds.get(k)).map((k) => ({ value: k, label: KIND_LABELS[k], count: kinds.get(k) ?? 0 })),
       by: [...creators].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
       site: [...sites].map(([v, n]) => ({ value: v, label: v, count: n })).sort(byCount),
-      color: colors.map((c) => ({ value: c, label: picked.has(c) ? `${c} · from your notes` : c, count: matching(c), swatch: c })),
+      color: colors.map((c) => ({ value: c, label: picked.has(c) ? `${c} · from the notes` : c, count: matching(c), swatch: c })),
       added: datePresets(data),
     };
   }, [data]);

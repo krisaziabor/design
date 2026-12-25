@@ -20,7 +20,7 @@ export function usePins() {
     (id: string) => {
       const isPinned = pinnedIds.includes(id);
       if (!isPinned && pinnedIds.length >= MAX_PINS) {
-        toast(`You can pin up to ${MAX_PINS} items.`);
+        toast(`Up to ${MAX_PINS} items can be pinned.`);
         return;
       }
       const next = isPinned ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id];

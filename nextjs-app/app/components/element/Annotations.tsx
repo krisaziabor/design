@@ -865,8 +865,8 @@ export function NotesPanel({
             {tool === 'area'
               ? 'Drag over the image to mark an area. Esc to stop.'
               : tool === 'color'
-                ? 'Click the image to pick colors, as many as you like. Esc to stop.'
-                : 'Drag the ends on the video’s timeline to choose the clip. It plays on a loop while you write.'}
+                ? 'Click the image to pick colors, as many as needed. Esc to stop.'
+                : 'Drag the ends on the video’s timeline to choose the clip. It plays on a loop during writing.'}
           </motion.p>
         )}
       </AnimatePresence>

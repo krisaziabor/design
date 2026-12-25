@@ -375,7 +375,7 @@ async function fromWeb(url: URL): Promise<RawMetadata> {
     accept: 'text/html,application/xhtml+xml,image/*;q=0.8,*/*;q=0.5',
   });
   if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) {
-    throw new ReadBlockedError(`${hostOf(url.toString())} only lets browsers in, so there’s no title or picture. You can still file it, and add a screenshot.`);
+    throw new ReadBlockedError(`${hostOf(url.toString())} only lets browsers in, so there’s no title or picture. It can still be filed, with a screenshot.`);
   }
   if (res.status >= 400) throw new Error(`The page answered ${res.status}`);
   const finalUrl = res.url;

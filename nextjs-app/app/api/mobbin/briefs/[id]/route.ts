@@ -85,7 +85,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const s = KEY_RE.test(key) ? searches.find((x) => x._key === key) : undefined;
     if (!s) return NextResponse.json({ error: 'Unknown search' }, { status: 400 });
     if (body.search.action === 'remove') {
-      if (s.status === 'running') return NextResponse.json({ error: 'That search is running on your Mac' }, { status: 409 });
+      if (s.status === 'running') return NextResponse.json({ error: 'That search is still running' }, { status: 409 });
       if (s.hasResults) return NextResponse.json({ error: 'That search already has results' }, { status: 409 });
       unset.push(`searches[_key=="${key}"]`);
     } else if (body.search.action === 'more' || body.search.action === 'retry') {
@@ -113,7 +113,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (feedback) p = p.setIfMissing({ feedback: [] }).append('feedback', [feedback]);
   if (stopped) {
     p = p.setIfMissing({ events: [] }).append('events', [
-      { _key: newKey(), _type: 'mobbinEvent', at: now, text: `You stopped ${stopped} ${stopped === 1 ? 'search' : 'searches'}` },
+      { _key: newKey(), _type: 'mobbinEvent', at: now, text: `Stopped ${stopped} ${stopped === 1 ? 'search' : 'searches'}` },
     ]);
   }
   await p.commit();

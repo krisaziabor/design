@@ -2,14 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
 import { toast } from '@/app/components/shell/toast';
 import { isFiled, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
-import { DURATION, EASE_OUT } from '@/app/lib/motion';
-import CaptureCard from './CaptureCard';
+import { EASE_OUT } from '@/app/lib/motion';
+import { addOnCommandEnter, CaptureActions, CaptureFields } from './CaptureEditor';
 import GetExtension from './GetExtension';
+import ReviewWall, { type Pick } from './ReviewWall';
 import { setReviewCount } from './store';
 
 const SAVE_AFTER_MS = 500;
@@ -29,8 +30,9 @@ const send = (id: string, body: unknown, keepalive = false) =>
   fetch(`/api/captures/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive });
 
 /**
- * /review: what the Chrome extension saved, before any of it is in the library. Each one
- * can be renamed, refiled, given a note, added or removed; Add all takes everything ready.
+ * /review: what the Chrome extension saved, before any of it is in the library. Everything
+ * waiting fills the page as a wall of pictures; pressing one opens its details in a card that
+ * floats beside it. Add all takes everything ready.
  */
 export default function ReviewView({ captures, types, collections }: { captures: Capture[]; types: LibraryTypeDef[]; collections: LibraryCollection[] }) {
   const router = useRouter();
@@ -38,7 +40,9 @@ export default function ReviewView({ captures, types, collections }: { captures:
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const [adding, setAdding] = useState<Set<string>>(new Set());
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
   const [extra, setExtra] = useState<LibraryCollection[]>([]);
   const allCollections = useMemo(() => [...collections, ...extra.filter((e) => !collections.some((c) => c.id === e.id))], [collections, extra]);
 
@@ -152,7 +156,7 @@ export default function ReviewView({ captures, types, collections }: { captures:
       if (go.length > 1) toast.loading(`Adding ${go.length} items…`, { id: 'review-add' });
       try {
         await Promise.all(go.map((id) => flush(id)));
-        if (go.some((id) => pending.current.has(id))) throw new Error('Couldn’t save your changes, so nothing was added');
+        if (go.some((id) => pending.current.has(id))) throw new Error('Couldn’t save the changes, so nothing was added');
         const res = await fetch('/api/captures/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: go }) });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || 'Couldn’t add that');
@@ -221,24 +225,54 @@ export default function ReviewView({ captures, types, collections }: { captures:
   // ── Keys ──
   const ready = items.filter(isReady);
   const addAll = useCallback(() => add(itemsRef.current.filter(isReady).map((c) => c.id)), [add]);
-  const cursorRef = useRef(cursor);
-  cursorRef.current = cursor;
+  /** On to the next one, before this one leaves. An open card stays open, and goes along. */
+  const moveOn = useCallback((id: string) => {
+    const list = itemsRef.current;
+    const i = list.findIndex((c) => c.id === id);
+    const next = list[i + 1] ?? list[i - 1];
+    setPick((p) => (next ? { id: next.id, open: Boolean(p?.open), reveal: true } : null));
+  }, []);
+  const addOne = useCallback(
+    (id: string) => {
+      const c = itemsRef.current.find((x) => x.id === id);
+      if (!c || !isReady(c)) return;
+      moveOn(id);
+      add([id]);
+    },
+    [add, moveOn],
+  );
+  const removeOne = useCallback(
+    (id: string) => {
+      moveOn(id);
+      remove(id);
+    },
+    [moveOn, remove],
+  );
+  const isUnfiled = (c: Capture) => !c.working && !isFiled(c);
+  /** Opens the next one without a Type, going round to the start. */
+  const nextUnfiled = () => {
+    const i = items.findIndex((c) => c.id === pick?.id);
+    const next = items.slice(i + 1).find(isUnfiled) ?? items.find(isUnfiled);
+    if (next) setPick({ id: next.id, open: true, reveal: true });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       const list = itemsRef.current;
-      const at = list.findIndex((c) => c.id === cursorRef.current);
-      const card = (id: string) => document.getElementById(`review-${id}`);
-      if (e.key === 'j' || e.key === 'k') {
-        if (!list.length) return;
+      const open = Boolean(pickRef.current?.open);
+      const at = list.findIndex((c) => c.id === pickRef.current?.id);
+      const step = { j: 1, ArrowDown: 1, ArrowRight: 1, k: -1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (step) {
+        if (!list.length || (e.target as HTMLElement | null)?.closest?.('[role="radiogroup"]')) return;
         e.preventDefault();
-        const next = at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + (e.key === 'j' ? 1 : -1)));
-        setCursor(list[next].id);
-        card(list[next].id)?.scrollIntoView({ block: 'nearest' });
+        const id = list[at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + step))].id;
+        setPick({ id, open, reveal: true });
+        document.getElementById(`review-${id}`)?.querySelector<HTMLElement>('[data-review-tile]')?.focus({ preventScroll: true });
         return;
       }
-      // A focused button keeps its own Enter.
-      if (e.key === 'Enter' && (e.target as HTMLElement | null)?.closest?.('button, a, video')) return;
+      // A focused button keeps its own Enter, except a tile: ↵ opens its card, then adds it.
+      if (e.key === 'Enter' && (e.target as HTMLElement | null)?.closest?.('button:not([data-review-tile]), a')) return;
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
         addAll();
@@ -246,27 +280,32 @@ export default function ReviewView({ captures, types, collections }: { captures:
       }
       if (at < 0) return;
       const id = list[at].id;
-      const field = (name: string) => card(id)?.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.focus();
-      const moveOn = () => setCursor(list[at + 1]?.id ?? list[at - 1]?.id ?? null);
+      const inCard = (selector: string) => document.querySelector<HTMLElement>(`[data-review-card] ${selector}`);
+      const field = (name: string) => {
+        setPick({ id, open: true, reveal: true });
+        requestAnimationFrame(() => {
+          const el = inCard(`[aria-label="${name}"]`) as HTMLTextAreaElement | null;
+          el?.focus({ preventScroll: true });
+          el?.setSelectionRange(el.value.length, el.value.length);
+        });
+      };
       if (e.key === 'Enter') {
-        if (!isReady(list[at])) return;
-        moveOn();
-        add([id]);
-      } else if (e.key === 'x') {
-        moveOn();
-        remove(id);
-      } else if (e.key === 'e') field('Title');
+        if (open) addOne(id);
+        else setPick({ id, open: true, reveal: true });
+      } else if (e.key === 'x') removeOne(id);
+      else if (e.key === 'e') field('Title');
       else if (e.key === 'n') field('Note');
-      else if (e.key === 'Escape') return setCursor(null);
+      else if (e.key === 'Escape') return setPick(open ? { id, open: false, reveal: false } : null);
+      // The card comes after the whole wall in the page, so Tab steps into it from its picture.
+      else if (e.key === 'Tab' && !e.shiftKey && open && (e.target as HTMLElement | null)?.closest?.('[data-review-tile]')) inCard('textarea')?.focus({ preventScroll: true });
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [add, addAll, remove]);
+  }, [addAll, addOne, removeOne]);
 
-  const unfiled = items.filter((c) => !c.working && !isFiled(c)).length;
-  const status = [working && `${working} still filing`, unfiled && `${unfiled} ${unfiled === 1 ? 'needs' : 'need'} a Type`].filter(Boolean).join(' · ');
+  const unfiled = items.filter(isUnfiled).length;
 
   return (
     <AppShell
@@ -278,7 +317,17 @@ export default function ReviewView({ captures, types, collections }: { captures:
       actions={
         items.length > 0 && (
           <div className="flex items-center gap-3">
-            {status && <span className="hidden tabular-nums text-muted sm:inline">{status}</span>}
+            {working > 0 && <span className="hidden tabular-nums text-muted sm:inline">{working} still filing</span>}
+            {unfiled > 0 && (
+              <button
+                type="button"
+                onClick={nextUnfiled}
+                title="Open the next one without a Type"
+                className="whitespace-nowrap tabular-nums text-muted transition-colors duration-150 ease-out hover:text-ink"
+              >
+                {unfiled} {unfiled === 1 ? 'needs' : 'need'} a Type
+              </button>
+            )}
             <button
               type="button"
               onClick={addAll}
@@ -292,42 +341,65 @@ export default function ReviewView({ captures, types, collections }: { captures:
         )
       }
     >
-      <div className="mx-auto max-w-[880px] px-4 pb-24 pt-4 md:px-6">
-        <p className="max-w-[60ch] text-muted">
-          {items.length
-            ? 'Saved with the Chrome extension, and not in your library yet. Change anything that’s off, then add them. Edits save as you go.'
-            : 'Nothing to review. What you save with the Chrome extension waits here until you add it.'}
-        </p>
-        <ul className="mt-6 flex flex-col">
-          <AnimatePresence initial={false} mode="popLayout">
-            {items.map((c) => (
-              <motion.li
-                key={c.id}
-                id={`review-${c.id}`}
-                layout="position"
-                initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, y: -4, filter: 'blur(2px)' }}
-                transition={{ duration: DURATION.standard, ease: EASE_OUT }}
-                className="scroll-mt-20 border-t border-hairline py-6"
-                onPointerDown={() => setCursor(c.id)}
-              >
-                <CaptureCard
-                  capture={c}
-                  types={types}
-                  collections={allCollections}
-                  selected={cursor === c.id}
-                  adding={adding.has(c.id)}
-                  onEdit={(change) => edit(c.id, change)}
-                  onCollectionCreated={(n) => setExtra((l) => [...l, n])}
-                  onAdd={() => add([c.id])}
-                  onRemove={() => remove(c.id)}
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-        <GetExtension empty={items.length === 0} />
+      <div
+        className="min-h-[calc(100dvh-56px)] px-4 pb-24 pt-1 md:px-6"
+        // Pressing anywhere off the card closes it; pressing another picture moves it there.
+        onPointerDown={(e) => {
+          if (pick?.open && !(e.target as HTMLElement).closest('[data-review-card], [data-review-tile]')) setPick({ ...pick, open: false, reveal: false });
+        }}
+      >
+        {items.length ? (
+          <>
+            <p className="mb-5 text-muted">Saved with the Chrome extension, and not in the library yet.</p>
+            <ReviewWall
+              items={items}
+              pick={pick}
+              adding={adding}
+              types={types}
+              collections={allCollections}
+              onPick={setPick}
+              onReach={(id) => setPick((p) => (p?.id === id ? p : { id, open: Boolean(p?.open), reveal: true }))}
+              card={(c) => (
+                <div className="flex min-h-0 flex-col" onKeyDown={addOnCommandEnter(() => addOne(c.id))}>
+                  <motion.div
+                    key={c.id}
+                    className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-3"
+                    initial={{ opacity: 0.4 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.12, ease: EASE_OUT }}
+                  >
+                    <CaptureFields
+                      capture={c}
+                      types={types}
+                      collections={allCollections}
+                      adding={adding.has(c.id)}
+                      onEdit={(change) => edit(c.id, change)}
+                      onCollectionCreated={(n) => setExtra((l) => [...l, n])}
+                      onClose={() => setPick({ id: c.id, open: false, reveal: false })}
+                    />
+                  </motion.div>
+                  <div className="shrink-0 border-t border-hairline py-2.5 pl-4 pr-2.5">
+                    <CaptureActions
+                      capture={c}
+                      adding={adding.has(c.id)}
+                      idle={`${items.indexOf(c) + 1} of ${items.length}`}
+                      onAdd={() => addOne(c.id)}
+                      onRemove={() => removeOne(c.id)}
+                    />
+                  </div>
+                </div>
+              )}
+            />
+            <div className="mt-12">
+              <GetExtension empty={false} />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="max-w-[60ch] text-muted">Nothing to review. Anything saved with the Chrome extension waits here until it’s added to the library.</p>
+            <GetExtension empty />
+          </>
+        )}
       </div>
     </AppShell>
   );

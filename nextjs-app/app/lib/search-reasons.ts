@@ -9,7 +9,7 @@ export type MatchSection = 'title' | 'notes' | 'project' | 'filed' | 'maker' | '
 
 export const SECTION_LABELS: Record<MatchSection, string> = {
   title: 'In the title',
-  notes: 'In your notes',
+  notes: 'In the notes',
   project: 'In a project',
   filed: 'In its Type or a collection',
   maker: 'By who made it',

@@ -22,6 +22,11 @@ export const CHANGELOG: ChangelogEntry[] = [
       'If you’re signed out or offline, the extension keeps what you saved and sends it the next time you open the library.',
       'Pages that aren’t on the open web, like a company’s internal sites, can’t be saved with the extension.',
       'When you add a link, you can now swap the page’s picture for a screenshot of your own.',
+      'Review now fills the page with pictures only. Pointing at one shows its title and where it’s going, and videos play. Nothing is cropped.',
+      'Pressing a picture opens its details in a card floating next to it. The arrow keys (or j and k) move from picture to picture and the card goes along. Enter opens the card, then adds the item. Esc closes it.',
+      'When items need a Type, pressing that count at the top of Review opens the next one.',
+      'Review has a yellow dot beside its number while something is waiting, in the sidebar and at the top of the library.',
+      'Instructions across the site are shorter and no longer say “you” or “your”. The search heading In your notes is now In the notes.',
     ],
   },
   {

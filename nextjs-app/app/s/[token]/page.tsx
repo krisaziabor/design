@@ -48,8 +48,8 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     const owner = await getSession();
     return (
       <Notice
-        title="A design reference was shared with you"
-        body={`It opens once, in this browser, and stays here for ${VIEW_HOURS} hours. Nobody else can open the link after you.`}
+        title="A shared design reference"
+        body={`It opens once, in this browser, and stays here for ${VIEW_HOURS} hours. Nobody else can open the link after that.`}
       >
         <form method="post" action={`/s/${token}/open`} className="flex flex-col gap-2">
           <button type="submit" className="h-9 w-full rounded-[6px] bg-ink px-3 text-off-white transition-colors duration-150 ease-out hover:bg-ink/90">
@@ -57,7 +57,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           </button>
           {owner && (
             <p className="text-muted">
-              You’re signed in to the library. If you open this, the link is used up and the person you meant it for can’t see it.
+              This browser is signed in to the library. Opening the link here uses it up, and the person it was meant for can’t see it.
             </p>
           )}
         </form>

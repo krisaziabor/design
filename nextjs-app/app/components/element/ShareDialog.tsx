@@ -153,7 +153,7 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
       <div className="flex flex-col gap-1.5">
         <p className="font-content text-[16px] leading-[1.35]">Share “{item.title}”</p>
         <p className="text-muted">
-          A link for one person. The first browser to open it can see this item, without your notes, for 24 hours. If nobody opens it, it
+          A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it
           expires in 7 days.
         </p>
       </div>
@@ -180,7 +180,7 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
                 Copy
               </button>
             </div>
-            <p className="text-muted">Copied. It’s only shown now, so send it before you close this.</p>
+            <p className="text-muted">Copied. It’s only shown now, so send it before closing this.</p>
           </motion.div>
         ) : (
           <motion.div key="make" exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }} className="flex justify-end gap-1.5">

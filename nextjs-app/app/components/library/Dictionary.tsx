@@ -37,7 +37,7 @@ export default function Dictionary({
             <span>Type</span>
             <span>Unit</span>
             <span>Someone…</span>
-            <span>You’d reference it for</span>
+            <span>Referenced for</span>
             {manage && <span />}
           </div>
           {types.map((t) => (
