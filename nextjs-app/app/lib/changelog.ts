@@ -13,6 +13,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-25',
+    title: 'When Claude can’t file something',
+    changes: [
+      'When Claude can’t file something saved from Chrome, Review says so and why: out of credit, busy, or declined, for example. Try again in the item’s card has Claude file it once more, and the button with a red dot at the top tries everything that failed.',
+      'Trying again never changes a title or filing edited by hand. Choosing a Type by hand works too, and the item can then be added as usual.',
+      'Editing a title while Claude is still filing no longer leaves the item without a Type.',
+    ],
+  },
+  {
     date: '2026-12-24',
     title: 'Save from any page with Chrome',
     changes: [

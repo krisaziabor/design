@@ -1,6 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/app/lib/auth/server';
-import { FILING_TIMEOUT_MS, finishCapture, getCaptureDoc } from '@/app/lib/captures';
+import { FILING_TIMEOUT_MS, finishCapture, getCaptureDoc, retryFiling } from '@/app/lib/captures';
 import { DOC_ID_RE } from '@/app/lib/ingest/unlink';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import { writeClient } from '@/sanity/lib/write-client';
@@ -60,6 +60,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const since = Date.parse(doc.filingSince ?? doc.capturedAt);
   if (doc.status !== 'filing' || Date.now() - since < FILING_TIMEOUT_MS) return NextResponse.json({ ok: true, started: false });
   await writeClient.patch(doc._id).set({ filingSince: new Date().toISOString() }).commit();
-  after(() => finishCapture(doc._id));
+  // One that was being tried again already has everything but its filing.
+  after(() => (doc.filingFailed ? retryFiling([doc._id]) : finishCapture(doc._id)));
   return NextResponse.json({ ok: true, started: true });
 }

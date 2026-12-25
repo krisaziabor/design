@@ -4,7 +4,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Ellipsis, NoteField } from '@/app/components/library/AddTray';
 import FilingEditor, { Field } from '@/app/components/library/FilingEditor';
-import { CAPTURE_LABEL, isFiled, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
+import { CAPTURE_LABEL, isFiled, whyFailed, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
 import { creatorLabel } from '@/app/lib/creator';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
@@ -18,6 +18,8 @@ export type EditorProps = {
   onCollectionCreated: (c: LibraryCollection) => void;
   onAdd: () => void;
   onRemove: () => void;
+  /** Have Claude try filing it again. */
+  onRetry: () => void;
 };
 
 /** "just now", "12 min ago", "3 h ago", then the date. */
@@ -86,7 +88,7 @@ export function CaptureActions({ capture: c, adding, onAdd, onRemove, idle }: Pi
 }
 
 /** Everything about one item, all of it editable in place: the same property list an opened item has. */
-export function CaptureFields({ capture: c, types, collections, adding, onEdit, onCollectionCreated, onClose }: Omit<EditorProps, 'onAdd' | 'onRemove'> & { onClose: () => void }) {
+export function CaptureFields({ capture: c, types, collections, adding, onEdit, onCollectionCreated, onRetry, onClose }: Omit<EditorProps, 'onAdd' | 'onRemove'> & { onClose: () => void }) {
   const missed = c.missed && (c.kind === 'picture' || c.kind === 'video') ? MISSED[c.kind] : null;
   const file = c.video ?? c.image;
   return (
@@ -122,6 +124,25 @@ export function CaptureFields({ capture: c, types, collections, adding, onEdit, 
         </div>
         {c.saved && <p className="mt-1 leading-snug text-muted">Something from this link is already in the library.</p>}
         {missed && <p className="mt-1 leading-snug text-muted">{missed}</p>}
+        {/* Goes once there's a Type, whoever chose it. */}
+        {c.failed && !isFiled(c) && (
+          <div role="status" className="mt-1 flex gap-2 leading-snug text-muted">
+            <span aria-hidden className={`mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full ${c.working ? 'bg-muted motion-safe:animate-pulse' : 'bg-red-500'}`} />
+            {c.working ? (
+              <p>
+                Trying again
+                <Ellipsis />
+              </p>
+            ) : (
+              <p className="min-w-0">
+                {whyFailed(c.failed)}.{' '}
+                <button type="button" onClick={onRetry} disabled={adding} title="Have Claude file it again" className={`${LINK} disabled:opacity-40`}>
+                  Try again
+                </button>
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-2.5">

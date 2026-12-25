@@ -32,6 +32,20 @@ export default {
     {name: 'missed', title: 'The original couldn’t be copied', type: 'boolean'},
     {name: 'reducedTo', title: 'Saved at a smaller size', type: 'number'},
     {name: 'status', title: 'Status', type: 'string', options: {list: ['filing', 'ready']}},
+    {
+      name: 'filingFailed',
+      title: 'Why Claude couldn’t file it',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'Out of credit', value: 'credit'},
+          {title: 'Spending limit reached', value: 'limit'},
+          {title: 'Busy or unreachable', value: 'busy'},
+          {title: 'Declined', value: 'declined'},
+          {title: 'Something went wrong', value: 'other'},
+        ],
+      },
+    },
     {name: 'section', title: 'Section', type: 'string'},
     // Plain ids, not references, so a Type or Collection can still be deleted while something waits.
     {name: 'typeId', title: 'Type', type: 'string'},

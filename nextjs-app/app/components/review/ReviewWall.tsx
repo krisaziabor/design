@@ -5,7 +5,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } fr
 import CursorTooltip from '@/app/components/library/CursorTooltip';
 import { GAP, MIN_COLUMN_WIDTH } from '@/app/components/library/MasonryGrid';
 import { DOCK_CARD } from '@/app/components/shell/dock';
-import { isFiled, type Capture } from '@/app/lib/capture-types';
+import { isFailed, isFiled, whyFailed, type Capture } from '@/app/lib/capture-types';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
 import { DURATION, EASE_IN_OUT, EASE_OUT } from '@/app/lib/motion';
 import { sizedImage } from './CaptureEditor';
@@ -163,6 +163,7 @@ export default function ReviewWall({
 function whereTo(c: Capture, names: Map<string, string>, adding: boolean) {
   if (adding) return 'Adding…';
   if (c.working) return 'Filing…';
+  if (isFailed(c)) return whyFailed(c.failed!);
   if (!isFiled(c)) return 'Needs a Type';
   const f = c.filing;
   const first = f.section === 'library' ? f.typeId && names.get(f.typeId) : `Resources, ${f.resourceGroup}`;

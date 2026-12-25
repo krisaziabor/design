@@ -1,5 +1,6 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
+import type { FilingFailure } from '@/app/lib/capture-types';
 import { DECIDING_ORDER, DICTIONARY_INTRO, RESOURCE_GROUP_DEFS, RESOURCES_TEST, TIE_BREAKERS } from '@/app/lib/dictionary';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import type { TaxonomyCollection, TaxonomyType } from './taxonomy';
@@ -117,6 +118,23 @@ function schema(types: TaxonomyType[], themes: TaxonomyCollection[]) {
 }
 
 export class SuggestRefusedError extends Error {}
+
+/** What kind of failure it was, for Review to explain. The error itself is only for the server log. */
+export function filingFailureOf(e: unknown): FilingFailure {
+  if (e instanceof SuggestRefusedError) return 'declined';
+  if (e instanceof Anthropic.APIConnectionError) return 'busy';
+  if (!(e instanceof Anthropic.APIError)) return 'other';
+  if (e.status === 402) return 'credit';
+  if (e.errorCode === 'enforced_spend_limit_reached' || e.errorCode === 'contract_spend_limit_reached') return 'limit';
+  if (e.status === 400) {
+    // Both of these come as an ordinary 400 with no code, so the wording is all there is to
+    // tell them apart by. If it changes, they read as 'other' and can still be tried again.
+    if (/credit balance/i.test(e.apiMessage ?? '')) return 'credit';
+    if (/API usage limits/i.test(e.apiMessage ?? '')) return 'limit';
+  }
+  if (e.status === 429 || (e.status ?? 0) >= 500) return 'busy';
+  return 'other';
+}
 
 export async function suggestFiling(
   input: SuggestInput,

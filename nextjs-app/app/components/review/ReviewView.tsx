@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import AppShell from '@/app/components/shell/AppShell';
 import { toast } from '@/app/components/shell/toast';
-import { isFiled, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
+import { FILING_FAILURES, isFailed, isFiled, whyFailed, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
 import { EASE_OUT } from '@/app/lib/motion';
 import { addOnCommandEnter, CaptureActions, CaptureFields } from './CaptureEditor';
@@ -23,6 +23,9 @@ function isTyping(el: EventTarget | null) {
   const t = el as HTMLElement | null;
   return Boolean(t?.closest?.('input, textarea, select, [contenteditable="true"]'));
 }
+
+/** The one reason they all failed, or null when there were several. */
+const sharedReason = (list: Capture[]) => (list.length && list.every((c) => c.failed === list[0].failed) ? list[0].failed : null);
 
 const isReady = (c: Capture) => !c.working && isFiled(c);
 
@@ -101,12 +104,17 @@ export default function ReviewView({ captures, types, collections }: { captures:
   }, [flush]);
 
   // ── Keeping up: more can arrive, and Claude files what's here ──
+  /** Retries being asked for, and how many times that began or ended: a list fetched meanwhile still says they failed. */
+  const asking = useRef(0);
+  const asked = useRef(0);
   const refresh = useCallback(async () => {
+    const round = asked.current;
     const before = new Map(edits.current);
     const saving = new Set([...pending.current.keys(), ...inFlight.current.keys()]);
     const res = await fetch('/api/captures').catch(() => null);
     if (!res?.ok) return;
     const { captures: fresh } = (await res.json()) as { captures: Capture[] };
+    if (asking.current || round !== asked.current) return;
     setItems((list) =>
       fresh
         .filter((c) => !gone.current.has(c.id))
@@ -137,14 +145,60 @@ export default function ReviewView({ captures, types, collections }: { captures:
     const t = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       for (const c of itemsRef.current) {
-        if (!c.working || nudged.current.has(c.id) || Date.now() - Date.parse(c.capturedAt) < STALLED_MS) continue;
-        nudged.current.add(c.id);
+        const since = c.workingSince ?? c.capturedAt;
+        if (!c.working || nudged.current.has(c.id + since) || Date.now() - Date.parse(since) < STALLED_MS) continue;
+        nudged.current.add(c.id + since);
         fetch(`/api/captures/${c.id}`, { method: 'POST' }).catch(() => {});
       }
       refresh();
     }, LOOK_AGAIN_MS);
     return () => window.clearInterval(t);
   }, [working, refresh]);
+
+  // ── Trying again ──
+  /** Being filed again; once they're all done, a toast says how it went. */
+  const retrying = useRef(new Set<string>());
+  const retry = useCallback(
+    async (ids: string[]) => {
+      const go = ids.filter((id) => itemsRef.current.some((c) => c.id === id && isFailed(c)));
+      if (!go.length) return;
+      const mark = (working: boolean) =>
+        setItems((list) => list.map((c) => (go.includes(c.id) ? { ...c, working, workingSince: working ? new Date().toISOString() : null } : c)));
+      asking.current++;
+      asked.current++;
+      mark(true);
+      let started = false;
+      try {
+        // What was edited goes first, so filing knows to leave it alone.
+        await Promise.all(go.map((id) => flush(id)));
+        if (go.some((id) => pending.current.has(id))) return;
+        const res = await fetch('/api/captures/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: go }) });
+        if (!res.ok) throw new Error();
+        started = true;
+        ((await res.json()).started as string[]).forEach((id) => retrying.current.add(id));
+      } catch {
+        toast.error('Couldn’t try again');
+      } finally {
+        asking.current--;
+        asked.current++;
+        if (!started) mark(false);
+        refresh();
+      }
+    },
+    [flush, refresh],
+  );
+
+  useEffect(() => {
+    if (!retrying.current.size || asking.current) return;
+    const mine = items.filter((c) => retrying.current.has(c.id));
+    if (mine.some((c) => c.working)) return;
+    retrying.current.clear();
+    const failed = mine.filter(isFailed);
+    const filed = mine.filter(isFiled);
+    const why = sharedReason(failed);
+    if (failed.length) toast.error(failed.length === 1 ? whyFailed(why!) : `Claude couldn’t file ${failed.length} items${why ? `: ${FILING_FAILURES[why]}` : ''}`);
+    else if (filed.length) toast.success(filed.length === 1 ? `Filed “${filed[0].title}”` : `Filed ${filed.length} items`);
+  }, [items]);
 
   // ── Adding and removing ──
   const add = useCallback(
@@ -306,6 +360,8 @@ export default function ReviewView({ captures, types, collections }: { captures:
   }, [addAll, addOne, removeOne]);
 
   const unfiled = items.filter(isUnfiled).length;
+  const failed = items.filter(isFailed);
+  const failedWhy = sharedReason(failed);
 
   return (
     <AppShell
@@ -323,9 +379,21 @@ export default function ReviewView({ captures, types, collections }: { captures:
                 type="button"
                 onClick={nextUnfiled}
                 title="Open the next one without a Type"
-                className="whitespace-nowrap tabular-nums text-muted transition-colors duration-150 ease-out hover:text-ink"
+                // A phone has room for one of the two, and trying again is the one that may settle them all.
+                className={`${failed.length ? 'hidden sm:block' : ''} whitespace-nowrap tabular-nums text-muted transition-colors duration-150 ease-out hover:text-ink`}
               >
                 {unfiled} {unfiled === 1 ? 'needs' : 'need'} a Type
+              </button>
+            )}
+            {failed.length > 0 && (
+              <button
+                type="button"
+                onClick={() => retry(failed.map((c) => c.id))}
+                title={`Claude couldn’t file ${failed.length}${failedWhy ? `: ${FILING_FAILURES[failedWhy]}` : ''}`}
+                className="flex items-center gap-1.5 whitespace-nowrap tabular-nums text-muted transition-colors duration-150 ease-out hover:text-ink"
+              >
+                <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-red-500" />
+                {failed.length === 1 ? 'Try again' : `Try ${failed.length} again`}
               </button>
             )}
             <button
@@ -375,6 +443,7 @@ export default function ReviewView({ captures, types, collections }: { captures:
                       adding={adding.has(c.id)}
                       onEdit={(change) => edit(c.id, change)}
                       onCollectionCreated={(n) => setExtra((l) => [...l, n])}
+                      onRetry={() => retry([c.id])}
                       onClose={() => setPick({ id: c.id, open: false, reveal: false })}
                     />
                   </motion.div>

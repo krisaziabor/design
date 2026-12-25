@@ -5,6 +5,19 @@ export type CaptureKind = 'page' | 'section' | 'picture' | 'video';
 export const CAPTURE_KINDS: CaptureKind[] = ['page', 'section', 'picture', 'video'];
 export const CAPTURE_LABEL: Record<CaptureKind, string> = { page: 'Page', section: 'Part of a page', picture: 'Picture', video: 'Video' };
 
+/**
+ * Why Claude couldn't file something, in words that follow "Claude couldn’t file it: ".
+ * Only the kind is stored; what the API said stays in the server log.
+ */
+export const FILING_FAILURES = {
+  credit: 'the API account is out of credit',
+  limit: 'the API account reached its spending limit',
+  busy: 'it was busy or couldn’t be reached',
+  declined: 'it declined this one',
+  other: 'something went wrong',
+} as const;
+export type FilingFailure = keyof typeof FILING_FAILURES;
+
 /** Something saved with the Chrome extension, waiting in Review. Not in the library until it's added. */
 export type Capture = {
   id: string;
@@ -25,6 +38,10 @@ export type Capture = {
   missed: boolean;
   /** Still being copied and filed. */
   working: boolean;
+  /** When the copying or filing under way began. */
+  workingSince: string | null;
+  /** Why Claude couldn't file it, the last time it tried. */
+  failed: FilingFailure | null;
   capturedAt: string;
   filing: { section: 'library' | 'resources'; typeId: string | null; resourceGroup: string | null; collectionIds: string[] };
   /** Why Claude filed it this way. */
@@ -39,6 +56,12 @@ export type CaptureEdit = Partial<Pick<Capture, 'title' | 'filing' | 'note'>>;
 
 /** Has a Type (or a Resources group), so it can be added. */
 export const isFiled = (c: Capture) => Boolean(c.filing.section === 'library' ? c.filing.typeId : c.filing.resourceGroup);
+
+/** Claude couldn't file it and it hasn't been filed by hand since, so it can be tried again. */
+export const isFailed = (c: Capture) => !c.working && c.failed !== null && !isFiled(c);
+
+/** "Claude couldn’t file it: the API account is out of credit" */
+export const whyFailed = (failed: FilingFailure) => `Claude couldn’t file it: ${FILING_FAILURES[failed]}`;
 
 export type CaptureCount = { count: number; latest: string | null };
 
