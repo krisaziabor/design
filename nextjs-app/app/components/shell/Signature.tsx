@@ -13,7 +13,19 @@ const STROKES = [
  * Writes itself once when `write` is set, and again each time it's pointed at. Otherwise,
  * and with reduced motion, it is simply there.
  */
-export function Signature({ write, wait = 0, className = '' }: { write: boolean; /** Holds the first writing back, in ms. */ wait?: number; className?: string }) {
+export function Signature({
+  write,
+  wait = 0,
+  weight = 2.8,
+  className = '',
+}: {
+  write: boolean;
+  /** Holds the first writing back, in ms. */
+  wait?: number;
+  /** How thick the pen is, out of a drawing 236 wide. Drawn small, it needs a heavier one. */
+  weight?: number;
+  className?: string;
+}) {
   const [run, setRun] = useState(0);
   const svg = useRef<SVGSVGElement>(null);
   const writing = write || run > 0;
@@ -32,7 +44,7 @@ export function Signature({ write, wait = 0, className = '' }: { write: boolean;
         aria-label="Kris Aziabor"
         fill="none"
         stroke="currentColor"
-        strokeWidth={2.8}
+        strokeWidth={weight}
         strokeLinecap="round"
         strokeLinejoin="round"
         className="block h-auto w-full"

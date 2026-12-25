@@ -29,7 +29,8 @@ export async function GET(req: NextRequest) {
 /**
  * POST from the Chrome extension → puts something in the review queue. multipart/form-data:
  *  payload: JSON { id, kind, url, title, siteName?, description?, mediaUrl?, posterUrl?, linked?, original?, blobUrl? }
- *  picture: the picture itself (`original`), or what it looked like on screen (a big one comes as blobUrl)
+ *  picture: the picture itself (`original`), or what it looked like on screen (a big one comes as blobUrl).
+ *           Not for a link: its preview image (`mediaUrl`) is copied afterwards.
  * Answers as soon as it's safe in the queue; copying the original and filing it carry on
  * afterwards. The extension makes the id, so sending the same thing again changes nothing.
  */
@@ -64,10 +65,10 @@ export async function POST(req: NextRequest) {
   try {
     const blobUrl = str(p.blobUrl, 2048);
     const picture = (await fileToMedia(form.get('picture') as File | null)) ?? (blobUrl ? await readBlob(blobUrl) : null);
-    if (!picture) return bad('The picture didn’t arrive');
-    if (!IMAGE_ASSET_TYPES.has(picture.contentType)) return bad(`Unsupported file type (${picture.contentType})`, 415, 'refused');
+    if (!picture && p.kind !== 'link') return bad('The picture didn’t arrive');
+    if (picture && !IMAGE_ASSET_TYPES.has(picture.contentType)) return bad(`Unsupported file type (${picture.contentType})`, 415, 'refused');
 
-    const image = await uploadAsset('image', { ...picture, filename: `capture.${picture.contentType.split('/')[1].replace('svg+xml', 'svg')}` });
+    const image = picture ? await uploadAsset('image', { ...picture, filename: `capture.${picture.contentType.split('/')[1].replace('svg+xml', 'svg')}` }) : undefined;
     const siteName = str(p.siteName, 200);
     const now = new Date().toISOString();
     const doc: CaptureDoc = {

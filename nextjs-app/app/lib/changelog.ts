@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-25',
+    title: 'Shuffle the library',
+    changes: [
+      'The shuffle button at the top of the library (or s) puts everything in random order, with the pictures gliding to new places. The same button, now an undo arrow, puts it all back.',
+      '⇧S shuffles again. Filters, the arrow keys and stepping through opened items all follow the shuffled order, and a reload keeps it.',
+      'The Chrome extension can now save just a page’s link. Link only (or l) skips the screenshot and uses the site’s own preview image. This needs the new version of the extension, from Review.',
+      'The sidebar is now signed: the signature from the sign-in page writes itself as the sidebar opens, and again when pointed at.',
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'When Claude can’t file something',
     changes: [
       'When Claude can’t file something saved from Chrome, Review says so and why: out of credit, busy, or declined, for example. Try again in the item’s card has Claude file it once more, and the button with a red dot at the top tries everything that failed.',

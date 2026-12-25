@@ -95,16 +95,17 @@ async function deliver(item) {
   try {
     const form = new FormData();
     const payload = { ...item.payload, id: item.id };
+    // A link has none: the library copies the page's preview image itself.
     let picture = item.picture;
-    if (picture.size > DIRECT_LIMIT && picture.type === 'image/png') {
+    if (picture?.size > DIRECT_LIMIT && picture.type === 'image/png') {
       const smaller = await repack(picture);
       if (smaller.size < picture.size) picture = smaller;
     }
-    if (picture.size > DIRECT_LIMIT) {
+    if (picture?.size > DIRECT_LIMIT) {
       const up = await uploadLarge(picture);
       if (up.status === 401) return { state: 'signin' };
       payload.blobUrl = up.url;
-    } else form.set('picture', new File([picture], 'capture', { type: picture.type }));
+    } else if (picture) form.set('picture', new File([picture], 'capture', { type: picture.type }));
     form.set('payload', JSON.stringify(payload));
 
     const res = await fetch(`${LIBRARY}/api/captures`, { method: 'POST', credentials: 'include', body: form });
@@ -187,9 +188,9 @@ const handlers = {
 
   async save({ shot, payload, original }) {
     if (!looksPublic(payload.url)) return { state: 'refused', message: 'This page isn’t on the open web, so nothing from it was saved' };
-    const picture = original ? await (await fetch(original)).blob() : await shots.get(shot);
+    const picture = original ? await (await fetch(original)).blob() : ((await shots.get(shot)) ?? null);
     shots.delete(shot);
-    if (!picture) return { state: 'failed' };
+    if (!picture && payload.kind !== 'link') return { state: 'failed' };
     const id = crypto.randomUUID();
     await keep({ id, at: Date.now(), picture, payload: { ...payload, original: Boolean(original) } });
     return (await flush())[id] ?? { state: 'waiting' };

@@ -38,6 +38,7 @@ function LibraryTile({
   caption,
   aspect,
   displayWidth,
+  settled,
   onOpen,
   onTogglePin,
   onHover,
@@ -58,6 +59,8 @@ function LibraryTile({
   aspect?: number;
   /** How wide the tile is drawn, in CSS pixels; picks the image size. */
   displayWidth?: number;
+  /** Already on the wall (it's being shuffled): no entrance. */
+  settled?: boolean;
   onOpen: (id: string) => void;
   onTogglePin: (id: string) => void;
   onHover: (id: string | null) => void;
@@ -69,7 +72,7 @@ function LibraryTile({
   const imgRef = useCallback((el: HTMLImageElement | null) => {
     if (el?.complete && el.naturalWidth > 0) setLoaded(true);
   }, []);
-  const animate = index < ANIMATED_TILES;
+  const animate = index < ANIMATED_TILES && !settled;
   const isSvg = item.fileType === 'svg';
   const ring = selected
     ? 'inset 0 0 0 2px rgba(63,63,63,0.7)'

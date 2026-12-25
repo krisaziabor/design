@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { toggleTheme, useTheme } from '@/app/lib/theme';
+import { Signature } from './Signature';
 import { ResearchDot } from '@/app/components/research/ResearchDock';
 import { useReviewCount } from '@/app/components/review/store';
 
@@ -89,7 +90,8 @@ export default function AppSidebar({
             </nav>
 
             <div className="flex shrink-0 items-center justify-between border-t border-hairline px-5 py-4 text-muted">
-              <span className="font-content italic">Atteh Kojo</span>
+              {/* Signs itself as the sidebar opens, and again when pointed at. */}
+              <Signature write weight={5} className="w-[52px]" />
               <span className="flex-1" />
               <button
                 type="button"

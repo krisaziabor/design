@@ -46,6 +46,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ['v', 'Cycle layout'],
       ['1 2 3', 'One, two or three columns'],
       ['0', 'Columns fit the window'],
+      ['s', 'Shuffle / back to the usual order'],
+      ['⇧ s', 'Shuffle again'],
       ['⇧D', 'Dark or light mode'],
       ['i', 'Leave an idea'],
       ['t', 'Cycle titles'],

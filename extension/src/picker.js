@@ -1,11 +1,11 @@
 import css from './picker.css';
 import { looksPublic } from '../../nextjs-app/app/lib/public-host.ts';
-import { describe, levelsAt } from './targets.js';
+import { describe, levelsAt, LINK } from './targets.js';
 
 /**
  * The picker, drawn over the page you're on. Point at something and it's outlined; the bar
  * lists every level from the whole page in. Click (or ↵) saves the outlined one to the
- * library's review queue. ↑ ↓ step out and in, Esc finishes. The page never sees the
+ * library's review queue. ↑ ↓ step out and in, L saves only the page's link, Esc finishes. The page never sees the
  * clicks or keys it uses, and nothing is left behind when it closes.
  */
 
@@ -36,6 +36,16 @@ function createPicker() {
     { className: 'bar', role: 'toolbar', ariaLabel: 'Save to Library' },
     levelsEl,
     h('span', { className: 'rule' }),
+    h('button', {
+      className: 'quiet',
+      type: 'button',
+      textContent: 'Link only',
+      title: 'Save the link, with the site’s own preview image  l',
+      // Nothing on the page is being saved, so nothing on it is outlined.
+      onpointerenter: () => (mark.style.opacity = '0'),
+      onpointerleave: () => picking && place(false),
+      onclick: () => save(LINK),
+    }),
     h('button', { className: 'quiet', type: 'button', textContent: 'Done', title: 'Stop picking  esc', onclick: () => stop() }),
   );
   const dock = h('div', { className: 'dock' });
@@ -195,7 +205,7 @@ function createPicker() {
     const info = describe(level);
     const from = { x: scrollX, y: scrollY };
     let shot = null;
-    try {
+    if (level.kind !== 'link') try {
       const rect = level.el ? await reveal(level.el) : null;
       host.classList.add('away');
       await frames(2);
@@ -207,17 +217,17 @@ function createPicker() {
     if (scrollX !== from.x || scrollY !== from.y) scrollTo({ left: from.x, top: from.y, behavior: 'instant' });
     busy = false;
     // The whole page is one thing; a picture is often one of several.
-    if (level.kind === 'page') stop(true);
+    if (level.kind === 'page' || level.kind === 'link') stop(true);
     else place(false);
-    if (!shot?.id) return say('failed', ['Couldn’t take the picture. Reload the page and try again']);
+    if (!shot?.id && level.kind !== 'link') return say('failed', ['Couldn’t take the picture. Reload the page and try again']);
 
     say('working', ['Saving…']);
     try {
-      const r = await ask({ type: 'save', shot: shot.id, payload: info, original: await copyOf(level) });
+      const r = await ask({ type: 'save', shot: shot?.id, payload: info, original: await copyOf(level) });
       const review = { label: 'Review', run: () => ask({ type: 'open', path: '/review' }) };
-      if (r.state === 'saved') say('done', titled('Saved ', info.title, ' to review'), review);
-      else if (r.state === 'signin') say('partial', ['Kept here until you sign in to your library'], { label: 'Sign in', run: () => ask({ type: 'open', path: '/signin?next=/review' }) });
-      else if (r.state === 'waiting') say('partial', ['Couldn’t reach your library. It’s kept here and will send next time']);
+      if (r.state === 'saved') say('done', titled(level.kind === 'link' ? 'Saved the link to ' : 'Saved ', info.title, ' to review'), review);
+      else if (r.state === 'signin') say('partial', ['Signed out of the library. It’s kept here and sends after signing in'], { label: 'Sign in', run: () => ask({ type: 'open', path: '/signin?next=/review' }) });
+      else if (r.state === 'waiting') say('partial', ['Couldn’t reach the library. It’s kept here and will send next time']);
       else say('failed', [r.message ?? 'Couldn’t save that']);
     } catch {
       say('failed', ['Couldn’t save that. Reload the page and try again']);
@@ -255,6 +265,7 @@ function createPicker() {
       Enter: () => save(),
       ArrowUp: () => select(at - 1),
       ArrowDown: () => select(at + 1),
+      l: () => save(LINK),
     }[e.key];
     if (!act) return;
     swallow(e);

@@ -1,7 +1,7 @@
 'use client';
 
 import { toggleTheme } from '@/app/lib/theme';
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -26,11 +26,14 @@ import { useSavedSearches } from '@/app/lib/use-saved-searches';
 import { sameSearch, type SavedSearch } from '@/app/lib/saved-searches';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import { stackBySource, type Stacked } from '@/app/lib/source-group';
+import { newSeed, readSeed, shuffleStacked } from '@/app/lib/shuffle';
+import { lift, settle, warm, type Before } from '@/app/lib/shuffle-motion';
 import { saveStackOrder } from '@/app/lib/arrange-stack';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import LibrarySidebar from './LibrarySidebar';
 import { SidebarIcon } from '@/app/components/shell/AppSidebar';
-import LibraryTile, { CAPTION_PX } from './LibraryTile';
+import LibraryTile, { CAPTION_PX, tileSrcSet } from './LibraryTile';
+import ShuffleButton from './ShuffleButton';
 import MasonryGrid from './MasonryGrid';
 import LibraryList, { hostOf } from './LibraryList';
 import RecentReel from './RecentReel';
@@ -103,6 +106,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   const filters = useMemo(() => readFilters(new URLSearchParams(searchParams.toString())), [searchParams]);
   const previewId = searchParams.get('preview');
+  /** Set while the library is shuffled. */
+  const seed = readSeed(searchParams.get('shuffle'));
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   // A link like /?q=color:%23ff5a1f fills the search once; the box owns it from then on.
@@ -167,11 +172,11 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     [setParams],
   );
   const closePreview = useCallback(() => setParams({ preview: null }), [setParams]);
-  /** The full page keeps the filters, so its prev/next walks the same list. */
+  /** The full page keeps the filters and any shuffle, so its prev/next walks the same list. */
   const fullPageHref = useCallback(
     (id: string) => {
       const params = new URLSearchParams();
-      for (const k of ['type', 'collection', 'kind']) {
+      for (const k of ['type', 'collection', 'kind', 'shuffle']) {
         const v = searchParams.get(k);
         if (v) params.set(k, v);
       }
@@ -235,7 +240,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     return counts;
   }, [baseItems]);
 
-  const { visibleItems, sections, candidates, plainIds, terms } = useMemo(() => {
+  const { visibleItems, sections, candidates, plainIds, terms, byColor } = useMemo(() => {
     const { terms, filters: searchFilters } = parseSearch(deferredQuery);
     const match = (it: LibraryItem, f: SearchFilter) => {
       switch (f.key) {
@@ -289,7 +294,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     // Searching for words: group results by where the words were found, and add what
     // Claude found when it was asked about this same search.
     const smartPicks = smart && smart.query === deferredQuery.trim() && smart.picks ? smart.picks : [];
-    if (!terms.length && !smartPicks.length) return { visibleItems: list, sections: null, candidates, plainIds, terms };
+    if (!terms.length && !smartPicks.length) return { visibleItems: list, sections: null, candidates, plainIds, terms, byColor: hexes.length > 0 };
     const groups = new Map<MatchSection, { items: LibraryItem[]; why: Map<string, string> }>();
     for (const it of list) {
       const { section, why } = matchReason(searchIndex.get(it.id)!, terms);
@@ -314,7 +319,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         why: new Map(picked.map((p) => [p.id, p.reason])),
       });
     }
-    return { visibleItems: sections.flatMap((s) => s.items), sections, candidates, plainIds, terms };
+    return { visibleItems: sections.flatMap((s) => s.items), sections, candidates, plainIds, terms, byColor: hexes.length > 0 };
   }, [baseItems, deferredQuery, filters, searchIndex, pinnedIds, collectionById, typeById, smart, byId]);
 
   // ── Smart search ─────────────────────────────────────────
@@ -437,7 +442,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
   // Items from the same exact source (a post's four images) show as one stack, led by
   // the first one saved. Each search heading stacks its own items.
-  const stacked = useMemo(() => {
+  const inOrder = useMemo(() => {
     const parts: Stacked[] = sections ? sections.map((sec) => stackBySource(sec.items)) : [stackBySource(visibleItems)];
     const stacks = new Map<string, LibraryItem[]>();
     const leadOf = new Map<string, string>();
@@ -447,6 +452,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     }
     return { parts, leads: parts.flatMap((x) => x.leads), expanded: parts.flatMap((x) => x.expanded), stacks, leadOf };
   }, [sections, visibleItems]);
+  // Search results keep the order that explains them, and the reel is always the newest.
+  const canShuffle = !sections && !byColor && settings.layout !== 'reel' && inOrder.leads.length > 1;
+  const stacked = useMemo(() => (seed && canShuffle ? { ...inOrder, ...shuffleStacked(inOrder, seed) } : inOrder), [inOrder, seed, canShuffle]);
   // Every stack in full (a filter can hide some of one), so arranging keeps hidden members in place.
   const allStacks = useMemo(
     () => stackBySource(data.items.filter((it) => !deletedIds.has(it.id)).map((it) => (arranged.has(it.id) ? { ...it, stackOrder: arranged.get(it.id)! } : it))),
@@ -485,6 +493,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     },
     [stacked, arrangeStack],
   );
+
+  const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
 
   /** Every item, each stack's members together: the order the detail view walks. */
   const walkItems = stacked.expanded;
@@ -546,6 +556,57 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     },
     [cursorId, navItems, previewId, setParams, walkItems, leadIdOf],
   );
+
+  // ── Shuffling ────────────────────────────────────────────
+  const ghosts = useRef<HTMLDivElement>(null);
+  const lifted = useRef<Before | null>(null);
+  /** The view that has been rearranged: its tiles glide into place, so they don't also fade in as new. */
+  const rearranged = useRef<string | null>(null);
+  const nextShuffle = useRef<{ seed: string | null; from: string | null; ready: Promise<unknown> } | null>(null);
+  const shuffling = useRef(false);
+
+  /** Picks the next order and loads what it opens on. Pointing at the button is enough to start. */
+  const prepareShuffle = useCallback(
+    (to: string | null) => {
+      const now = nextShuffle.current;
+      if (now && now.from === seed && (now.seed === null) === (to === null)) return now;
+      const { leads } = to ? shuffleStacked(inOrder, to) : inOrder;
+      const scroller = document.getElementById('library-scroll');
+      const onScreen = [...(scroller?.querySelectorAll('[data-item-id]') ?? [])].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > 0 && r.top < window.innerHeight;
+      });
+      const width = onScreen[0]?.getBoundingClientRect().width ?? 320;
+      const first = leads.slice(0, Math.min(60, Math.ceil(onScreen.length * 1.3)));
+      nextShuffle.current = { seed: to, from: seed, ready: warm(first, width, settings.layout === 'list' ? () => undefined : tileSrcSet) };
+      return nextShuffle.current;
+    },
+    [inOrder, seed, settings.layout],
+  );
+
+  const rearrange = useCallback(
+    async (to: string | null) => {
+      const scroller = document.getElementById('library-scroll');
+      if (!canShuffle || !scroller || shuffling.current) return;
+      shuffling.current = true;
+      const next = prepareShuffle(to);
+      await next.ready;
+      nextShuffle.current = null;
+      shuffling.current = false;
+      rearranged.current = filterKey;
+      lifted.current = lift(scroller);
+      setCursorId(null);
+      setParams({ shuffle: next.seed });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [canShuffle, prepareShuffle, setParams, filterKey],
+  );
+  useLayoutEffect(() => {
+    const before = lifted.current;
+    const scroller = document.getElementById('library-scroll');
+    lifted.current = null;
+    if (before && scroller && ghosts.current) settle(before, scroller, ghosts.current);
+  }, [seed]);
 
   const onHover = useCallback((id: string | null) => {
     setHoverId(id);
@@ -677,6 +738,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       case '.':
         if (!DEV) return;
         setSettings({ dials: !settings.dials });
+        break;
+      case 's':
+        // Behind an open item there's nothing to see move.
+        if (previewId) return;
+        rearrange(seed ? null : newSeed());
+        break;
+      case 'S':
+        if (previewId) return;
+        rearrange(newSeed());
         break;
       case '?':
         setHelpOpen(true);
@@ -816,6 +886,10 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         run: () => setSettings({ columns: n }),
       }),
     );
+    if (canShuffle && !previewId) {
+      out.push({ id: 'shuffle', group: 'View', label: seed ? 'Shuffle again' : 'Shuffle the library', keywords: 'random order mix surprise', hint: seed ? '⇧s' : 's', run: () => rearrange(newSeed()) });
+      if (seed) out.push({ id: 'unshuffle', group: 'View', label: 'Back to the usual order', keywords: 'shuffle revert reset undo normal sort', hint: 's', run: () => rearrange(null) });
+    }
     TITLE_MODES.forEach((m) =>
       out.push({ id: `titles-${m}`, group: 'View', label: `Titles: ${LABELS.titles[m]}`, keywords: 'names hover tooltip captions', checked: settings.titles === m, run: () => setSettings({ titles: m }) }),
     );
@@ -899,6 +973,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     paletteOpen,
     pinnedIds,
     previewId,
+    canShuffle,
+    rearrange,
+    seed,
     selectKind,
     settings,
     targetItem,
@@ -920,7 +997,6 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     />
   ) : null;
 
-  const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
   const showCaption = settings.titles === 'below';
   // Why a search result is here (a note's words, Claude's reason): shown on hover, not under the tile.
   const whyById = useMemo(() => {
@@ -976,6 +1052,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       caption={showCaption}
       aspect={aspect}
       displayWidth={displayWidth}
+      settled={rearranged.current === filterKey}
       onOpen={openPreview}
       onTogglePin={togglePin}
       onHover={onHover}
@@ -1122,6 +1199,13 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
+            {canShuffle && (
+              <ShuffleButton
+                shuffled={Boolean(seed)}
+                onPrepare={() => prepareShuffle(seed ? null : newSeed())}
+                onClick={() => rearrange(seed ? null : newSeed())}
+              />
+            )}
             {toReview > 0 && (
               <Link
                 href="/review"
@@ -1216,6 +1300,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             </div>
           </LayoutGroup>
         </div>
+
+        {/* Old pictures on their way out while the library is shuffled */}
+        <div ref={ghosts} aria-hidden inert className="pointer-events-none fixed inset-0 z-10 list-none overflow-hidden" />
 
         {/* Items */}
         <div className="px-4 md:px-6 pt-2 pb-16">

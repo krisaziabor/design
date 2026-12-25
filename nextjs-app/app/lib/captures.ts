@@ -39,10 +39,10 @@ export type CaptureDoc = {
   description?: string;
   siteName?: string;
   creator?: Creator;
-  /** What it looked like: the screenshot, the picture, or a frame of the video. */
+  /** What it looked like: the screenshot, the picture, or a frame of the video. A link gets its page's preview image, if it has one. */
   image?: AssetField;
   file?: AssetField;
-  /** Where the original picture or video lives. */
+  /** Where the original picture or video, or a link's preview image, lives. */
   mediaUrl?: string;
   /** A video's cover image, to find it again in a post with several. */
   posterUrl?: string;
@@ -186,6 +186,18 @@ export async function finishCapture(id: string) {
       } else set.missed = true;
     }
 
+    if (doc.kind === 'link' && !doc.image) {
+      // What the page told the browser first: from here, a site can answer with its sign-in page.
+      const offered = source === 'web' ? [doc.mediaUrl, meta?.imageUrl] : [meta?.imageUrl, doc.mediaUrl];
+      for (const address of new Set(offered.flatMap((u) => (u ? [u, imageFallback(u)] : [])))) {
+        const got = address ? await fetchMedia(address, 'image', MAX_REMOTE_IMAGE) : null;
+        if (!got || !IMAGE_ASSET_TYPES.has(got.contentType)) continue;
+        set.image = await uploadAsset('image', { ...got, filename: `capture.${EXT_BY_TYPE[got.contentType]}` });
+        break;
+      }
+      if (!set.image) set.missed = true;
+    }
+
     if (doc.kind === 'video' && !doc.file) {
       const inPost = videoIn(meta, doc.posterUrl);
       const address = inPost?.videoUrl ?? doc.mediaUrl ?? null;
@@ -321,6 +333,7 @@ async function suggest(d: CaptureDoc, meta: IngestMetadata | null): Promise<Part
         section: 'image (cropped from a screenshot of the page: file what it shows)',
         picture: 'image picked from the page',
         video: 'video picked from the page',
+        link: 'link (the image is the preview the site gives for sharing, not the page itself)',
       }[d.kind],
       image: got ? { mediaType: 'image/jpeg', data: got.buffer.toString('base64') } : null,
     },
@@ -365,8 +378,8 @@ export async function addCaptures(ids: string[]): Promise<AddResult> {
 
     const id = d._id.slice('capture.'.length);
     const extOf = (f?: AssetField) => refOf(f)?.split('-').pop() ?? null;
-    const isYouTube = d.kind === 'video' && !d.file && classify(new URL(d.url)) === 'youtube';
-    const fileType = d.file ? extOf(d.file)! : isYouTube ? 'youtube' : d.kind === 'page' || d.kind === 'video' || !d.image ? 'url' : extOf(d.image)!;
+    const isYouTube = (d.kind === 'video' || d.kind === 'link') && !d.file && classify(new URL(d.url)) === 'youtube';
+    const fileType = d.file ? extOf(d.file)! : isYouTube ? 'youtube' : d.kind === 'page' || d.kind === 'video' || d.kind === 'link' || !d.image ? 'url' : extOf(d.image)!;
     await writeClient
       .transaction()
       .createIfNotExists(

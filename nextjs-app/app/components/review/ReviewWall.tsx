@@ -82,7 +82,8 @@ export default function ReviewWall({
     for (const c of items) {
       let col = 0;
       for (let i = 1; i < columns; i++) if (bottoms[i] < bottoms[col] - 1) col = i;
-      const aspect = c.width && c.height ? c.width / c.height : 4 / 3;
+      // A link with no picture yet takes the shape preview images usually have.
+      const aspect = c.width && c.height ? c.width / c.height : c.kind === 'link' ? 1200 / 630 : 4 / 3;
       const h = Math.min(tileWidth / Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, aspect)), Math.max(320, (viewHeight - TOP) * 0.8));
       map.set(c.id, { x: col * (tileWidth + GAP), y: bottoms[col], w: tileWidth, h });
       bottoms[col] += h + GAP;
@@ -363,6 +364,7 @@ function Tile({
         boxShadow: picked ? '0 0 0 2px rgb(var(--bg)), 0 0 0 3.5px rgb(var(--ink) / 0.7)' : '0 0 0 0 rgb(var(--bg)), 0 0 0 0 rgb(var(--ink) / 0)',
       }}
     >
+      {!c.image && <span className="absolute inset-0 grid place-items-center px-4 text-muted"><span className="max-w-full truncate">{c.host}</span></span>}
       {c.image && (
         // Small pictures stay their own size rather than being blown up.
         // eslint-disable-next-line @next/next/no-img-element

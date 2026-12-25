@@ -1,9 +1,9 @@
 import type { Creator } from './creator';
 
-/** What was pointed at: the whole page, part of it, one picture, or one video. */
-export type CaptureKind = 'page' | 'section' | 'picture' | 'video';
-export const CAPTURE_KINDS: CaptureKind[] = ['page', 'section', 'picture', 'video'];
-export const CAPTURE_LABEL: Record<CaptureKind, string> = { page: 'Page', section: 'Part of a page', picture: 'Picture', video: 'Video' };
+/** What was saved: the whole page, part of it, one picture, one video, or only the page's link. */
+export type CaptureKind = 'page' | 'section' | 'picture' | 'video' | 'link';
+export const CAPTURE_KINDS: CaptureKind[] = ['page', 'section', 'picture', 'video', 'link'];
+export const CAPTURE_LABEL: Record<CaptureKind, string> = { page: 'Page', section: 'Part of a page', picture: 'Picture', video: 'Video', link: 'Link' };
 
 /**
  * Why Claude couldn't file something, in words that follow "Claude couldn’t file it: ".
@@ -28,7 +28,7 @@ export type Capture = {
   title: string;
   description: string | null;
   creator: Creator | null;
-  /** /media URL of the picture, the screenshot, or the video's cover, at its own size. */
+  /** /media URL of the picture, the screenshot, the video's cover, or a link's preview image, at its own size. */
   image: string | null;
   width: number | null;
   height: number | null;

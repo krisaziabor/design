@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { OPENING } from './opening';
-import { Signature } from './Signature';
+import { Signature } from '@/app/components/shell/Signature';
 
 /** The page around the form: the wall, the welcome line and the signature. Also drawn by /signin/arrange, so the two can't differ. */
 export function SigninFrame({ wall, opening, write, children }: { wall: ReactNode; opening: boolean; write: boolean; children: ReactNode }) {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Library",
-  "version": "1.0.0",
-  "description": "Point at a picture, a video, part of a page or the whole page, and save it to your library to review.",
+  "version": "1.1.0",
+  "description": "Save a picture, a video, part of a page, the whole page or just its link, to review in the library.",
   "minimum_chrome_version": "120",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": ["__LIBRARY__/*"],

@@ -5,6 +5,7 @@ import ElementPage from '@/app/components/element/ElementPage';
 import { getLibraryData, getResourceItems } from '@/app/lib/library';
 import { KIND_LABELS, type ItemKind } from '@/app/lib/library-types';
 import { relatedFor } from '@/app/lib/related';
+import { readSeed, shuffleStacked } from '@/app/lib/shuffle';
 import { stackBySource } from '@/app/lib/source-group';
 
 export const revalidate = 60;
@@ -52,11 +53,16 @@ export default async function Page({ params, searchParams }: Props) {
           (!kind || it.kind === kind),
       );
   // Items from one source sit together, so prev / next steps through a post's images in order.
-  const filtered = stackBySource(list).expanded;
+  const seed = isResource ? null : readSeed(one(sp.shuffle));
+  const inOrder = (items: typeof list) => {
+    const s = stackBySource(items);
+    return seed ? shuffleStacked(s, seed).expanded : s.expanded;
+  };
+  const filtered = inOrder(list);
   let index = filtered.findIndex((it) => it.id === item.id);
   // Arrived with filters that don't include this item: walk the whole library instead.
-  const whole = index >= 0 ? null : stackBySource(isResource ? resources : library.items);
-  const walk = whole ? whole.expanded : filtered;
+  const whole = index >= 0 ? null : inOrder(isResource ? resources : library.items);
+  const walk = whole ?? filtered;
   if (index < 0) index = walk.findIndex((it) => it.id === item.id);
   const all = stackBySource(isResource ? resources : library.items);
   const stack = all.stacks.get(all.leadOf.get(item.id) ?? item.id) ?? null;
@@ -74,6 +80,7 @@ export default async function Page({ params, searchParams }: Props) {
     if (collectionSlug) query.set('collection', collectionSlug);
     if (kind) query.set('kind', kind);
   }
+  if (seed) query.set('shuffle', seed);
 
   return (
     <ElementPage

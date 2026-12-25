@@ -111,6 +111,8 @@ function leafAt(x, y, host) {
 }
 
 const PAGE = { kind: 'page', name: 'Whole page', el: null };
+/** Only the page's address, shown with the preview image the site gives for sharing. Nothing on screen is saved. */
+export const LINK = { kind: 'link', name: 'Link only', el: null };
 
 /** Every level at a point, from the whole page in to the innermost. */
 export function levelsAt(x, y, host) {
@@ -155,7 +157,7 @@ function cleanUrl(raw) {
 function sourceOf(level) {
   if (level.page) return level.page;
   const here = cleanUrl(location.href);
-  if (level.kind === 'page' || level.kind === 'section') return here;
+  if (level.kind === 'page' || level.kind === 'section' || level.kind === 'link') return here;
   if (/(^|\.)(x|twitter)\.com$/.test(location.hostname)) {
     const post = level.el.closest('article')?.querySelector('a[href*="/status/"]:has(time)');
     if (post) return cleanUrl(post.href);
@@ -185,6 +187,8 @@ export function describe(level) {
   try {
     stale = Boolean(ogUrl) && new URL(ogUrl, location.href).pathname !== location.pathname;
   } catch {}
+  const preview = level.kind === 'link' && !stale ? meta('og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src') : null;
+  const mediaUrl = level.mediaUrl ?? (preview && abs(preview));
   const alt = level.alt?.trim();
   return {
     kind: level.kind,
@@ -193,7 +197,7 @@ export function describe(level) {
     title: document.title.replace(/^\(\d+\+?\)\s*/, '') || location.hostname,
     siteName: meta('og:site_name', 'application-name'),
     description: (alt && alt.length > 3 ? alt : null) ?? (stale ? null : meta('og:description', 'description')),
-    mediaUrl: /^https?:/.test(level.mediaUrl ?? '') ? level.mediaUrl : null,
+    mediaUrl: /^https?:/.test(mediaUrl ?? '') ? mediaUrl : null,
     posterUrl: /^https?:/.test(level.posterUrl ?? '') ? level.posterUrl : null,
   };
 }

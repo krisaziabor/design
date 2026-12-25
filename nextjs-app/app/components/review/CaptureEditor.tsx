@@ -34,6 +34,7 @@ function ago(iso: string) {
 const MISSED = {
   picture: 'The original picture couldn’t be copied, so this is how it looked on screen.',
   video: 'The video couldn’t be copied, so this is a still that links to the page.',
+  link: 'This page has no preview image, so it’s saved as a link only.',
 } as const;
 
 /** The picture's address at `w` pixels wide, or as it came when that's smaller (or can't be resized). */
@@ -89,7 +90,7 @@ export function CaptureActions({ capture: c, adding, onAdd, onRemove, idle }: Pi
 
 /** Everything about one item, all of it editable in place: the same property list an opened item has. */
 export function CaptureFields({ capture: c, types, collections, adding, onEdit, onCollectionCreated, onRetry, onClose }: Omit<EditorProps, 'onAdd' | 'onRemove'> & { onClose: () => void }) {
-  const missed = c.missed && (c.kind === 'picture' || c.kind === 'video') ? MISSED[c.kind] : null;
+  const missed = c.missed && (c.kind === 'picture' || c.kind === 'video' || c.kind === 'link') ? MISSED[c.kind] : null;
   const file = c.video ?? c.image;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -176,7 +177,7 @@ export function CaptureFields({ capture: c, types, collections, adding, onEdit, 
           </p>
         </Field>
         {file && (
-          <Field label={CAPTURE_LABEL[c.kind]}>
+          <Field label={c.kind === 'link' ? 'Preview' : CAPTURE_LABEL[c.kind]}>
             <p className="py-0.5 leading-snug text-muted">
               <a href={file} target="_blank" rel="noreferrer" title="Open at full size" className={`tabular-nums ${LINK}`}>
                 {c.width && c.height ? `${c.width} × ${c.height}` : 'Open'} ↗

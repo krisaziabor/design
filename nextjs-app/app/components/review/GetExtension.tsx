@@ -45,7 +45,7 @@ export default function GetExtension({ empty }: { empty: boolean }) {
       {current ? (
         <p>
           On any page, press its button in Chrome’s toolbar or <kbd className="font-sans text-ink">⌥⇧L</kbd>, then click a picture, a video, part of the page, or
-          the whole page.
+          the whole page. Link only (<kbd className="font-sans text-ink">L</kbd>) saves just the address, with the site’s own preview image.
         </p>
       ) : installed ? (
         <>
@@ -54,7 +54,7 @@ export default function GetExtension({ empty }: { empty: boolean }) {
         </>
       ) : (
         <>
-          <p>Point at a picture, a video, part of a page or the whole page, and it’s saved here to review.</p>
+          <p>Point at a picture, a video, part of a page or the whole page, or save just the link, and it waits here for review.</p>
           <ol className="my-3 list-decimal space-y-1 pl-5 marker:tabular-nums">
             <li>Download it and unzip it somewhere it can stay.</li>
             <li>Open {address} and turn on Developer mode, at the top right.</li>
