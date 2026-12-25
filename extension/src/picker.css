@@ -1,0 +1,159 @@
+/* The library's design system (nextjs-app/app/lib/design-system.ts), inside a shadow root so the page can't reach it. */
+:host {
+  all: initial !important;
+  display: block !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+  z-index: 2147483647 !important;
+
+  --bg: 248 248 248;
+  --bg-2: 236 236 236;
+  --ink: 63 63 63;
+  --muted: 140 140 140;
+  --hairline: 228 228 228;
+  --tint: 13 14 18;
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :host {
+    --bg: 22 22 23;
+    --bg-2: 40 40 42;
+    --ink: 224 224 221;
+    --muted: 128 128 128;
+    --hairline: 44 44 46;
+    --tint: 255 255 255;
+    color-scheme: dark;
+  }
+}
+:host(.away) { visibility: hidden !important; }
+
+*, *::before, *::after { box-sizing: border-box; }
+.root {
+  font: 400 14px/1.4 "Library Grotesk", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: rgb(var(--ink));
+}
+button { margin: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid rgb(var(--ink) / 0.5); outline-offset: 2px; }
+
+/* The box around what you're pointing at: ink with a light edge, so it reads on any page. */
+.mark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 4px;
+  background: rgb(13 14 18 / 0.06);
+  box-shadow: 0 0 0 1px #f8f8f8, 0 0 0 2.5px #3f3f3f, 0 0 0 3.5px rgb(248 248 248 / 0.6);
+  transition: opacity 150ms var(--ease-out);
+}
+.mark.glide {
+  transition: transform 150ms var(--ease-in-out), width 150ms var(--ease-in-out), height 150ms var(--ease-in-out), opacity 150ms var(--ease-out);
+}
+.mark.page { background: none; }
+.chip {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #3f3f3f;
+  color: #f8f8f8;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.chip span { color: rgb(248 248 248 / 0.6); }
+.small .chip { left: 0; top: auto; bottom: calc(100% + 6px); max-width: none; }
+.small.below .chip { bottom: auto; top: calc(100% + 6px); }
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+/* The bar: every level, from the whole page in to what's under the pointer. */
+.bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(100%, 720px);
+  padding: 5px;
+  border: 1px solid rgb(var(--hairline));
+  border-radius: 10px;
+  background: rgb(var(--bg) / 0.95);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 36px -14px rgb(0 0 0 / 0.22);
+}
+.levels { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+.level {
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: rgb(var(--muted));
+  white-space: nowrap;
+  transition: color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+.level:hover { color: rgb(var(--ink)); }
+.level[aria-pressed="true"] { color: rgb(var(--ink)); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); }
+.sep { flex-shrink: 0; padding: 0 1px; color: rgb(var(--tint) / 0.3); }
+.rule { width: 1px; height: 16px; margin: 0 4px; flex-shrink: 0; background: rgb(var(--hairline)); }
+.quiet { height: 28px; flex-shrink: 0; padding: 0 8px; border-radius: 4px; color: rgb(var(--muted)); transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.quiet:hover { background: rgb(var(--tint) / 0.04); color: rgb(var(--ink)); }
+
+/* Toast: one inverted pill, the same as the library's. */
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100%, 460px);
+  min-height: 36px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 18px;
+  background: rgb(var(--ink));
+  color: rgb(var(--bg));
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 12px 32px -10px rgb(0 0 0 / 0.45);
+}
+.toast.acts { padding-right: 6px; }
+.toast .title { font-family: "Library Lector", Georgia, serif; font-variant-numeric: lining-nums; }
+.toast button { height: 24px; flex-shrink: 0; padding: 0 10px; border-radius: 999px; background: rgb(var(--bg) / 0.14); transition: background-color 150ms var(--ease-out); }
+.toast button:hover { background: rgb(var(--bg) / 0.24); }
+.dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 999px; }
+.dot.done { background: #3ab564; }
+.dot.partial { background: #f9bc15; }
+.dot.failed { background: #ef4434; }
+.dot.working { background: rgb(var(--bg) / 0.45); animation: pulse 1.2s ease-in-out infinite; }
+
+.enter { animation: enter 220ms var(--ease-out) both; }
+.leave { animation: leave 150ms var(--ease-out) both; pointer-events: none; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px) scale(0.98); filter: blur(2px); } }
+@keyframes leave { to { opacity: 0; transform: translateY(6px) scale(0.98); filter: blur(2px); } }
+@keyframes pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .mark.glide { transition: opacity 150ms var(--ease-out); }
+  @keyframes enter { from { opacity: 0; } }
+  @keyframes leave { to { opacity: 0; } }
+  .dot.working { animation: none; }
+}

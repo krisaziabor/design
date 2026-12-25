@@ -11,6 +11,7 @@ export const GO_KEYS: { key: string; href: string; label: string }[] = [
   { key: 's', href: '/resources', label: 'Resources' },
   { key: 'r', href: '/research', label: 'Research' },
   { key: 'd', href: '/dictionary', label: 'Dictionary' },
+  { key: 'v', href: '/review', label: 'Review' },
   { key: 'i', href: '/ideas', label: 'Ideas' },
   { key: 'n', href: '/changelog', label: 'Changelog' },
   { key: 'c', href: '/colophon', label: 'Colophon' },

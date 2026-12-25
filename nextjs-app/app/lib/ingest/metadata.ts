@@ -59,7 +59,7 @@ export function hostOf(url: string) {
   }
 }
 
-function classify(url: URL): IngestSource {
+export function classify(url: URL): IngestSource {
   const h = url.hostname.replace(/^www\.|^mobile\./, '');
   if ((h === 'x.com' || h === 'twitter.com') && /\/status\/\d+/.test(url.pathname)) return 'x';
   if (h === 'youtube.com' || h === 'youtu.be' || h === 'm.youtube.com') return 'youtube';
@@ -87,8 +87,15 @@ function truncate(s: string, max: number) {
   return `${(space > max * 0.5 ? cut.slice(0, space) : cut).trim()}…`;
 }
 
+/** "Page — Site" → "Page": keeps a page's title readable by dropping a trailing site name. */
+export function tidyTitle(title: string, siteName: string | null) {
+  const t = title.trim();
+  const short = siteName && t.endsWith(siteName) && t.length > siteName.length + 3 ? t.slice(0, -siteName.length).replace(/[\s|·—–-]+$/, '').trim() : t;
+  return truncate(short, 120);
+}
+
 /** X serves a downscaled image unless asked for the original. */
-function twimgOriginal(url: string | null | undefined) {
+export function twimgOriginal(url: string | null | undefined) {
   if (!url) return null;
   try {
     const u = new URL(url);
@@ -398,11 +405,7 @@ async function fromWeb(url: URL): Promise<RawMetadata> {
     }
   };
   const siteName = tags.get('og:site_name', 'application-name');
-  let title = tags.get('og:title', 'twitter:title') ?? tags.title ?? hostOf(finalUrl);
-  // "Page — Site" → keep it readable but drop a trailing site name that duplicates siteName.
-  if (siteName && title.endsWith(siteName) && title.length > siteName.length + 3) {
-    title = title.slice(0, -siteName.length).replace(/[\s|·—–-]+$/, '').trim();
-  }
+  const title = tidyTitle(tags.get('og:title', 'twitter:title') ?? tags.title ?? hostOf(finalUrl), siteName);
   // Author meta is sometimes a profile URL; twitter:creator is the author's @handle.
   const authorMeta = tags.get('author', 'article:author', 'dc.creator');
   const authorUrl = authorMeta && /^https?:\/\//.test(authorMeta) ? authorMeta : null;
@@ -423,7 +426,7 @@ async function fromWeb(url: URL): Promise<RawMetadata> {
     url: abs(tags.get('og:url')) ?? finalUrl,
     host: hostOf(finalUrl),
     source: 'web',
-    title: truncate(title, 120),
+    title,
     description: tags.get('og:description', 'twitter:description', 'description'),
     siteName,
     author: authorName ?? byLine ?? xHandle,

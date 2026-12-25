@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { uuid } from '@sanity/uuid';
-import { del, get } from '@vercel/blob';
+import { del } from '@vercel/blob';
 import { getSession } from '@/app/lib/auth/server';
 import { fetchMedia, imageFallback, MAX_REMOTE_VIDEO } from '@/app/lib/ingest/metadata';
-import { refArray } from '@/app/lib/ingest/refs';
+import { newElement } from '@/app/lib/ingest/element';
+import { EXT_BY_TYPE, fileToMedia, IMAGE_ASSET_TYPES, MAX_REMOTE_IMAGE, readBlob, uploadAsset, type Media } from '@/app/lib/ingest/media';
 import { sanitizeCreator } from '@/app/lib/creator';
 import { getTaxonomy } from '@/app/lib/ingest/taxonomy';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
@@ -13,23 +14,6 @@ import { writeClient } from '@/sanity/lib/write-client';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
-
-const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
-const MAX_REMOTE_IMAGE = 25 * 1024 * 1024;
-
-const EXT_BY_TYPE: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
-  'image/svg+xml': 'svg',
-  'video/mp4': 'mp4',
-  'video/quicktime': 'mov',
-  'video/webm': 'webm',
-  'application/pdf': 'pdf',
-};
-const IMAGE_ASSET_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml']);
 
 type Payload = {
   title?: string;
@@ -51,40 +35,6 @@ type Payload = {
   screenshot?: boolean;
   creator?: unknown;
 };
-
-type Media = { buffer: Buffer; contentType: string; filename: string };
-
-async function readBlob(url: string): Promise<Media | null> {
-  const u = new URL(url);
-  if (u.protocol !== 'https:' || !u.hostname.endsWith('.blob.vercel-storage.com')) return null;
-  const got = await get(url, { access: 'private' });
-  if (!got || !got.stream) return null;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = got.stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_UPLOAD_BYTES) throw new Error('File is too large');
-    chunks.push(value);
-  }
-  return {
-    buffer: Buffer.concat(chunks),
-    contentType: got.blob.contentType ?? 'application/octet-stream',
-    filename: decodeURIComponent(u.pathname.split('/').pop() || 'upload'),
-  };
-}
-
-async function fileToMedia(f: File | null): Promise<Media | null> {
-  if (!f || typeof f === 'string' || f.size === 0) return null;
-  return { buffer: Buffer.from(await f.arrayBuffer()), contentType: f.type || 'application/octet-stream', filename: f.name };
-}
-
-async function uploadAsset(kind: 'image' | 'file', m: Media) {
-  const asset = await writeClient.assets.upload(kind, m.buffer, { filename: m.filename, contentType: m.contentType });
-  return { _type: kind, asset: { _type: 'reference', _ref: asset._id } };
-}
 
 /**
  * Save a new item. multipart/form-data:
@@ -110,7 +60,7 @@ export async function POST(req: NextRequest) {
 
   // Filing: only accept ids that exist.
   const { types, collections } = await getTaxonomy();
-  let section = p.section === 'resources' ? 'resources' : 'library';
+  let section: 'library' | 'resources' = p.section === 'resources' ? 'resources' : 'library';
   let typeId = section === 'library' ? types.find((t) => t.id === p.typeId)?.id ?? null : null;
   let resourceGroup =
     section === 'resources' && RESOURCE_GROUPS.includes(p.resourceGroup as (typeof RESOURCE_GROUPS)[number])
@@ -189,30 +139,26 @@ export async function POST(req: NextRequest) {
     ]);
 
     const id = uuid();
-    const now = new Date().toISOString();
     const fileName = title || p.fileName || (url ? new URL(url).hostname.replace(/^www\./, '') : 'Untitled');
-    await writeClient.create({
-      _id: id,
-      _type: 'elements',
-      fileName,
-      fileType,
-      eagleId: `web-${id}`,
-      ...(url ? { url } : {}),
-      ...(description ? { caption: description } : {}),
-      ...(claudeNote ? { claudeNote } : {}),
-      ...(creator ? { creator: { _type: 'creator', ...creator } } : {}),
-      ...(imageField ? { image: imageField } : {}),
-      ...(fileField ? { file: fileField } : {}),
-      ...(reducedTo ? { reducedTo } : {}),
-      ...(thumbField ? { thumbnail: thumbField } : {}),
-      fileUploaded: true,
-      section,
-      ...(typeId ? { libraryType: { _type: 'reference', _ref: typeId } } : {}),
-      ...(resourceGroup ? { resourceGroup } : {}),
-      collections: refArray(collectionIds),
-      dateAdded: now,
-      dateUpdated: now,
-    });
+    await writeClient.create(
+      newElement({
+        id,
+        title: fileName,
+        fileType,
+        url,
+        description,
+        claudeNote,
+        creator,
+        image: imageField,
+        file: fileField,
+        thumbnail: thumbField,
+        reducedTo,
+        section,
+        typeId,
+        resourceGroup,
+        collectionIds,
+      }),
+    );
 
     if (blobToDelete) await del(blobToDelete).catch(() => {});
     revalidateTag('library');

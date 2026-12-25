@@ -633,8 +633,9 @@ function Card({
   const working = e.stage === 'reading' || e.stage === 'filing' || e.stage === 'saving';
   const filed = e.filing.section === 'library' ? e.filing.typeId : e.filing.resourceGroup;
   const label = e.note ?? (e.stage === 'error' ? e.error : e.stage === 'ready' && !filed ? 'Choose a Type' : STAGE_LABEL[e.stage]);
-  // A link with no picture (the page couldn't be read): a screenshot can be dropped on, or picked.
-  const canAddShot = e.kind === 'link' && Boolean(e.url) && !e.meta?.imageUrl && e.stage !== 'reading' && e.stage !== 'saving' && e.stage !== 'saved';
+  // Any link can take a screenshot of yours, dropped on or picked: in place of the page's own picture, or where there was none.
+  const hasPicture = Boolean(e.file || e.meta?.imageUrl);
+  const canAddShot = e.kind === 'link' && Boolean(e.url) && e.stage !== 'reading' && e.stage !== 'saving' && e.stage !== 'saved';
   const shotRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const takeShot = (file: File | undefined) => {
@@ -705,13 +706,15 @@ function Card({
               <button
                 type="button"
                 onClick={() => shotRef.current?.click()}
-                title={e.file ? 'Replace the screenshot' : 'Add a screenshot (or drop one here)'}
-                aria-label={e.file ? 'Replace the screenshot' : 'Add a screenshot'}
+                title={hasPicture ? 'Use your own screenshot (or drop one here)' : 'Add a screenshot (or drop one here)'}
+                aria-label={hasPicture ? 'Use your own screenshot' : 'Add a screenshot'}
                 className={`group/shot absolute inset-0 z-10 flex items-center justify-center rounded-box text-[11px] text-muted transition-colors duration-150 ease-out hover:text-ink ${
-                  e.file ? 'hover:bg-ink/40' : 'border border-dashed border-black/[0.16] hover:border-black/[0.3]'
+                  hasPicture ? 'hover:bg-shade/40' : 'border border-dashed border-black/[0.16] hover:border-black/[0.3]'
                 }`}
               >
-                <span className={e.file ? 'text-off-white opacity-0 group-hover/shot:opacity-100' : ''}>{e.file ? 'Replace' : '+ Image'}</span>
+                <span className={hasPicture ? 'text-white opacity-0 transition-opacity duration-150 ease-out group-hover/shot:opacity-100 group-focus-visible/shot:opacity-100' : ''}>
+                  {hasPicture ? 'Replace' : '+ Image'}
+                </span>
               </button>
             </>
           )}
@@ -864,7 +867,7 @@ function Card({
 }
 
 /** An optional note saved onto the item as it's added. Grows with what you write; ⌘↵ saves the card. */
-function NoteField({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
+export function NoteField({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -887,7 +890,7 @@ function NoteField({ value, onChange, disabled }: { value: string; onChange: (v:
   );
 }
 
-function Ellipsis() {
+export function Ellipsis() {
   return (
     <span aria-hidden className="ingest-ellipsis">
       <span>.</span>

@@ -3,6 +3,7 @@
 import { toggleTheme } from '@/app/lib/theme';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
@@ -40,6 +41,8 @@ import DefinitionCard, { useDefinitionHover } from './DefinitionCard';
 import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
+import { useReviewCount } from '@/app/components/review/store';
+import { reviewCount } from '@/app/lib/capture-types';
 import SearchField from './SearchField';
 import PillOutline from '@/app/components/shell/PillOutline';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
@@ -133,6 +136,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const onCollectionCreated = useCallback((c: LibraryCollection) => setExtraCollections((list) => [...list, c]), []);
   const existingUrls = useMemo(() => new Set(data.items.map((i) => i.url).filter((u): u is string => Boolean(u))), [data.items]);
   const refreshLibrary = useCallback(() => router.refresh(), [router]);
+  const toReview = useReviewCount();
   const [dropActive, setDropActive] = useState(false);
 
   // ── URL-backed filter state ───────────────────────────────
@@ -849,6 +853,14 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       out.push({ id: `saved-${s.key}`, group: 'Saved searches', label: s.name, keywords: `saved search ${s.query}`, checked: savedMatch?.key === s.key, run: () => openSearch(s) }),
     );
     out.push({ id: 'add', group: 'Library', label: 'Add to library…', keywords: 'upload new link paste save import', hint: 'a', run: () => addRef.current?.open() });
+    out.push({
+      id: 'review',
+      group: 'Library',
+      label: toReview ? `Review ${reviewCount(toReview).replace(' to review', '')}` : 'Review what the extension saved',
+      keywords: 'chrome extension queue captures waiting add all',
+      hint: 'g v',
+      run: () => router.push('/review'),
+    });
     out.push({ id: 'signout', group: 'Account', label: 'Sign out', run: signOut });
     for (const it of data.items) {
       out.push({
@@ -891,6 +903,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     settings,
     targetItem,
     togglePin,
+    toReview,
   ]);
 
   const previewItem = previewId ? byId.get(previewId) : undefined;
@@ -1109,6 +1122,15 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
               {visibleItems.length.toLocaleString()}
             </span>
+            {toReview > 0 && (
+              <Link
+                href="/review"
+                className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-box border border-black/[0.08] px-2 text-muted transition-colors duration-150 ease-out hover:border-black/[0.16] hover:text-ink"
+                title={`${reviewCount(toReview)}  g v`}
+              >
+                Review <span className="tabular-nums text-black/30">{toReview}</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => addRef.current?.open()}

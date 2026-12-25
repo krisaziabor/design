@@ -13,6 +13,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-24',
+    title: 'Save from any page with Chrome',
+    changes: [
+      'There’s now a Chrome extension. Press its button (or ⌥⇧L) on any page and whatever you point at is outlined. Click to save it: a picture or video is saved as its own file, part of a page as a crop, and the whole page as a screenshot. Get it from Review, in the sidebar.',
+      'What you save that way waits on a new page, Review (g then v), instead of going straight in. Claude suggests a title and where each one goes. Change anything, add a note, then add them one by one or press Add all.',
+      'When something is waiting, a small notice says so the next time you open the library, and the count stays beside Add and in the sidebar.',
+      'If you’re signed out or offline, the extension keeps what you saved and sends it the next time you open the library.',
+      'Pages that aren’t on the open web, like a company’s internal sites, can’t be saved with the extension.',
+      'When you add a link, you can now swap the page’s picture for a screenshot of your own.',
+    ],
+  },
+  {
     date: '2026-12-23',
     title: 'Arrange the sign-in page',
     changes: [

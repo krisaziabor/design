@@ -7,12 +7,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { toggleTheme, useTheme } from '@/app/lib/theme';
 import { ResearchDot } from '@/app/components/research/ResearchDock';
+import { useReviewCount } from '@/app/components/review/store';
 
 const PAGES = [
   { href: '/', label: 'Library' },
   { href: '/resources', label: 'Resources' },
   { href: '/research', label: 'Research' },
   { href: '/dictionary', label: 'Dictionary' },
+  { href: '/review', label: 'Review' },
   { href: '/ideas', label: 'Ideas' },
   { href: '/signin/arrange', label: 'Sign-in page' },
   { href: '/changelog', label: 'Changelog' },
@@ -35,6 +37,7 @@ export default function AppSidebar({
 }) {
   const pathname = usePathname();
   const theme = useTheme();
+  const toReview = useReviewCount();
   return (
     <AnimatePresence>
       {open && (
@@ -74,6 +77,7 @@ export default function AppSidebar({
                       label={p.label}
                       href={p.href}
                       active={active}
+                      count={p.href === '/review' && toReview ? toReview : undefined}
                       onClick={onClose}
                       aside={p.href === '/research' ? <ResearchDot onNavigate={onClose} /> : undefined}
                     />
