@@ -379,6 +379,12 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                     planning={planningFollowUp}
                     onSave={(r) => save(selected, r)}
                     onFeedback={(turnKey, rating) => rate(selected, turnKey, rating)}
+                    onRetryFailed={(turnKey) =>
+                      act(selected.id, { action: 'retry', turnKey }, (b) => ({
+                        ...b,
+                        searches: b.searches.map((x) => (x.status === 'failed' && x.turnKey === turnKey ? { ...x, status: 'queued', stage: null, error: null } : x)),
+                      }))
+                    }
                     onSearch={(s, action) =>
                       act(selected.id, { search: { key: s.key, action } }, (b) => ({
                         ...b,

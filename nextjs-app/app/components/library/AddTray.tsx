@@ -1,5 +1,6 @@
 'use client';
 
+import { describeNew } from '@/app/components/looks/runner';
 import { isTextOnlyPost, TEXT_ONLY_GROUP, type IngestVisual } from '@/app/lib/ingest/visuals';
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -375,6 +376,7 @@ export default function AddTray({
         }
         patch(id, { stage: 'saved' });
         onSaved();
+        void describeNew();
         const title = e.title.trim() || 'Item';
         const action = itemId ? { label: 'Open', onClick: () => router.push(`/elements/${itemId}`) } : undefined;
         if (noteFailed) toast.error(`Added “${title}”, but its note didn’t save`, { action, duration: 6000 });

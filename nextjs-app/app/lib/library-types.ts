@@ -20,6 +20,8 @@ export type LibraryItem = {
   caption: string | null;
   /** What Claude wrote when it was added: its filing reasoning, or why a Mobbin screen fits. */
   claudeNote: string | null;
+  /** How it looks, in Claude's words, for searching. Null until it's been described. */
+  look: string | null;
   /** Who made it: the account behind an X video, a YouTube channel, an article's author. */
   creator: Creator | null;
   /** Playable video file, loaded only on hover. */
@@ -69,6 +71,9 @@ export type LibraryCollection = {
   kind: 'theme' | 'project';
   count: number;
 };
+
+/** What the home page needs to find a resource and link to it. */
+export type ResourceHit = Pick<LibraryItem, 'id' | 'title' | 'url' | 'caption' | 'look' | 'noteText' | 'resourceGroup' | 'fileType'>;
 
 export type LibraryData = {
   items: LibraryItem[];

@@ -52,6 +52,9 @@ export class ArenaError extends Error {
   }
 }
 
+/** Every Are.na search will fail the same way until something is changed outside the site. */
+export class ArenaAccessError extends ArenaError {}
+
 export const arenaConfigured = () => Boolean(process.env.ARENA_ACCESS_TOKEN);
 
 async function get<T>(path: string, params: Record<string, string | number>, retry = true): Promise<T> {
@@ -70,7 +73,9 @@ async function get<T>(path: string, params: Record<string, string | number>, ret
     await new Promise((r) => setTimeout(r, Math.min(20, Math.max(2, waitS)) * 1000));
     return get(path, params, false);
   }
-  if (res.status === 401 || res.status === 403) throw new ArenaError('Are.na rejected the access token (is the account still Premium?)', res.status);
+  // Trying again won't help with either of these: it takes a new token, or Premium.
+  if (res.status === 401) throw new ArenaAccessError('Are.na no longer accepts the site’s access token. A new one goes in ARENA_ACCESS_TOKEN in Vercel.', 401);
+  if (res.status === 403) throw new ArenaAccessError('Are.na refused the search. Its API search needs a Premium account, or a new access token.', 403);
   if (!res.ok) throw new ArenaError(`Are.na returned ${res.status}`, res.status);
   return (await res.json()) as T;
 }

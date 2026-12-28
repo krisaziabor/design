@@ -1,16 +1,17 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { dataset, projectId } from '@/sanity/lib/api';
-import { getLibraryData } from './library';
+import { getLibraryData, getResourceItems } from './library';
 import type { LibraryItem } from './library-types';
 import type { ClaudeImage } from './mobbin-plan';
 import { smartSearch } from './smart-search';
 
 /**
  * Finds what the library already holds for a Research brief. Two passes side by side:
- *   - by words: smart search over titles, notes and filing
- *   - by eye: Claude skims a small copy of every picture. Most items have little more than
- *     a title (often “Image” or a screenshot's file name), so words alone miss them.
+ *   - by words: smart search over titles, notes, filing and how each picture looks
+ *   - by eye: Claude skims a small copy of every picture that hasn't been described yet
+ *     (app/lib/looks.ts), since most of those have little more than a file name to go by
+ * Resources with a picture are looked through too.
  * What either pass picks goes on to the same close look as any other source's candidates
  * (app/lib/research-run.ts).
  */
@@ -138,15 +139,17 @@ async function skim(items: LibraryItem[], ask: LibraryAsk): Promise<{ id: string
 }
 
 export async function searchLibrary(ask: LibraryAsk): Promise<{ matches: LibraryMatch[]; how: string }> {
-  const data = await getLibraryData();
+  const [library, resources] = await Promise.all([getLibraryData(), getResourceItems()]);
+  const data = { ...library, items: [...library.items, ...resources] };
   // A result is a picture, so the few items without one can't be shown.
   const items = data.items.filter((it) => it.image && FILE_RE.test(it.image) && !ask.exclude.has(it.id));
   if (!items.length) return { matches: [], how: '0 items' };
 
   const parts: LibraryItem[][] = [];
-  for (let i = 0; i < items.length; i += PER_SKIM) parts.push(items.slice(i, i + PER_SKIM));
+  const unseen = items.filter((it) => !it.look);
+  for (let i = 0; i < unseen.length; i += PER_SKIM) parts.push(unseen.slice(i, i + PER_SKIM));
   const [[words], skims] = await Promise.all([
-    Promise.allSettled([smartSearch(ask.query, data, null, ask.exclude, askText(ask))]),
+    Promise.allSettled([smartSearch(ask.query, data, null, ask.exclude, askText(ask), ask.reference)]),
     pool(parts, SKIMS_AT_ONCE, (p) => skim(p, ask)),
   ]);
 
@@ -168,13 +171,17 @@ export async function searchLibrary(ask: LibraryAsk): Promise<{ matches: Library
     .map((item) => ({
       item,
       assetRef: assetRef(item)!,
-      filing: [item.typeId, ...item.collectionIds].map((id) => id && names.get(id)).filter(Boolean).join(' · '),
+      filing: [item.resourceGroup && `Resources, ${item.resourceGroup}`, ...[item.typeId, ...item.collectionIds].map((id) => id && names.get(id))].filter(Boolean).join(' · '),
       preview: cdn(item, 1100, 80),
     }));
 
   const lookedAt = parts.reduce((n, p, i) => n + (skims[i].status === 'fulfilled' ? p.length : 0), 0);
-  const how = `looked at ${lookedAt === items.length ? `all ${lookedAt}` : `${lookedAt} of ${items.length}`} pictures${
-    words.status === 'fulfilled' ? '' : '; couldn’t read the titles and notes'
-  }`;
+  const read = items.length - unseen.length;
+  const how = [
+    words.status === 'fulfilled' ? read > 0 && `read ${read === items.length ? `all ${read}` : read} descriptions` : 'couldn’t read the titles and descriptions',
+    unseen.length > 0 && `looked at ${lookedAt === unseen.length ? `all ${lookedAt}` : `${lookedAt} of ${unseen.length}`} ${read ? 'other ' : ''}pictures`,
+  ]
+    .filter(Boolean)
+    .join('; ');
   return { matches, how };
 }

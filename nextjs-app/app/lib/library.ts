@@ -9,7 +9,7 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
  */
 
 const ITEM_FIELDS = `
-    _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, dateAdded, resourceGroup, stackOrder, reducedTo, onSignIn,
+    _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, look, dateAdded, resourceGroup, stackOrder, reducedTo, onSignIn,
     "creator": creator{ name, handle, url },
     "imageRef": image.asset._ref,
     "thumbRef": thumbnail.asset._ref,
@@ -24,8 +24,10 @@ const ITEM_FIELDS = `
     "noteCount": count(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)])`;
 
 /** Library section: everything not explicitly moved to Resources. */
-const LIBRARY_FILTER = `_type == "elements" && fileUploaded == true && section != "resources"`;
-const RESOURCES_FILTER = `_type == "elements" && fileUploaded == true && section == "resources"`;
+/** Uploaded, or something that never has a file: a link, or a video that stays on YouTube. */
+const IN = `_type == "elements" && (fileUploaded == true || (defined(url) && fileType in ["url", "youtube"]))`;
+const LIBRARY_FILTER = `${IN} && section != "resources"`;
+const RESOURCES_FILTER = `${IN} && section == "resources"`;
 
 const QUERY = `{
   "items": *[${LIBRARY_FILTER}] | order(dateAdded desc) {${ITEM_FIELDS}},
@@ -104,6 +106,7 @@ function toItem(r: any): LibraryItem {
     file,
     caption: r.caption || null,
     claudeNote: r.claudeNote || null,
+    look: r.look || null,
     creator: r.creator && (r.creator.name || r.creator.handle || r.creator.url)
       ? { name: r.creator.name || null, handle: r.creator.handle || null, url: r.creator.url || null }
       : null,

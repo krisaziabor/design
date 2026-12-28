@@ -74,7 +74,7 @@ Planning:
 - Platform: use the designer's choice when they give one. If they leave it open, pick per search the platform where the best examples of that screen are likely to be (most consumer flows: ios; dense tools, dashboards, admin and marketing pages: web). You may split one screen across both platforms when both would genuinely help.
 - "why": one short phrase (under 14 words) saying which part of the brief this search answers, in the designer's terms.
 
-Past feedback: you may be given the designer's ratings and comments on earlier results. Learn from them: repeat what they found useful, avoid what they didn't (kinds of queries, sources, levels of specificity). They outrank these general rules when they conflict.
+Past feedback: you may be given the designer's ratings and comments on earlier results. Learn from them: repeat what they found useful, avoid what they didn't (kinds of queries, sources, levels of specificity). SAVED means they kept some of the results in their library, from the searches listed: a strong sign those searches worked. They outrank these general rules when they conflict.
 
 Title: a short name for the brief (2 to 6 words), like a project folder name. No quotes or trailing punctuation.
 

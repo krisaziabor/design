@@ -107,6 +107,16 @@ export default {
       description: 'Caption of the element'
     },
     {
+      name: 'look',
+      title: 'How it looks',
+      type: 'text',
+      rows: 3,
+      description: 'Written by Claude from the picture (or a video’s frames), so searching finds it. Can be corrected; it’s only written again if the picture changes.',
+    },
+    { name: 'lookOf', title: 'Described from', type: 'string', readOnly: true, hidden: true },
+    { name: 'lookFrames', title: 'Frames described', type: 'number', readOnly: true, hidden: true },
+    { name: 'lookAt', title: 'Described', type: 'datetime', readOnly: true, hidden: true },
+    {
       name: 'links',
       title: 'More links',
       type: 'array',
@@ -124,7 +134,7 @@ export default {
       name: 'onSignIn',
       title: 'Show on the sign-in page',
       type: 'boolean',
-      description: 'Anyone can see its picture there, or watch it if it’s a video. Items in GS never show, even with this on.',
+      description: 'Anyone can see its picture there, or watch it if it’s a video.',
     },
     {
       name: 'signInPlace',

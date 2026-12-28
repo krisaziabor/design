@@ -12,14 +12,14 @@ import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 
-type Search = { _key: string; status?: string; hasResults?: boolean };
+type Search = { _key: string; turnKey?: string | null; status?: string; hasResults?: boolean };
 
 /**
  * PATCH, any of:
  *   { pinned }                        pin or unpin
  *   { folderId }                      file in a folder (null to unfile)
  *   { title }                         rename
- *   { action: 'more' | 'retry' }      re-queue every finished search, or only the failed ones
+ *   { action: 'more' | 'retry' }      re-queue every finished search, or only the failed ones (of one turn: turnKey)
  *   { action: 'stop' }                stop every queued or running search (the Mac checks before each step)
  *   { search: { key, action: 'more' | 'retry' | 'remove' } }
  *   { addSearch: { query, platform } }
@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
   const doc = await writeClient.fetch<{ searches: Search[] | null } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ "searches": searches[]{ _key, status, "hasResults": count(^.results[searchKey == ^._key]) > 0 } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ "searches": searches[]{ _key, turnKey, status, "hasResults": count(^.results[searchKey == ^._key]) > 0 } }`,
     { id },
   );
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -78,7 +78,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     if (!stopped) return NextResponse.json({ error: 'Nothing is running' }, { status: 409 });
   }
-  if (body.action === 'retry') searches.filter((s) => s.status === 'failed').forEach((s) => requeue(s._key));
+  // One turn's failed searches when it's given (null is the brief itself), else all of them.
+  if (body.action === 'retry') searches.filter((s) => s.status === 'failed' && (!('turnKey' in body) || (s.turnKey ?? null) === body.turnKey)).forEach((s) => requeue(s._key));
 
   if (body.search) {
     const key = String(body.search.key ?? '');

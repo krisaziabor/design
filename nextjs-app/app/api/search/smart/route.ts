@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { getSession } from '@/app/lib/auth/server';
-import { getLibraryData } from '@/app/lib/library';
+import { getLibraryData, getResourceItems } from '@/app/lib/library';
 import { isSmartSearchConfigured, smartSearch, SmartSearchRefusedError } from '@/app/lib/smart-search';
 
 export const runtime = 'nodejs';
@@ -23,8 +23,11 @@ export async function POST(req: NextRequest) {
   if (!query) return NextResponse.json({ error: 'Type something to search for' }, { status: 400 });
 
   try {
-    const data = await getLibraryData();
-    const picks = await smartSearch(query, data, ids(body.scope), ids(body.exclude) ?? new Set());
+    const scope = ids(body.scope);
+    // Filters are the library's own, so resources only join in when there are none.
+    const [library, resources] = await Promise.all([getLibraryData(), scope ? [] : getResourceItems()]);
+    const data = { ...library, items: [...library.items, ...resources] };
+    const picks = await smartSearch(query, data, scope, ids(body.exclude) ?? new Set());
     return NextResponse.json({ picks });
   } catch (e) {
     if (e instanceof SmartSearchRefusedError) return NextResponse.json({ error: 'Claude declined this search' }, { status: 422 });

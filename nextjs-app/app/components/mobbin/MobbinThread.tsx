@@ -58,6 +58,7 @@ export function Thread({
   onSave,
   onSearch,
   onFeedback,
+  onRetryFailed,
 }: {
   b: MobbinBrief;
   /** A follow-up Claude is planning right now. */
@@ -65,6 +66,8 @@ export function Thread({
   onSave: (r: MobbinResult) => void;
   onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
   onFeedback: (turnKey: string | null, rating: FeedbackRating) => void;
+  /** Queue this turn's failed searches again. */
+  onRetryFailed: (turnKey: string | null) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   // Result sections folded away, by search key. Reset per brief.
@@ -116,6 +119,7 @@ export function Thread({
           onSave={onSave}
           onSearch={onSearch}
           onFeedback={onFeedback}
+          onRetryFailed={() => onRetryFailed(t.key)}
         />
       ))}
 
@@ -185,6 +189,7 @@ function TurnView({
   onSave,
   onSearch,
   onFeedback,
+  onRetryFailed,
 }: {
   turn: Turn;
   b: MobbinBrief;
@@ -198,11 +203,15 @@ function TurnView({
   onSave: (r: MobbinResult) => void;
   onSearch: (s: MobbinSearch, action: 'more' | 'retry' | 'remove') => void;
   onFeedback: (turnKey: string | null, rating: FeedbackRating) => void;
+  /** Queue this turn's failed searches again. */
+  onRetryFailed: () => void;
 }) {
   const searches = turn.searches;
   const landed = b.results.filter((r) => searches.some((s) => s.key === r.searchKey)).length;
   const given = b.feedback.filter((f) => f.turnKey === turn.key);
   const pending = searches.filter(isPending);
+  const rateable = landed > 0 && pending.length === 0;
+  const failed = searches.filter((s) => s.status === 'failed').length;
   const done = searches.filter((s) => s.status === 'done').length;
   const withResults = searches.filter((s) => b.results.some((r) => r.searchKey === s.key)).map((s) => s.key);
   const allFolded = withResults.length > 0 && withResults.every((k) => folded.has(k));
@@ -230,6 +239,11 @@ function TurnView({
               {plannedText(searches)}
               {pending.length > 0 && done > 0 && <span className="tabular-nums"> · {done} of {searches.length} done</span>}
             </p>
+            {failed > 1 && (
+              <button type="button" onClick={onRetryFailed} className="shrink-0 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.03] hover:text-ink">
+                Retry {failed} failed
+              </button>
+            )}
           </div>
           <ol className="flex flex-col">
             {groups.map((g) => {
@@ -271,6 +285,8 @@ function TurnView({
         )}
       </AnimatePresence>
 
+      {rateable && <FeedbackRow top given={given} onRate={(r) => onFeedback(turn.key, r)} />}
+
       {withResults.length > 1 && (
         <div className="-mb-2 mt-2 flex items-baseline justify-between gap-4">
           <p className="font-content italic text-muted">{groups.some((g) => g.trait) ? 'By trait' : 'By search'}</p>
@@ -309,7 +325,8 @@ function TurnView({
         );
       })}
 
-      {landed > 0 && pending.length === 0 && <FeedbackRow given={given} onRate={(r) => onFeedback(turn.key, r)} />}
+      {/* Asked again at the end only if it wasn't answered at the top. */}
+      {rateable && !given.length && withResults.length > 1 && <FeedbackRow given={given} onRate={(r) => onFeedback(turn.key, r)} />}
     </section>
   );
 }
@@ -436,12 +453,13 @@ const RATINGS: { value: FeedbackRating; label: string }[] = [
 ];
 
 /** How were these results? Ratings and comments are kept and shape later planning. */
-function FeedbackRow({ given, onRate }: { given: MobbinBrief['feedback']; onRate: (r: FeedbackRating) => void }) {
+function FeedbackRow({ given, onRate, top = false }: { given: MobbinBrief['feedback']; onRate: (r: FeedbackRating) => void; top?: boolean }) {
   const last = given[given.length - 1];
   return (
-    <div className="flex flex-col gap-1.5 border-t border-hairline pt-3">
+    <div className={`flex flex-col gap-1.5 border-hairline ${top ? (last ? '' : 'rounded-[8px] border px-3 py-2') : 'border-t pt-3'}`}>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span className="mr-1.5 text-muted">{last ? 'Feedback' : 'How were these results?'}</span>
+        <span className={`mr-1.5 ${last ? 'text-muted' : `text-ink ${top ? 'w-full sm:w-auto' : ''}`}`}>{last ? 'Feedback' : 'How were these results?'}</span>
+        {!last && top && <span className="mr-auto hidden text-muted sm:inline">The answer shapes the next brief’s searches.</span>}
         {RATINGS.map((r) => (
           <button
             key={r.value}

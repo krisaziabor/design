@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, LayoutGroup, MotionConfig } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
-import type { ItemKind, LibraryCollection, LibraryData, LibraryItem } from '@/app/lib/library-types';
+import type { ItemKind, LibraryCollection, LibraryData, LibraryItem, ResourceHit } from '@/app/lib/library-types';
 import { KIND_LABELS } from '@/app/lib/library-types';
 import { addToResearch, itemChip } from '@/app/components/research/store';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
@@ -98,7 +98,7 @@ function signOut() {
   form.submit();
 }
 
-export default function LibraryHome({ data }: { data: LibraryData }) {
+export default function LibraryHome({ data, resources }: { data: LibraryData; resources: ResourceHit[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -242,7 +242,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     return counts;
   }, [baseItems]);
 
-  const { visibleItems, sections, candidates, plainIds, terms, byColor } = useMemo(() => {
+  const { visibleItems, sections, candidates, plainIds, terms, byColor, searchFilters } = useMemo(() => {
     const { terms, filters: searchFilters } = parseSearch(deferredQuery);
     const match = (it: LibraryItem, f: SearchFilter) => {
       switch (f.key) {
@@ -296,7 +296,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     // Searching for words: group results by where the words were found, and add what
     // Claude found when it was asked about this same search.
     const smartPicks = smart && smart.query === deferredQuery.trim() && smart.picks ? smart.picks : [];
-    if (!terms.length && !smartPicks.length) return { visibleItems: list, sections: null, candidates, plainIds, terms, byColor: hexes.length > 0 };
+    if (!terms.length && !smartPicks.length) return { visibleItems: list, sections: null, candidates, plainIds, terms, byColor: hexes.length > 0, searchFilters };
     const groups = new Map<MatchSection, { items: LibraryItem[]; why: Map<string, string> }>();
     for (const it of list) {
       const { section, why } = matchReason(searchIndex.get(it.id)!, terms);
@@ -321,8 +321,28 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
         why: new Map(picked.map((p) => [p.id, p.reason])),
       });
     }
-    return { visibleItems: sections.flatMap((s) => s.items), sections, candidates, plainIds, terms, byColor: hexes.length > 0 };
+    return { visibleItems: sections.flatMap((s) => s.items), sections, candidates, plainIds, terms, byColor: hexes.length > 0, searchFilters };
   }, [baseItems, deferredQuery, filters, searchIndex, pinnedIds, collectionById, typeById, smart, byId]);
+
+  /**
+   * Resources the search also found, by their words or by Claude: they live on their own
+   * page, so they're listed after everything else. Filters are the library's, so any filter
+   * leaves them out.
+   */
+  const resourceHits = useMemo(() => {
+    if (!terms.length || filters.type || filters.collection || filters.kind || searchFilters.length) return [];
+    const plain = resources.filter((r) => {
+      const all = [r.title, r.url, r.caption, r.look, r.resourceGroup, ...r.noteText].filter(Boolean).join('\n').toLowerCase();
+      return terms.every((t) => all.includes(t));
+    });
+    const had = new Set(plain.map((r) => r.id));
+    const picks = smart && smart.query === deferredQuery.trim() && smart.picks ? smart.picks : [];
+    const found = picks.flatMap((p) => {
+      const item = had.has(p.id) ? undefined : resources.find((r) => r.id === p.id);
+      return item ? [{ item, why: p.reason as string | null }] : [];
+    });
+    return [...plain.map((item) => ({ item, why: null as string | null })), ...found];
+  }, [terms, filters, searchFilters, resources, smart, deferredQuery]);
 
   // ── Smart search ─────────────────────────────────────────
   const smartForQuery = smart && smart.query === deferredQuery.trim() ? smart : null;
@@ -342,7 +362,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
           query: q,
           // Only what the filters on screen allow; the whole library when there are none.
           scope: candidates.length === data.items.length ? null : candidates.map((it) => it.id),
-          exclude: plainIds,
+          exclude: [...plainIds, ...resourceHits.map((h) => h.item.id)],
         }),
         signal: ctrl.signal,
       });
@@ -356,7 +376,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
       setSmart(null);
       toast(e instanceof Error ? e.message : 'Smart search failed');
     }
-  }, [deferredQuery, terms, smart, candidates, plainIds, data.items.length]);
+  }, [deferredQuery, terms, smart, candidates, plainIds, resourceHits, data.items.length]);
   // A new search drops the last one's request.
   useEffect(() => {
     if (smart && smart.query !== deferredQuery.trim() && smart.status === 'loading') {
@@ -1308,7 +1328,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
 
         {/* Items */}
         <div className="px-4 md:px-6 pt-2 pb-16">
-          {visibleItems.length === 0 ? (
+          {visibleItems.length === 0 && resourceHits.length === 0 ? (
             <div className="py-24 text-center text-muted">
               <p>Nothing here{query ? <> for “{query}”</> : null}.</p>
               {terms.length > 0 &&
@@ -1338,6 +1358,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
             >
               {sections ? (
                 <>
+                  {!sections.length && smartForQuery?.status !== 'loading' && <p className="mt-2 text-muted">Nothing in the library, but {resourceHits.length === 1 ? 'a resource fits' : 'some resources fit'}.</p>}
                   {sections.map((sec, si) => {
                     const offset = stacked.parts.slice(0, si).reduce((n, x) => n + x.leads.length, 0);
                     return (
@@ -1350,7 +1371,8 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
                       </section>
                     );
                   })}
-                  {smartForQuery?.status === 'loading' && <SmartLooking className={sections.length ? 'mt-10' : undefined} />}
+                  <ResourceHits hits={resourceHits} />
+                  {smartForQuery?.status === 'loading' && <SmartLooking className="mt-10" />}
                 </>
               ) : (
                 <>
@@ -1545,6 +1567,39 @@ function Chip({
         {dismissible && <span className="ml-1.5 text-black/30">×</span>}
       </span>
     </button>
+  );
+}
+
+/** Resources a search found, opening at their source as they do on the Resources page. */
+function ResourceHits({ hits }: { hits: { item: ResourceHit; why: string | null }[] }) {
+  if (!hits.length) return null;
+  return (
+    <section className="mt-10 max-w-[880px]" aria-label="In Resources">
+      <h2 className="mb-2 flex items-baseline gap-2 font-content italic text-muted">
+        In Resources
+        <span className="not-italic font-sans tabular-nums text-muted/70">{hits.length}</span>
+      </h2>
+      <ul className="border-t border-hairline">
+        {hits.map(({ item, why }) => (
+          <li key={item.id} className="border-b border-hairline">
+            <a
+              href={item.url ?? `/elements/${item.id}`}
+              {...(item.url ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              className="group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-2.5 transition-colors duration-150 ease-out hover:bg-black/[0.02]"
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-content group-hover:text-ink">{item.title}</span>
+                {why && <span className="block text-muted">{why}</span>}
+              </span>
+              <span className="flex items-baseline gap-4 text-muted">
+                <span className="hidden max-w-[220px] truncate sm:inline">{hostOf(item.url)}</span>
+                <span>{item.resourceGroup}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

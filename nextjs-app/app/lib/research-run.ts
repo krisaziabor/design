@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidateTag } from 'next/cache';
 import { safeFetch } from '@/app/lib/ingest/safe-fetch';
 import { writeClient } from '@/sanity/lib/write-client';
-import { blockChannels, blockUrl, channelBlocks, searchBlocks, type ArenaBlock, type ArenaChannel } from './arena';
+import { ArenaAccessError, blockChannels, blockUrl, channelBlocks, searchBlocks, type ArenaBlock, type ArenaChannel } from './arena';
 import type { ClaudeImage } from './mobbin-plan';
 import { searchMuseums } from './museums';
 import { searchLibrary } from './research-library';
@@ -105,6 +105,8 @@ export async function runSiteSearches(briefId: string) {
   const takeaways = new Map<string, string>();
   const waiting = [...todo];
   const later: string[] = [];
+  /** Set once Are.na turns the site away, so the searches after it don't each ask again. */
+  let noArena: ArenaAccessError | null = null;
 
   const work = async () => {
     for (let s = waiting.shift(); s; s = waiting.shift()) {
@@ -114,9 +116,11 @@ export async function runSiteSearches(briefId: string) {
       }
       const followUp = s.turnKey ? doc.turns?.find((t) => t._key === s!.turnKey)?.text ?? '' : '';
       try {
+        if (noArena && s.source === 'arena') throw noArena;
         const t = await runOne(briefId, s, { brief: doc.brief, followUp, reference: seesReference(s) ? reference : [] }, have);
         if (t) takeaways.set(s._key, t);
       } catch (e) {
+        if (e instanceof ArenaAccessError) noArena = e;
         const msg = friendlyError(e);
         await writeClient
           .patch(briefId)

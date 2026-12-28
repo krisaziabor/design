@@ -1,11 +1,12 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import type { LibraryData, LibraryItem } from './library-types';
+import type { ClaudeImage } from './mobbin-plan';
 
 /**
- * Smart search: Claude reads the library's catalog (titles, notes, filing, makers, links)
- * and picks the items that fit a search in spirit, with a reason for each. It reads text
- * only, not the pictures.
+ * Smart search: Claude reads the library's catalog (titles, notes, filing, makers, links,
+ * and how each picture looks, written once by app/lib/looks.ts) and picks the items that fit
+ * a search in spirit, with a reason for each.
  */
 
 const MODEL = 'claude-opus-5-5';
@@ -40,10 +41,12 @@ function catalogLine(it: LibraryItem, names: Map<string, string>) {
     `title: ${clip(it.title, 120)}`,
     it.typeId && names.get(it.typeId) && `type: ${names.get(it.typeId)}`,
     it.collectionIds.length > 0 && `collections: ${it.collectionIds.map((id) => names.get(id)).filter(Boolean).join(', ')}`,
+    it.resourceGroup && `resource: ${it.resourceGroup}`,
     `kind: ${it.kind}`,
     (it.creator?.name || it.creator?.handle) && `by: ${[it.creator?.name, it.creator?.handle].filter(Boolean).join(' ')}`,
     host(it.url) && `site: ${host(it.url)}`,
     it.dateAdded && `added: ${it.dateAdded.slice(0, 10)}`,
+    it.look && `looks like: ${clip(it.look, 420)}`,
     it.caption && `caption: ${clip(it.caption, 240)}`,
     it.claudeNote && `filing note: ${clip(it.claudeNote, 240)}`,
     it.noteText.length > 0 && `owner's notes: ${clip(it.noteText.join(' / '), 500)}`,
@@ -58,7 +61,7 @@ function system(data: LibraryData) {
   data.collections.forEach((c) => names.set(c.id, c.kind === 'project' ? `${c.name} (project)` : c.name));
   return `You search a private design-inspiration library for its owner, a product designer. Their plain search found too little, so they want you to use context: what the words mean, related ideas, synonyms, the kind of design they are probably after.
 
-Each line below is one item. You only see text: titles, the Type and collections it is filed under, who made it, where it came from, its caption, the note written when it was filed, and the owner's own notes. You can't see the images, so lean on the filing note and the owner's notes for what an item looks like.
+Each line below is one item. You only see text: its title, the Type and collections it is filed under, who made it, where it came from, how it looks (written from the picture), its caption, the note written when it was filed, and the owner's own notes. Titles are often file names that say nothing, so go by how it looks. An item with no "looks like" hasn't been described yet: use its other details. An item marked "resource" is something to read or use (a tool, gallery, article), not to look at; pick it when it would help with what they are after.
 
 Pick the items that genuinely fit the search, best first, up to ${MAX_PICKS}. Fewer is better than padding: an empty list is a fine answer when nothing fits. For each, write one short reason (under 16 words) saying what about it fits, in plain words, without repeating the title. Only use ids from the catalog.
 
@@ -87,7 +90,7 @@ const SCHEMA = {
 /**
  * `scope` limits picks to these ids (the filters on screen); null means the whole library.
  * `exclude` are ids the plain search already shows. `brief` is what the search is for, when
- * it's part of a Research brief rather than the search field.
+ * it's part of a Research brief rather than the search field; `reference` is the picture that began it.
  */
 export async function smartSearch(
   query: string,
@@ -95,6 +98,7 @@ export async function smartSearch(
   scope: Set<string> | null,
   exclude: Set<string>,
   brief?: string,
+  reference: ClaudeImage[] = [],
 ): Promise<SmartPick[]> {
   const lines = [`Search: ${query}`];
   if (brief) lines.push(`This one is research for a design brief, with no plain search before it, so obvious matches count too. The search is a set of keywords; an item needn't match them all.\n\n${brief}`);
@@ -109,7 +113,18 @@ export async function smartSearch(
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: [{ type: 'text', text: system(data), cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: lines.join('\n\n') }],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          ...reference.flatMap((img) => [
+            { type: 'text' as const, text: 'REFERENCE (what the brief started from, not in the catalog)' },
+            { type: 'image' as const, source: { type: 'base64' as const, media_type: img.mediaType, data: img.data } },
+          ]),
+          { type: 'text' as const, text: lines.join('\n\n') },
+        ],
+      },
+    ],
   });
 
   if (response.stop_reason === 'refusal') throw new SmartSearchRefusedError('Claude declined this search');
