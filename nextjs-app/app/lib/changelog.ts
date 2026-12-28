@@ -14,6 +14,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-28',
+    title: 'Shared research comes on paper',
+    changes: [
+      'A shared research page is a printed brief on a desk: the question first, then how it was looked for (which tools, which keywords), what turned up, and the findings.',
+      'Pictures are laid out by importance. Each search opens with what it was after and its best find, then the next few with their notes, then the rest small. Any of them opens larger.',
+      'The foot of the sheet is signed, says what the page, Research and the library are, and is where more time is asked for.',
+      'Preview in the share window shows the page before a link is made, as one long sheet or as pages to flip through.',
+      'The brief’s own words are included unless Include the brief is turned off.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     title: 'Search sees the pictures',
     changes: [
       'Claude can describe how every item looks, so searching “frosted glass” or “pale green” finds things saved as “Image” or a file name. Review shows how many are left and what describing them costs; new items are described as they’re added.',

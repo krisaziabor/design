@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { getSession } from '@/app/lib/auth/server';
 import SharedResearchView from '@/app/components/share/SharedResearchView';
 import { AskForm, TimeLeft } from '@/app/components/share/Access';
+import Sheet from '@/app/components/share/paper/Sheet';
+import { PAPER } from '@/app/lib/paper';
 import KeepLooking from '@/app/components/share/KeepLooking';
 import { accessOf, canAsk, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
 import { sharedResearch } from '@/app/lib/share-research';
@@ -23,7 +25,22 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+function Notice({ title, body, paper = false, children }: { title: string; body: string; paper?: boolean; children?: React.ReactNode }) {
+  // Research comes on paper, so what's said about it does too.
+  if (paper)
+    return (
+      <div className="flex min-h-dvh bg-[rgb(var(--desk))] p-3 text-[14px] leading-[1.4] text-ink">
+        <Sheet paper={PAPER} className="m-auto w-full max-w-[420px] animate-sheet-in">
+          <div className="flex min-h-[460px] flex-col justify-between gap-12 p-7">
+            <div className="flex flex-col gap-3">
+              <h1 className="font-content text-[30px] leading-[1.1] tracking-[-0.015em]">{title}</h1>
+              <p className="text-muted">{body}</p>
+            </div>
+            {children}
+          </div>
+        </Sheet>
+      </div>
+    );
   return (
     <Frame>
       <div className="m-auto flex w-full max-w-[380px] flex-col gap-4 px-5 py-16">
@@ -48,11 +65,13 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   );
   if (!share || !status || !share.exists || status === 'revoked') return unavailable;
 
+  const paper = Boolean(share.briefId);
   if (status === 'waiting') {
     const owner = await getSession();
     return (
       <Notice
-        title={share.briefId ? 'Shared design research' : 'A shared design reference'}
+        paper={paper}
+        title={share.briefId ? 'Design research' : 'A shared design reference'}
         body={`It opens once, in this browser, and stays here for ${VIEW_HOURS} hours. Nobody else can open the link after that.`}
       >
         <form method="post" action={`/s/${token}/open`} className="flex flex-col gap-2">
@@ -77,7 +96,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   if (!access.until) {
     if (access.ready) {
       return (
-        <Notice title="More access is approved" body={`It opens in this browser and stays here for ${VIEW_HOURS} hours.`}>
+        <Notice paper={paper} title="More access is approved" body={`It opens in this browser and stays here for ${VIEW_HOURS} hours.`}>
           <form method="post" action={`/s/${token}/open`}>
             <button type="submit" className="h-9 w-full rounded-[6px] bg-ink px-3 text-off-white transition-colors duration-150 ease-out hover:bg-ink/90">
               View
@@ -88,14 +107,15 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     }
     if (access.asked?.status === 'pending') {
       return (
-        <Notice title="Request sent" body="Once it’s approved, it can be opened from this page, in this browser. Keep the link to come back later.">
+        <Notice paper={paper} title="Request sent" body="Once it’s approved, it can be opened from this page, in this browser. Keep the link to come back later.">
           <KeepLooking />
         </Notice>
       );
     }
-    if (access.asked?.status === 'declined') return <Notice title="The request was declined" body="Ask whoever sent the link about it." />;
+    if (access.asked?.status === 'declined') return <Notice paper={paper} title="The request was declined" body="Ask whoever sent the link about it." />;
     return (
       <Notice
+        paper={paper}
         title={access.before ? `The ${VIEW_HOURS} hours are up` : status === 'expired' ? 'This link has expired' : 'This link isn’t open in this browser'}
         body={mayAsk ? `Whoever shared it can approve ${access.before ? 'another' : ''} ${VIEW_HOURS} hours here.`.replace('  ', ' ') : 'It can’t take more requests. Ask whoever sent it for a new one.'}
       >
@@ -108,11 +128,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   if (share.briefId) {
     const research = await sharedResearch(share.briefId, share.withBrief);
     if (!research) return unavailable;
-    return (
-      <Frame>
-        <SharedResearchView research={research} media={`/s/${token}/media/images`} footer={footer} />
-      </Frame>
-    );
+    return <SharedResearchView research={research} media={`/s/${token}/media/images`} access={footer} />;
   }
 
   const item = share.itemId ? await sharedItem(share.itemId) : null;
