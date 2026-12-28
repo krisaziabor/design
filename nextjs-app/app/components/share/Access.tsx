@@ -22,7 +22,7 @@ export function TimeLeft({ access, token, mayAsk }: { access: Access; token: str
   const hours = Math.max(1, Math.round((Date.parse(access.until!) - Date.now()) / 3600_000));
   const { asked, ready } = access;
   return (
-    <div id="access" className="flex max-w-[380px] flex-col gap-2 text-muted">
+    <div id="access" className="flex max-w-[560px] flex-col gap-2 text-muted">
       <p>
         Here for about {hours} more {hours === 1 ? 'hour' : 'hours'}, in this browser only.
         {ready && ` Another ${VIEW_HOURS} hours are approved, and can be started here once these are up.`}
@@ -35,7 +35,7 @@ export function TimeLeft({ access, token, mayAsk }: { access: Access; token: str
           <summary className="w-fit cursor-pointer list-none underline decoration-black/20 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink [&::-webkit-details-marker]:hidden">
             Ask for more time
           </summary>
-          <div className="pt-3">
+          <div className="max-w-[380px] pt-3">
             <AskForm token={token} />
           </div>
         </details>

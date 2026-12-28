@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { NextRequest } from 'next/server';
 import { accessOf, answerAccess, askForAccess, canAsk, canView, claimShare, findShare, getPendingAccess, isLive, newSecret, openApproved, sha256, shareStatus } from '@/app/lib/share';
-import { sharedResearch } from '@/app/lib/share-research';
+import { printable, sharedResearch } from '@/app/lib/share-research';
 import { GET as media } from '@/app/s/[token]/media/[...path]/route';
 import { POST as ask } from '@/app/s/[token]/ask/route';
 import { visitor } from './support/next-headers.mjs';
@@ -153,22 +153,32 @@ test('shared research carries its results, and none of what’s private', async 
   seed(structuredClone(item), {
     _id: 'mobbinBrief-1',
     _type: 'mobbinBrief',
+    _createdAt: '2026-12-08T23:30:00Z',
     title: 'Card sorting',
     brief: 'MY BRIEF',
     turns: [{ _key: 't1', text: 'A FOLLOW-UP' }],
     feedback: [{ rating: 'poor', text: 'TOO DULL' }],
     folderName: 'SECRET FOLDER',
-    searches: [{ _key: 's1', source: 'library', query: 'posters', status: 'done' }, { _key: 's2', source: 'mobbin', query: 'card board', status: 'done' }],
+    searches: [{ _key: 's1', source: 'library', query: 'posters', status: 'done', why: 'Posters already kept' }, { _key: 's2', source: 'mobbin', query: 'card board', status: 'done' }],
     results: [
       { _key: 'r1', searchKey: 's1', source: 'library', appName: 'Poster', image: image(PIC), savedElement: { _ref: 'item-1' } },
-      { _key: 'r2', searchKey: 's2', source: 'mobbin', appName: 'Trello', image: image(OTHER) },
+      { _key: 'r2', searchKey: 's2', source: 'mobbin', appName: '7b3b99af653421475e11de2b6e612761.jpg', note: 'x', image: image(OTHER) },
     ],
   });
   const closed = (await sharedResearch('mobbinBrief-1', false))!;
   assert.equal(closed.count, 2);
+  assert.equal(closed.made, '8 December 2026');
+  const [kept, found] = closed.sections.map((x) => x.searches[0]);
+  assert.equal(kept.why, 'Posters already kept');
+  assert.deepEqual([found.results[0].title, found.results[0].note], [null, null], 'neither a file name nor a stray letter is printed');
   for (const words of PRIVATE) assert.ok(!JSON.stringify(closed).includes(words), words);
   const withBrief = JSON.stringify(await sharedResearch('mobbinBrief-1', true));
   assert.ok(withBrief.includes('MY BRIEF'));
   for (const words of PRIVATE.slice(1)) assert.ok(!withBrief.includes(words), words);
   assert.equal(await sharedResearch('mobbinBrief-2', false), null);
+});
+
+test('file names aren’t printed as titles; real names are', () => {
+  for (const name of ['image (1).png', 'tobe-1.jpg', '2c796e74c9d06b8ec98bd57234567d84', '4DD79A48-8BF2-40DE-8F82-F03891A54EBB', 'CleanShot 2026-01-02 at 10.11.12@2x', 'a.jpg?stp=dst-jpg', '', null]) assert.equal(printable(name), null, String(name));
+  for (const name of ['Beads from a Rosary', 'Miro', 'MUTHESIUS PARALLAX', 'Trompe l’oeil with Palettes and Miniature', 'codemap']) assert.equal(printable(name), name);
 });

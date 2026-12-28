@@ -6,11 +6,12 @@ import type { SharedResearch, SharedResult, SharedSection } from './share-types'
 
 type Raw = {
   brief: {
+    made: string;
     title?: string;
     brief?: string;
     summary?: string;
     from: { _key: string; snapshot: string | null; noteRef: string | null; item: { title: string | null; ref: string | null } | null }[] | null;
-    searches: { _key: string; source?: string; query?: string; platform?: string; trait?: string; leap?: boolean }[] | null;
+    searches: { _key: string; source?: string; query?: string; platform?: string; trait?: string; leap?: boolean; why?: string }[] | null;
     results:
       | {
           _key: string;
@@ -29,10 +30,10 @@ type Raw = {
 
 const QUERY = `{
   "brief": *[_type == "mobbinBrief" && _id == $id][0]{
-    title, brief, summary,
+    "made": _createdAt, title, brief, summary,
     "from": fromNotes[]{ _key, "snapshot": snapshot.asset._ref, "noteRef": *[_type == "elements" && _id == ^.itemId][0].comments[_key == ^.noteKey][0].snapshot.asset._ref,
       "item": *[_type == "elements" && _id == ^.itemId][0]{ "title": fileName, "ref": coalesce(image.asset._ref, thumbnail.asset._ref) } },
-    "searches": searches[]{ _key, source, query, platform, trait, leap },
+    "searches": searches[]{ _key, source, query, platform, trait, leap, why },
     "results": results[]{ _key, searchKey, source, sourceUrl, mobbinUrl, maker, appName, note, "ref": image.asset._ref }
   }
 }`;
@@ -44,6 +45,16 @@ const QUERY = `{
 const typed = (brief: string, started: boolean) => (started ? brief.replace(/(?:^|\n\n---\n\n)(?:Starting from|From a note on) “[\s\S]*$/, '') : brief).trim();
 
 const web = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : null);
+
+/** A name worth printing. Pictures from Are.na are often called after their file; those go by their note instead. */
+export function printable(name?: string | null) {
+  const n = (name ?? '').replace(/\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i, '').trim();
+  if (!n || n !== (name ?? '').trim()) return null;
+  return /^(untitled|image|img|cleanshot|screenshot|screen shot|tumblr_)/i.test(n) || (/^[\w-]{16,}$/.test(n) && /\d/.test(n)) ? null : n;
+}
+
+/** Now and then a note comes back as a stray character. */
+const written = (note?: string | null) => (note && note.trim().length > 3 ? note.trim() : null);
 
 /**
  * What a shared research page shows: the title, what was found, and each result with why it
@@ -64,9 +75,9 @@ export async function sharedResearch(briefId: string, withBrief: boolean): Promi
     const list = bySearch.get(r.searchKey) ?? [];
     list.push({
       key: r._key,
-      title: r.appName || 'Untitled',
+      title: printable(r.appName),
       maker: r.maker || null,
-      note: r.note || null,
+      note: written(r.note),
       image,
       original: web(r.sourceUrl),
       page: page ? { href: page, label: openLabel({ source, mobbinUrl: page }) } : null,
@@ -85,9 +96,11 @@ export async function sharedResearch(briefId: string, withBrief: boolean): Promi
     const search = {
       key: s._key,
       query: s.query ?? '',
-      where: `${source !== 'mobbin' ? SOURCE_LABELS[source] : platform === 'ios' ? 'iOS' : 'Web'}${s.leap ? ' · Leap' : ''}`,
+      why: s.why || null,
+      source,
+      where: source === 'mobbin' ? `Mobbin, ${platform === 'ios' ? 'iOS' : 'web'}` : SOURCE_LABELS[source],
+      leap: Boolean(s.leap),
       platform,
-      small: source === 'museum' || source === 'library' || Boolean(s.trait),
       results,
     };
     const trait = s.trait || null;
@@ -107,6 +120,7 @@ export async function sharedResearch(briefId: string, withBrief: boolean): Promi
   return {
     // An untitled brief is named after its first words, which are only shown by choice.
     title: b.title || 'Design research',
+    made: new Date(b.made).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
     summary: b.summary || null,
     brief: text || (withBrief && from.length) ? { text: text || null, from } : null,
     sections,

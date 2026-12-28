@@ -88,7 +88,7 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const research = item.kind === 'research';
-  const [withBrief, setWithBrief] = useState(false);
+  const [withBrief, setWithBrief] = useState(true);
   const urlRef = useRef<HTMLInputElement>(null);
   const makeRef = useRef<HTMLButtonElement>(null);
 
@@ -164,7 +164,7 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
         <p className="font-content text-[16px] leading-[1.35]">Share “{item.title}”</p>
         <p className="text-muted">
           {research
-            ? 'A link for one person. The first browser to open it can see the results and why each one fits, for 24 hours. Results that arrive later show up too. If nobody opens it, it expires in 7 days. Requests for more time wait in Review.'
+            ? 'A link for one person. The first browser to open it can read it as a printed brief, for 24 hours: what was asked, how it was looked for, and what turned up. Results that arrive later show up too. If nobody opens it, it expires in 7 days. Requests for more time wait in Review.'
             : 'A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it expires in 7 days. Requests for more time wait in Review.'}
         </p>
       </div>
@@ -199,6 +199,11 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
               <span className="mr-auto">
                 <Switch checked={withBrief} onChange={setWithBrief} label="Include the brief" title="Show the brief’s own words and the pictures it started from" />
               </span>
+            )}
+            {research && (
+              <a href={`/research/paper/${encodeURIComponent(item.id)}${withBrief ? '' : '?brief=0'}`} target="_blank" rel="noopener" className={`${btnQuiet} leading-8`}>
+                Preview ↗
+              </a>
             )}
             <button type="button" className={btnQuiet} onClick={onClose}>
               Cancel

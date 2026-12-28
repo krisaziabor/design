@@ -7,7 +7,8 @@ export type SharedImage = { file: string; aspect: number };
 
 export type SharedResult = {
   key: string;
-  title: string;
+  /** Null when all there is is a file name. */
+  title: string | null;
   maker: string | null;
   /** Why it fits. */
   note: string | null;
@@ -17,10 +18,22 @@ export type SharedResult = {
   /** Its page where it was found; null for something from the library. */
   page: { href: string; label: string } | null;
 };
-export type SharedSearch = { key: string; query: string; where: string; platform: MobbinPlatform; small: boolean; results: SharedResult[] };
+export type SharedSearch = {
+  key: string;
+  query: string;
+  /** What this search was for, in Claude’s words. */
+  why: string | null;
+  source: ResearchSource;
+  where: string;
+  /** The same idea looked for in another field. */
+  leap: boolean;
+  platform: MobbinPlatform; results: SharedResult[];
+};
 export type SharedSection = { key: string; trait: string | null; searches: SharedSearch[] };
 export type SharedResearch = {
   title: string;
+  /** When the brief was sent, as a date. */
+  made: string;
   summary: string | null;
   brief: { text: string | null; from: { key: string; title: string; image: SharedImage }[] } | null;
   sections: SharedSection[];

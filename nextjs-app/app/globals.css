@@ -46,6 +46,10 @@
   --hairline: 228 228 228;
   --well: 239 239 239;
   --tint: 13 14 18;
+  /* Shared research: a sheet of paper on a desk. */
+  --desk: 231 230 227;
+  --paper: 252 252 250;
+  --paper-foot: 246 245 241;
   color-scheme: light;
 }
 html.dark {
@@ -57,6 +61,9 @@ html.dark {
   --hairline: 44 44 46;
   --well: 32 32 34;
   --tint: 255 255 255;
+  --desk: 13 13 14;
+  --paper: 29 29 30;
+  --paper-foot: 25 25 26;
   color-scheme: dark;
 }
 
@@ -122,6 +129,19 @@ html.dark {
   .animate-pen {
     stroke-dasharray: 1 2;
     animation: pen 1s cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+  }
+  /* A sheet of paper being put down. */
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(36px) rotate(0.5deg); }
+    to { opacity: 1; transform: none; }
+  }
+  .animate-sheet-in {
+    animation: sheet-in 520ms cubic-bezier(0.165, 0.84, 0.44, 1) both;
+  }
+  /* A picture (--a, its aspect ratio) as large as its cell allows, sitting on the cell's foot. */
+  @media (min-width: 768px) {
+    .fit { container-type: size; display: flex; align-items: flex-end; height: 100%; min-height: 0; }
+    .fit > * { width: min(100cqw, 100cqh * var(--a)); }
   }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -203,6 +223,7 @@ html.dark {
 
   @media (prefers-reduced-motion: reduce) {
     .animate-pen,
+    .animate-sheet-in,
     .animate-tile-in,
     .animate-fade-in,
     .animate-page-enter,
