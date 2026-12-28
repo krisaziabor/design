@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getSession } from '@/app/lib/auth/server';
 import SharedResearchView from '@/app/components/share/SharedResearchView';
-import { canView, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
+import { AskForm, TimeLeft } from '@/app/components/share/Access';
+import KeepLooking from '@/app/components/share/KeepLooking';
+import { accessOf, canAsk, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
 import { sharedResearch } from '@/app/lib/share-research';
 
 export const dynamic = 'force-dynamic';
@@ -42,9 +44,9 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   const status = share ? shareStatus(share) : null;
 
   const unavailable = (
-    <Notice title="This link isn’t available" body="Share links open once, for one person, and then expire. Ask whoever sent it for a new one." />
+    <Notice title="This link isn’t available" body="It may have been taken back, or what it showed is gone. Ask whoever sent it for a new one." />
   );
-  if (!share || !status || !(share.itemId || share.briefId)) return unavailable;
+  if (!share || !status || !share.exists || status === 'revoked') return unavailable;
 
   if (status === 'waiting') {
     const owner = await getSession();
@@ -68,16 +70,47 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   }
 
   const store = await cookies();
-  if (!canView(share, store.get(VIEWER_COOKIE)?.value)) return unavailable;
-  const hoursLeft = Math.max(1, Math.round((Date.parse(share.viewUntil!) - Date.now()) / 3600_000));
+  const secret = store.get(VIEWER_COOKIE)?.value;
+  const access = accessOf(share, secret);
+  const mayAsk = canAsk(share, secret);
+
+  if (!access.until) {
+    if (access.ready) {
+      return (
+        <Notice title="More access is approved" body={`It opens in this browser and stays here for ${VIEW_HOURS} hours.`}>
+          <form method="post" action={`/s/${token}/open`}>
+            <button type="submit" className="h-9 w-full rounded-[6px] bg-ink px-3 text-off-white transition-colors duration-150 ease-out hover:bg-ink/90">
+              View
+            </button>
+          </form>
+        </Notice>
+      );
+    }
+    if (access.asked?.status === 'pending') {
+      return (
+        <Notice title="Request sent" body="Once it’s approved, it can be opened from this page, in this browser. Keep the link to come back later.">
+          <KeepLooking />
+        </Notice>
+      );
+    }
+    if (access.asked?.status === 'declined') return <Notice title="The request was declined" body="Ask whoever sent the link about it." />;
+    return (
+      <Notice
+        title={access.before ? `The ${VIEW_HOURS} hours are up` : status === 'expired' ? 'This link has expired' : 'This link isn’t open in this browser'}
+        body={mayAsk ? `Whoever shared it can approve ${access.before ? 'another' : ''} ${VIEW_HOURS} hours here.`.replace('  ', ' ') : 'It can’t take more requests. Ask whoever sent it for a new one.'}
+      >
+        {mayAsk && <AskForm token={token} />}
+      </Notice>
+    );
+  }
+  const footer = <TimeLeft access={access} token={token} mayAsk={mayAsk} />;
 
   if (share.briefId) {
     const research = await sharedResearch(share.briefId, share.withBrief);
     if (!research) return unavailable;
-    // `leftOut` is for whoever made the link; the visitor's page never carries it.
     return (
       <Frame>
-        <SharedResearchView research={{ ...research, leftOut: 0 }} media={`/s/${token}/media/images`} hoursLeft={hoursLeft} />
+        <SharedResearchView research={research} media={`/s/${token}/media/images`} footer={footer} />
       </Frame>
     );
   }
@@ -126,9 +159,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
               </>
             )}
           </dl>
-          <p className="text-muted">
-            Here for about {hoursLeft} more {hoursLeft === 1 ? 'hour' : 'hours'}, in this browser only.
-          </p>
+          {footer}
         </div>
       </main>
     </Frame>

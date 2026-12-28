@@ -10,7 +10,6 @@ export const runtime = 'nodejs';
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const WHY = {
   missing: [404, 'That item is gone'],
-  gs: [409, 'GS items can’t be shown on the sign-in page'],
   picture: [409, 'It has no picture to show'],
   full: [409, `The sign-in page is full (${SIGNIN_MAX}). Take one off first`],
 } as const;

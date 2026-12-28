@@ -65,5 +65,6 @@ export const whyFailed = (failed: FilingFailure) => `Claude couldn’t file it: 
 
 export type CaptureCount = { count: number; latest: string | null };
 
-/** "1 item from Chrome to review" */
-export const reviewCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'} from Chrome to review`;
+/** "1 item from Chrome to review", "2 items from Chrome and 1 access request to review" */
+export const reviewCount = (n: number, asks = 0) =>
+  `${[n && `${n} ${n === 1 ? 'item' : 'items'} from Chrome`, asks && `${asks} access ${asks === 1 ? 'request' : 'requests'}`].filter(Boolean).join(' and ')} to review`;

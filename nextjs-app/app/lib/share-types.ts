@@ -26,6 +26,26 @@ export type SharedResearch = {
   sections: SharedSection[];
   sources: ResearchSource[];
   count: number;
-  /** Results held back because they're in GS, or their library item is gone. For the owner, never the visitor. */
-  leftOut: number;
 };
+
+export type AccessStatus = 'pending' | 'approved' | 'declined';
+
+/** Someone with a link asking to see it for longer, or again. */
+export type AccessRequest = {
+  id: string;
+  name: string;
+  note: string | null;
+  askedAt: string;
+  status: AccessStatus;
+  /** Approved: whether they've come back yet, and until when it's theirs. */
+  openedAt: string | null;
+  viewUntil: string | null;
+};
+/** One waiting in Review. */
+export type PendingAccess = Pick<AccessRequest, 'id' | 'name' | 'note' | 'askedAt'> & {
+  title: string;
+  href: string;
+  /** Asked from the browser that opened the link, rather than another one. */
+  sameBrowser: boolean;
+};
+export type AccessCount = { count: number; latest: string | null };

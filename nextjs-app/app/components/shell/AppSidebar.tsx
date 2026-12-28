@@ -8,7 +8,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { toggleTheme, useTheme } from '@/app/lib/theme';
 import { Signature } from './Signature';
 import { ResearchDot } from '@/app/components/research/ResearchDock';
-import { useReviewCount } from '@/app/components/review/store';
+import { useAccessCount, useReviewCount } from '@/app/components/review/store';
 
 const PAGES = [
   { href: '/', label: 'Library' },
@@ -38,7 +38,7 @@ export default function AppSidebar({
 }) {
   const pathname = usePathname();
   const theme = useTheme();
-  const toReview = useReviewCount();
+  const toReview = useReviewCount() + useAccessCount();
   return (
     <AnimatePresence>
       {open && (

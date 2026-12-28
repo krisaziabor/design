@@ -6,12 +6,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import Switch from '@/app/components/shell/Switch';
 import { toast } from '@/app/components/shell/toast';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
-import type { ShareStatus } from '@/app/lib/share-types';
+import type { AccessRequest, ShareStatus } from '@/app/lib/share-types';
+import { AccessButtons } from '@/app/components/review/AccessRequests';
 
 type Status = ShareStatus;
 /** What's being shared: an item, or a research page. */
 type Subject = { kind: 'item' | 'research'; id: string; title: string };
-type Link = { id: string; createdAt: string; expiresAt: string; openedAt: string | null; viewUntil: string | null; status: Status };
+type Link = { id: string; createdAt: string; expiresAt: string; openedAt: string | null; viewUntil: string | null; status: Status; live: boolean; requests: AccessRequest[] };
 
 const btnQuiet =
   'h-8 rounded-[6px] px-3 text-muted outline-none transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink focus-visible:bg-black/[0.06] focus-visible:text-ink';
@@ -88,7 +89,6 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const research = item.kind === 'research';
   const [withBrief, setWithBrief] = useState(false);
-  const [leftOut, setLeftOut] = useState(0);
   const urlRef = useRef<HTMLInputElement>(null);
   const makeRef = useRef<HTMLButtonElement>(null);
 
@@ -135,7 +135,6 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Couldn’t make a link');
       setFresh({ id: j.link.id, url: j.url });
-      setLeftOut(j.leftOut ?? 0);
       setLinks((l) => [j.link as Link, ...(l ?? [])]);
       await copy(j.url);
     } catch (e) {
@@ -147,7 +146,7 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
 
   async function revoke(l: Link) {
     const before = links;
-    setLinks((list) => list?.map((x) => (x.id === l.id ? { ...x, status: 'revoked' } : x)) ?? null);
+    setLinks((list) => list?.map((x) => (x.id === l.id ? { ...x, status: 'revoked', live: false } : x)) ?? null);
     if (fresh?.id === l.id) setFresh(null);
     const res = await fetch('/api/share', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: l.id }) }).catch(() => null);
     if (!res?.ok) {
@@ -156,14 +155,17 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
     } else toast('Link revoked');
   }
 
+  const answered = (link: string, id: string, status: AccessRequest['status']) =>
+    setLinks((list) => list?.map((x) => (x.id === link ? { ...x, requests: x.requests.map((r) => (r.id === id ? { ...r, status } : r)) } : x)) ?? null);
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <p className="font-content text-[16px] leading-[1.35]">Share “{item.title}”</p>
         <p className="text-muted">
           {research
-            ? 'A link for one person. The first browser to open it can see the results and why each one fits, for 24 hours. Results that arrive later show up too. If nobody opens it, it expires in 7 days.'
-            : 'A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it expires in 7 days.'}
+            ? 'A link for one person. The first browser to open it can see the results and why each one fits, for 24 hours. Results that arrive later show up too. If nobody opens it, it expires in 7 days. Requests for more time wait in Review.'
+            : 'A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it expires in 7 days. Requests for more time wait in Review.'}
         </p>
       </div>
 
@@ -190,11 +192,6 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
               </button>
             </div>
             <p className="text-muted">Copied. It’s only shown now, so send it before closing this.</p>
-            {leftOut > 0 && (
-              <p className="text-muted">
-                {leftOut === 1 ? 'One result is' : `${leftOut} results are`} left out: in GS, from the same source as something in GS, or no longer in the library.
-              </p>
-            )}
           </motion.div>
         ) : (
           <motion.div key="make" exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }} className="flex items-center justify-end gap-1.5">
@@ -218,18 +215,21 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
           <p className="pb-1 font-content italic text-muted">{research ? 'Links for this research' : 'Links for this item'}</p>
           <ul className="flex flex-col">
             {links.map((l) => (
-              <li key={l.id} className="flex items-center gap-2.5 py-1.5">
-                <span aria-hidden className={`h-[7px] w-[7px] shrink-0 rounded-full ${DOT[l.status]} ${l.status === 'waiting' ? 'animate-pulse' : ''}`} />
-                <span className={`min-w-0 flex-1 ${l.status === 'waiting' || l.status === 'open' ? 'text-ink' : 'text-muted'}`}>{describe(l)}</span>
-                {(l.status === 'waiting' || l.status === 'open') && (
-                  <button
-                    type="button"
-                    onClick={() => revoke(l)}
-                    className="-mr-1.5 h-7 shrink-0 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
-                  >
-                    Revoke
-                  </button>
-                )}
+              <li key={l.id} className="py-1.5">
+                <div className="flex items-center gap-2.5">
+                  <span aria-hidden className={`h-[7px] w-[7px] shrink-0 rounded-full ${DOT[l.status]} ${l.status === 'waiting' ? 'animate-pulse' : ''}`} />
+                  <span className={`min-w-0 flex-1 ${l.status === 'waiting' || l.status === 'open' ? 'text-ink' : 'text-muted'}`}>{describe(l)}</span>
+                  {l.live && (
+                    <button
+                      type="button"
+                      onClick={() => revoke(l)}
+                      className="-mr-1.5 h-7 shrink-0 rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+                {l.status !== 'revoked' && l.requests.map((r) => <Asked key={r.id} r={r} onAnswer={(status) => answered(l.id, r.id, status)} />)}
               </li>
             ))}
           </ul>
@@ -243,6 +243,24 @@ function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Someone who asked for access through a link, and what came of it. */
+function Asked({ r, onAnswer }: { r: AccessRequest; onAnswer: (status: AccessRequest['status']) => void }) {
+  const over = r.viewUntil && Date.parse(r.viewUntil) < Date.now();
+  const state =
+    r.status === 'declined' ? 'declined' : r.status === 'pending' ? 'asks for access' : !r.viewUntil ? 'approved, not opened yet' : over ? 'finished' : `viewable until ${when(r.viewUntil)}`;
+  return (
+    <div className="ml-[17px] mt-1 flex items-start gap-2.5">
+      <div className={`min-w-0 flex-1 ${r.status === 'pending' ? 'text-ink' : 'text-muted'}`}>
+        <p className="break-words">
+          {r.name} · {state}
+        </p>
+        {r.status === 'pending' && r.note && <p className="whitespace-pre-line break-words font-content italic text-muted">{r.note}</p>}
+      </div>
+      {r.status === 'pending' && <AccessButtons request={r} onAnswer={onAnswer} />}
     </div>
   );
 }

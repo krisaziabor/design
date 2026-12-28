@@ -11,7 +11,7 @@ import type { SharedImage, SharedResearch, SharedResult } from '@/app/lib/share-
  * A research page as a visitor sees it: read, not worked in. Everything it draws comes from
  * `research`, so its look can change here without touching what a link may show.
  */
-export default function SharedResearchView({ research, media, hoursLeft }: { research: SharedResearch; media: string; hoursLeft: number }) {
+export default function SharedResearchView({ research, media, footer }: { research: SharedResearch; media: string; footer: React.ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
   const all = useMemo(() => research.sections.flatMap((x) => x.searches.flatMap((s) => s.results)), [research]);
   const src = (image: SharedImage, w: number) => `${media}/${image.file}?w=${w}&fit=max&auto=format&q=90`;
@@ -80,9 +80,7 @@ export default function SharedResearchView({ research, media, hoursLeft }: { res
           </section>
         ))}
 
-        <p className="text-muted">
-          Here for about {hoursLeft} more {hoursLeft === 1 ? 'hour' : 'hours'}, in this browser only.
-        </p>
+        {footer}
       </article>
       <Enlarged results={all} openKey={open} onOpen={setOpen} src={src} />
     </MotionConfig>

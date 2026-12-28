@@ -44,7 +44,7 @@ import DefinitionCard, { useDefinitionHover } from './DefinitionCard';
 import DictionaryPeek from './DictionaryPeek';
 import AddTray, { type AddTrayHandle } from './AddTray';
 import ItemFiling from './ItemFiling';
-import { useReviewCount } from '@/app/components/review/store';
+import { useAccessCount, useReviewCount } from '@/app/components/review/store';
 import { reviewCount } from '@/app/lib/capture-types';
 import SearchField from './SearchField';
 import PillOutline from '@/app/components/shell/PillOutline';
@@ -141,7 +141,9 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
   const onCollectionCreated = useCallback((c: LibraryCollection) => setExtraCollections((list) => [...list, c]), []);
   const existingUrls = useMemo(() => new Set(data.items.map((i) => i.url).filter((u): u is string => Boolean(u))), [data.items]);
   const refreshLibrary = useCallback(() => router.refresh(), [router]);
-  const toReview = useReviewCount();
+  const fromChrome = useReviewCount();
+  const asks = useAccessCount();
+  const toReview = fromChrome + asks;
   const [dropActive, setDropActive] = useState(false);
 
   // ── URL-backed filter state ───────────────────────────────
@@ -930,7 +932,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
     out.push({
       id: 'review',
       group: 'Library',
-      label: toReview ? `Review ${reviewCount(toReview).replace(' to review', '')}` : 'Review what the extension saved',
+      label: toReview ? `Review ${reviewCount(fromChrome, asks).replace(' to review', '')}` : 'Review what the extension saved',
       keywords: 'chrome extension queue captures waiting add all',
       hint: 'g v',
       run: () => router.push('/review'),
@@ -1210,7 +1212,7 @@ export default function LibraryHome({ data }: { data: LibraryData }) {
               <Link
                 href="/review"
                 className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-box border border-black/[0.08] px-2 text-muted transition-colors duration-150 ease-out hover:border-black/[0.16] hover:text-ink"
-                title={`${reviewCount(toReview)}  g v`}
+                title={`${reviewCount(fromChrome, asks)}  g v`}
               >
                 Review
                 <span aria-hidden className="ml-0.5 h-[7px] w-[7px] rounded-full bg-yellow-400" />

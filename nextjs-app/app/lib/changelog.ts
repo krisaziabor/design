@@ -18,7 +18,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'Share… in a brief’s ··· menu makes a one-time link to its results, for someone who can’t sign in. It works like sharing an item: one browser, 24 hours, and it can be revoked at any point.',
       'The shared page has its own look, made for reading: the title, what was found, then every result with why it fits. Pictures enlarge, and the arrow keys step through them.',
-      'The brief’s own words stay private unless Include the brief is on. Follow-ups, feedback and how things are filed never show, and neither does anything in GS or from the same source as something in GS.',
+      'The brief’s own words stay private unless Include the brief is on. Follow-ups, feedback and how things are filed never show.',
+      'Anyone with a share link, to research or an item, can ask for more time: from the page before the 24 hours are up, or by opening the link again afterwards. Requests wait at the top of Review with a name and a reason, and approving one gives another 24 hours through the same link.',
+      'Items in GS are no longer held back. They can be shared, and shown on the sign-in page, like anything else.',
     ],
   },
   {

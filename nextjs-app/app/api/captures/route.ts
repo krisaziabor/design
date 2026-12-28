@@ -3,6 +3,7 @@ import { del } from '@vercel/blob';
 import { getSession } from '@/app/lib/auth/server';
 import { CAPTURE_KINDS, type CaptureKind } from '@/app/lib/capture-types';
 import { CAPTURE_ID_RE, finishCapture, getCaptureCount, getCaptures, purgeRemoved, type CaptureDoc } from '@/app/lib/captures';
+import { getAccessCount } from '@/app/lib/share';
 import { fileToMedia, IMAGE_ASSET_TYPES, readBlob, uploadAsset } from '@/app/lib/ingest/media';
 import { hostOf, tidyTitle } from '@/app/lib/ingest/metadata';
 import { assertPublicUrl, UnsafeUrlError } from '@/app/lib/ingest/safe-fetch';
@@ -18,10 +19,13 @@ const bad = (error: string, status = 400, code?: string) => NextResponse.json({ 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 const link = (v: unknown) => (typeof v === 'string' && /^https?:\/\//i.test(v) && v.length <= 4096 ? v : undefined);
 
-/** GET → what's waiting for review, newest first. ?count → just how many, and when the newest came in. */
+/** GET → what's waiting for review, newest first. ?count → just how many, and when the newest came in, and the same for people asking to see something shared. */
 export async function GET(req: NextRequest) {
   if (!(await getSession())) return bad('Unauthorized', 401);
-  if (req.nextUrl.searchParams.has('count')) return NextResponse.json(await getCaptureCount(), NO_STORE);
+  if (req.nextUrl.searchParams.has('count')) {
+    const [captures, access] = await Promise.all([getCaptureCount(), getAccessCount()]);
+    return NextResponse.json({ ...captures, access }, NO_STORE);
+  }
   after(() => purgeRemoved().catch((e) => console.error('purge captures', e)));
   return NextResponse.json({ captures: await getCaptures() }, NO_STORE);
 }

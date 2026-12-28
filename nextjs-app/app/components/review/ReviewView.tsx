@@ -8,6 +8,8 @@ import { toast } from '@/app/components/shell/toast';
 import { FILING_FAILURES, isFailed, isFiled, whyFailed, type Capture, type CaptureEdit } from '@/app/lib/capture-types';
 import type { LibraryCollection, LibraryTypeDef } from '@/app/lib/library-types';
 import { EASE_OUT } from '@/app/lib/motion';
+import type { PendingAccess } from '@/app/lib/share-types';
+import AccessRequests from './AccessRequests';
 import { addOnCommandEnter, CaptureActions, CaptureFields } from './CaptureEditor';
 import GetExtension from './GetExtension';
 import ReviewWall, { type Pick } from './ReviewWall';
@@ -35,9 +37,10 @@ const send = (id: string, body: unknown, keepalive = false) =>
 /**
  * /review: what the Chrome extension saved, before any of it is in the library. Everything
  * waiting fills the page as a wall of pictures; pressing one opens its details in a card that
- * floats beside it. Add all takes everything ready.
+ * floats beside it. Add all takes everything ready. Anyone asking to see something shared comes
+ * first, above the wall.
  */
-export default function ReviewView({ captures, types, collections }: { captures: Capture[]; types: LibraryTypeDef[]; collections: LibraryCollection[] }) {
+export default function ReviewView({ captures, requests, types, collections }: { captures: Capture[]; requests: PendingAccess[]; types: LibraryTypeDef[]; collections: LibraryCollection[] }) {
   const router = useRouter();
   const [items, setItems] = useState(captures);
   const itemsRef = useRef(items);
@@ -416,6 +419,7 @@ export default function ReviewView({ captures, types, collections }: { captures:
           if (pick?.open && !(e.target as HTMLElement).closest('[data-review-card], [data-review-tile]')) setPick({ ...pick, open: false, reveal: false });
         }}
       >
+        <AccessRequests initial={requests} />
         {items.length ? (
           <>
             <p className="mb-5 text-muted">Saved with the Chrome extension, and not in the library yet.</p>
