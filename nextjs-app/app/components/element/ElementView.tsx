@@ -259,7 +259,7 @@ export default function ElementView({
         </aside>
       </div>
       <Zoom item={zoom ? item : null} onClose={() => setZoom(false)} />
-      <ShareDialog item={{ id: item.id, title: item.title }} open={sharing} onClose={() => setSharing(false)} />
+      <ShareDialog item={{ kind: 'item', id: item.id, title: item.title }} open={sharing} onClose={() => setSharing(false)} />
       {dialog}
     </div>
   );

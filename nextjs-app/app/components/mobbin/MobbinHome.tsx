@@ -20,6 +20,7 @@ import {
   type MobbinResult,
   type ResearchSource,
 } from '@/app/lib/mobbin-types';
+import ShareDialog from '@/app/components/element/ShareDialog';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
 import { refreshResearch, RESEARCH_RAN_EVENT } from '@/app/components/research/store';
@@ -61,6 +62,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const [planningNew, setPlanningNew] = useState<string | null>(null);
   const [planningFollowUp, setPlanningFollowUp] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [sharing, setSharing] = useState(false);
   const { confirm, prompt, dialog } = useDialogs();
 
   // Waiting library, Are.na and museum searches are run by the ResearchDock (on every page, so a brief keeps
@@ -352,6 +354,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                   label: selected.pinned ? 'Unpin' : 'Pin to top',
                   onSelect: () => act(selected.id, { pinned: !selected.pinned }, (b) => ({ ...b, pinned: !b.pinned })),
                 },
+                { label: 'Share…', disabled: !selected.results.length, onSelect: () => setSharing(true) },
                 { label: 'More results on every search', disabled: !canMore, onSelect: more },
                 { kind: 'divider' },
                 { label: 'Delete brief…', onSelect: () => remove(selected) },
@@ -430,6 +433,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
         )}
       </div>
       {dialog}
+      {selected && <ShareDialog item={{ kind: 'research', id: selected.id, title: selected.title }} open={sharing} onClose={() => setSharing(false)} />}
     </AppShell>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getSession } from '@/app/lib/auth/server';
+import SharedResearchView from '@/app/components/share/SharedResearchView';
 import { canView, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
+import { sharedResearch } from '@/app/lib/share-research';
 
 export const dynamic = 'force-dynamic';
 // Says nothing about the item, so a chat preview of the link shows nothing either.
@@ -33,7 +35,7 @@ function Notice({ title, body, children }: { title: string; body: string; childr
   );
 }
 
-/** /s/<token>: a one-time link to one item. */
+/** /s/<token>: a one-time link to one item, or one research page. */
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const share = await findShare(token);
@@ -42,13 +44,13 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   const unavailable = (
     <Notice title="This link isn’t available" body="Share links open once, for one person, and then expire. Ask whoever sent it for a new one." />
   );
-  if (!share || !status || !share.itemId) return unavailable;
+  if (!share || !status || !(share.itemId || share.briefId)) return unavailable;
 
   if (status === 'waiting') {
     const owner = await getSession();
     return (
       <Notice
-        title="A shared design reference"
+        title={share.briefId ? 'Shared design research' : 'A shared design reference'}
         body={`It opens once, in this browser, and stays here for ${VIEW_HOURS} hours. Nobody else can open the link after that.`}
       >
         <form method="post" action={`/s/${token}/open`} className="flex flex-col gap-2">
@@ -67,10 +69,22 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   const store = await cookies();
   if (!canView(share, store.get(VIEWER_COOKIE)?.value)) return unavailable;
-  const item = await sharedItem(share.itemId);
+  const hoursLeft = Math.max(1, Math.round((Date.parse(share.viewUntil!) - Date.now()) / 3600_000));
+
+  if (share.briefId) {
+    const research = await sharedResearch(share.briefId, share.withBrief);
+    if (!research) return unavailable;
+    // `leftOut` is for whoever made the link; the visitor's page never carries it.
+    return (
+      <Frame>
+        <SharedResearchView research={{ ...research, leftOut: 0 }} media={`/s/${token}/media/images`} hoursLeft={hoursLeft} />
+      </Frame>
+    );
+  }
+
+  const item = share.itemId ? await sharedItem(share.itemId) : null;
   if (!item) return unavailable;
 
-  const hoursLeft = Math.max(1, Math.round((Date.parse(share.viewUntil!) - Date.now()) / 3600_000));
   return (
     <Frame>
       <main className="mx-auto flex w-full max-w-[1100px] flex-1 flex-col gap-6 px-5 pb-10 pt-8 md:pt-12">

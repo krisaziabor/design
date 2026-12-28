@@ -3,10 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import Switch from '@/app/components/shell/Switch';
 import { toast } from '@/app/components/shell/toast';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import type { ShareStatus } from '@/app/lib/share-types';
 
-type Status = 'waiting' | 'open' | 'expired' | 'ended' | 'revoked';
+type Status = ShareStatus;
+/** What's being shared: an item, or a research page. */
+type Subject = { kind: 'item' | 'research'; id: string; title: string };
 type Link = { id: string; createdAt: string; expiresAt: string; openedAt: string | null; viewUntil: string | null; status: Status };
 
 const btnQuiet =
@@ -40,10 +44,10 @@ function describe(l: Link) {
 }
 
 /**
- * Share… on an item: make a one-time link (copied straight away; it's only ever shown
- * here, once), and see or revoke the links already made for this item.
+ * Share… on an item or a research page: make a one-time link (copied straight away; it's only ever shown
+ * here, once), and see or revoke the links already made for it.
  */
-export default function ShareDialog({ item, open, onClose }: { item: { id: string; title: string }; open: boolean; onClose: () => void }) {
+export default function ShareDialog({ item, open, onClose }: { item: Subject; open: boolean; onClose: () => void }) {
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
@@ -78,16 +82,19 @@ export default function ShareDialog({ item, open, onClose }: { item: { id: strin
   );
 }
 
-function Body({ item, onClose }: { item: { id: string; title: string }; onClose: () => void }) {
+function Body({ item, onClose }: { item: Subject; onClose: () => void }) {
   const [links, setLinks] = useState<Link[] | null>(null);
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const research = item.kind === 'research';
+  const [withBrief, setWithBrief] = useState(false);
+  const [leftOut, setLeftOut] = useState(0);
   const urlRef = useRef<HTMLInputElement>(null);
   const makeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/share?itemId=${encodeURIComponent(item.id)}`)
+    fetch(`/api/share?${item.kind === 'research' ? 'briefId' : 'itemId'}=${encodeURIComponent(item.id)}`)
       .then((r) => (r.ok ? r.json() : { links: [] }))
       .then((j) => live && setLinks(j.links ?? []))
       .catch(() => live && setLinks([]));
@@ -95,7 +102,7 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
     return () => {
       live = false;
     };
-  }, [item.id]);
+  }, [item.id, item.kind]);
 
   // Esc closes; the page's own shortcuts stay quiet behind the dialog.
   useEffect(() => {
@@ -124,10 +131,11 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
     if (busy) return;
     setBusy(true);
     try {
-      const res = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id }) });
+      const res = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(research ? { briefId: item.id, withBrief } : { itemId: item.id }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Couldn’t make a link');
       setFresh({ id: j.link.id, url: j.url });
+      setLeftOut(j.leftOut ?? 0);
       setLinks((l) => [j.link as Link, ...(l ?? [])]);
       await copy(j.url);
     } catch (e) {
@@ -153,8 +161,9 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
       <div className="flex flex-col gap-1.5">
         <p className="font-content text-[16px] leading-[1.35]">Share “{item.title}”</p>
         <p className="text-muted">
-          A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it
-          expires in 7 days.
+          {research
+            ? 'A link for one person. The first browser to open it can see the results and why each one fits, for 24 hours. Results that arrive later show up too. If nobody opens it, it expires in 7 days.'
+            : 'A link for one person. The first browser to open it can see this item, without the notes on it, for 24 hours. If nobody opens it, it expires in 7 days.'}
         </p>
       </div>
 
@@ -181,9 +190,19 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
               </button>
             </div>
             <p className="text-muted">Copied. It’s only shown now, so send it before closing this.</p>
+            {leftOut > 0 && (
+              <p className="text-muted">
+                {leftOut === 1 ? 'One result is' : `${leftOut} results are`} left out: in GS, from the same source as something in GS, or no longer in the library.
+              </p>
+            )}
           </motion.div>
         ) : (
-          <motion.div key="make" exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }} className="flex justify-end gap-1.5">
+          <motion.div key="make" exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }} className="flex items-center justify-end gap-1.5">
+            {research && (
+              <span className="mr-auto">
+                <Switch checked={withBrief} onChange={setWithBrief} label="Include the brief" title="Show the brief’s own words and the pictures it started from" />
+              </span>
+            )}
             <button type="button" className={btnQuiet} onClick={onClose}>
               Cancel
             </button>
@@ -196,7 +215,7 @@ function Body({ item, onClose }: { item: { id: string; title: string }; onClose:
 
       {links && links.length > 0 && (
         <div className="flex flex-col border-t border-hairline pt-3">
-          <p className="pb-1 font-content italic text-muted">Links for this item</p>
+          <p className="pb-1 font-content italic text-muted">{research ? 'Links for this research' : 'Links for this item'}</p>
           <ul className="flex flex-col">
             {links.map((l) => (
               <li key={l.id} className="flex items-center gap-2.5 py-1.5">

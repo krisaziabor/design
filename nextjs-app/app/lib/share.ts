@@ -1,13 +1,14 @@
 import 'server-only';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { writeClient } from '@/sanity/lib/write-client';
+import type { SharedImage, ShareStatus } from './share-types';
 
 /**
- * One-time share links. A link is /s/<token>, where the token is 32 random bytes; only
- * its SHA-256 is stored. Visiting the link shows nothing about the item until the
+ * One-time share links, to an item or a research page (see share-research.ts). A link is /s/<token>, where the token is 32 random bytes; only
+ * its SHA-256 is stored. Visiting the link shows nothing about it until the
  * visitor presses View (so chat link previews can't use it up). That claims the link for
  * the visitor's browser: a second secret goes into a cookie scoped to /s/<token>, its hash
- * onto the link, and for 24 hours that browser (and only it) can see the item. Links
+ * onto the link, and for 24 hours that browser (and only it) can see it. Links
  * nobody opens expire after 7 days; any link can be revoked.
  */
 
@@ -19,7 +20,11 @@ export const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 export type ShareDoc = {
   _id: string;
   _rev: string;
+  /** What it shares: one of these. */
   itemId: string | null;
+  briefId: string | null;
+  /** Research: the brief's own words come along. */
+  withBrief: boolean;
   createdAt: string;
   expiresAt: string;
   openedAt: string | null;
@@ -28,12 +33,10 @@ export type ShareDoc = {
   revokedAt: string | null;
 };
 
-export type ShareStatus = 'waiting' | 'open' | 'expired' | 'ended' | 'revoked';
-
 export const newSecret = () => randomBytes(32).toString('base64url');
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
-const FIELDS = `_id, _rev, "itemId": item._ref, createdAt, expiresAt, openedAt, viewerHash, viewUntil, revokedAt`;
+const FIELDS = `_id, _rev, "itemId": item._ref, "briefId": brief._ref, "withBrief": withBrief == true, createdAt, expiresAt, openedAt, viewerHash, viewUntil, revokedAt`;
 
 export async function findShare(token: string): Promise<ShareDoc | null> {
   if (!TOKEN_RE.test(token)) return null;
@@ -82,11 +85,11 @@ export type SharedItem = {
   caption: string | null;
   creator: { name: string | null; handle: string | null; url: string | null } | null;
   /** Asset file names (as in /media/{images|files}/<file>) this link may serve. */
-  image: { file: string; aspect: number } | null;
+  image: SharedImage | null;
   file: string | null;
 };
 
-const imageFile = (ref?: string | null) => {
+export const imageFile = (ref?: string | null): SharedImage | null => {
   const m = ref?.match(/^image-([A-Za-z0-9]+)-(\d+)x(\d+)-([a-z0-9]+)$/);
   return m ? { file: `${m[1]}-${m[2]}x${m[3]}.${m[4]}`, aspect: Number(m[2]) / Number(m[3]) } : null;
 };

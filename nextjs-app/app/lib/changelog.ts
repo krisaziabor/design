@@ -14,6 +14,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-28',
+    title: 'Research pages can be shared',
+    changes: [
+      'Share… in a brief’s ··· menu makes a one-time link to its results, for someone who can’t sign in. It works like sharing an item: one browser, 24 hours, and it can be revoked at any point.',
+      'The shared page has its own look, made for reading: the title, what was found, then every result with why it fits. Pictures enlarge, and the arrow keys step through them.',
+      'The brief’s own words stay private unless Include the brief is on. Follow-ups, feedback and how things are filed never show, and neither does anything in GS or from the same source as something in GS.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     title: 'Research starts from the library',
     changes: [
       'A new research brief looks through the library first. Claude comes up with keywords, reads every title and note and looks at every picture, so things saved without a proper name turn up too.',
