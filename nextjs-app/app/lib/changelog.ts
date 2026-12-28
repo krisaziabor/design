@@ -13,6 +13,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-28',
+    title: 'Research starts from the library',
+    changes: [
+      'A new research brief looks through the library first. Claude comes up with keywords, reads every title and note and looks at every picture, so things saved without a proper name turn up too.',
+      'What it finds leads the results, with a few sentences on what the library already covers for the brief and what’s missing, and a note on why each one fits. Open item goes to it in the library.',
+      'Library is on by default beside Mobbin, Are.na and Museums. Turn it off to look only elsewhere.',
+      'Briefs from before today have a Look in the library button beside Go further.',
+    ],
+  },
+  {
     date: '2026-12-25',
     title: 'YouTube videos play again',
     changes: ['YouTube videos play in the library and on shared links, instead of showing “Error 153”.'],

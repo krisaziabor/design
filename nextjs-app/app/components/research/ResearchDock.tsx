@@ -512,7 +512,7 @@ const inFlight = new Set<string>();
 
 /**
  * Bottom right of every page: the idea card, the peek composer for sending notes to Research, and a pill
- * that follows briefs while they search. It also runs waiting Are.na and museum searches, so a brief
+ * that follows briefs while they search. It also runs waiting library, Are.na and museum searches, so a brief
  * started anywhere keeps going without the Research page open.
  */
 export default function ResearchDock() {

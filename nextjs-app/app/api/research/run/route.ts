@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 // A few searches at a time, each some requests to the source, a Claude review and some uploads.
 export const maxDuration = 300;
 
-/** POST { briefId } → runs that brief's queued Are.na and museum searches. The page calls this when it sees some waiting. */
+/** POST { briefId } → runs that brief's queued library, Are.na and museum searches. The page calls this when it sees some waiting. */
 export async function POST(req: NextRequest) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'Claude is not configured' }, { status: 503 });

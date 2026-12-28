@@ -1,17 +1,17 @@
 export type MobbinPlatform = 'ios' | 'web';
 /**
- * Where a search runs: Mobbin (product screens, via the scheduled task), Are.na (art,
- * editorial, visual culture) or museums (objects, prints, craft: the Met, the V&A and
- * Cleveland together). The site runs the last two itself.
+ * Where a search runs: this library, Mobbin (product screens, via the scheduled task),
+ * Are.na (art, editorial, visual culture) or museums (objects, prints, craft: the Met, the
+ * V&A and Cleveland together). The site runs all but Mobbin itself.
  */
-export type ResearchSource = 'mobbin' | 'arena' | 'museum';
-export const RESEARCH_SOURCES: ResearchSource[] = ['mobbin', 'arena', 'museum'];
-export const SOURCE_LABELS: Record<ResearchSource, string> = { mobbin: 'Mobbin', arena: 'Are.na', museum: 'Museums' };
+export type ResearchSource = 'library' | 'mobbin' | 'arena' | 'museum';
+export const RESEARCH_SOURCES: ResearchSource[] = ['library', 'mobbin', 'arena', 'museum'];
+export const SOURCE_LABELS: Record<ResearchSource, string> = { library: 'Library', mobbin: 'Mobbin', arena: 'Are.na', museum: 'Museums' };
 /** Anything unknown (and every search from before Are.na) is Mobbin's. */
-export const sourceOf = (s: unknown): ResearchSource => (s === 'arena' || s === 'museum' ? s : 'mobbin');
-/** “Mobbin”, “Mobbin and Are.na”, “Mobbin, Are.na and museums”. */
+export const sourceOf = (s: unknown): ResearchSource => (s === 'library' || s === 'arena' || s === 'museum' ? s : 'mobbin');
+/** “Mobbin”, “Mobbin and Are.na”, “the library, Are.na and museums”. */
 export function sourceList(sources: ResearchSource[]) {
-  const names = RESEARCH_SOURCES.filter((s) => sources.includes(s)).map((s) => (s === 'museum' ? 'museums' : SOURCE_LABELS[s]));
+  const names = RESEARCH_SOURCES.filter((s) => sources.includes(s)).map((s) => (s === 'museum' ? 'museums' : s === 'library' ? 'the library' : SOURCE_LABELS[s]));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
 }
 export type MobbinPlatformHint = MobbinPlatform | 'any';
@@ -38,6 +38,8 @@ export type MobbinSearch = {
   found: number | null;
   kept: number | null;
   skipped: number | null;
+  /** Library: what it already covers for the brief, and what it lacks. */
+  takeaway: string | null;
   error: string | null;
   requestedAt: string | null;
   startedAt: string | null;
@@ -53,14 +55,15 @@ export type MobbinResult = {
   source: ResearchSource;
   /** Are.na: the site the block was saved from, when it's a link or a scraped image. */
   sourceUrl: string | null;
-  /** Are.na: the channels it was found in. Museums: which one, and the image's terms. */
+  /** Are.na: the channels it was found in. Museums: which one, and the image's terms. Library: its Type and collections. */
   context: string | null;
   /** Museums: who made it. */
   maker: string | null;
   mobbinId: string;
   appName: string;
   platform: MobbinPlatform;
-  mobbinUrl: string;
+  /** Its page at the source; null for something from the library. */
+  mobbinUrl: string | null;
   /** Why this screen fits the brief, written by the Mac task after looking at it. */
   note: string | null;
   /** /media URL, resized. */
@@ -108,6 +111,9 @@ export const isPending = (s: { status: MobbinStatus }) => s.status === 'queued' 
 /** What a one-press “Go further” says in the thread when nothing was typed. */
 export const GO_FURTHER = 'Go further: find the same moves in other fields.';
 
+/** What pressing “Look in the library” says in the thread when nothing was typed. */
+export const LOOK_IN_LIBRARY = 'Look in the library.';
+
 /** How often the cloud scheduled task checks the Mobbin queue (hourly, on the hour). */
 export const MAC_CHECK_MINUTES = 60;
 
@@ -117,10 +123,10 @@ const MUSEUM_HOSTS: [string, string][] = [
   ['clevelandart.org', 'Cleveland Museum'],
 ];
 /** Where a result's own link goes, for “Open on …”. */
-export function openLabel(r: { source: ResearchSource; mobbinUrl: string }) {
+export function openLabel(r: { source: ResearchSource; mobbinUrl: string | null }) {
   if (r.source !== 'museum') return SOURCE_LABELS[r.source];
   try {
-    const host = new URL(r.mobbinUrl).hostname;
+    const host = new URL(r.mobbinUrl ?? '').hostname;
     return MUSEUM_HOSTS.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1] ?? 'the museum';
   } catch {
     return 'the museum';

@@ -25,9 +25,10 @@ import { Lightbox, ResultGrid } from './MobbinResults';
 /** “iOS” / “Web” for Mobbin searches, otherwise the source; a leap says so. */
 const where = (s: { source: ResearchSource; platform: MobbinPlatform; leap: boolean }) =>
   `${s.source !== 'mobbin' ? SOURCE_LABELS[s.source] : s.platform === 'ios' ? 'iOS' : 'Web'}${s.leap ? ' · Leap' : ''}`;
-/** The museums hold objects, Are.na has finds, Mobbin has screens. */
-const unit = (source: ResearchSource, n: number) => `${source === 'mobbin' ? 'screen' : source === 'arena' ? 'find' : 'object'}${n === 1 ? '' : 's'}`;
-const inSource = (source: ResearchSource) => (source === 'museum' ? 'the museums' : SOURCE_LABELS[source]);
+/** The library holds items, the museums objects; Are.na has finds, Mobbin has screens. */
+const UNIT: Record<ResearchSource, string> = { library: 'item', mobbin: 'screen', arena: 'find', museum: 'object' };
+const unit = (source: ResearchSource, n: number) => `${UNIT[source]}${n === 1 ? '' : 's'}`;
+const inSource = (source: ResearchSource) => (source === 'museum' ? 'the museums' : source === 'library' ? 'the library' : SOURCE_LABELS[source]);
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
@@ -347,7 +348,7 @@ function SearchResults({
   onSave: (r: MobbinResult) => void;
 }) {
   const incoming = s.stage === 'saving' && s.found != null ? Math.max(0, Math.min(3, s.found - (s.skipped ?? 0) - results.length)) : 0;
-  if (!results.length && !incoming) return null;
+  if (!results.length && !incoming && !s.takeaway) return null;
   const Heading = nested ? 'h4' : 'h3';
   return (
     <div id={`search-${s.key}`} className="flex scroll-mt-4 flex-col gap-3">
@@ -387,7 +388,8 @@ function SearchResults({
             transition={{ duration: DURATION.standard, ease: EASE_OUT }}
             className="overflow-hidden"
           >
-            <ResultGrid results={results} platform={s.platform} small={nested || s.source === 'museum'} incoming={incoming} onOpen={onOpen} onSave={onSave} />
+            {s.takeaway && <p className="max-w-[720px] pb-4 font-content text-[16px] leading-[1.6]">{s.takeaway}</p>}
+            <ResultGrid results={results} platform={s.platform} small={nested || s.source === 'museum' || s.source === 'library'} incoming={incoming} onOpen={onOpen} onSave={onSave} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -470,7 +472,7 @@ function plannedText(searches: MobbinSearch[]) {
   const traits = new Set(searches.map((s) => s.trait).filter(Boolean)).size;
   const on = sourceList(searches.map((s) => s.source));
   if (traits) return `Read ${traits} ${traits === 1 ? 'trait' : 'traits'} in the reference and planned ${n} ${n === 1 ? 'search' : 'searches'} across ${on}`;
-  return `Planned ${n} ${n === 1 ? 'search' : 'searches'} on ${on}`.replace(/on museums$/, 'in museums');
+  return `Planned ${n} ${n === 1 ? 'search' : 'searches'} ${/^(museums|the library)/.test(on) ? 'in' : 'on'} ${on}`;
 }
 
 function stageText(s: MobbinSearch, landed: number) {
@@ -584,11 +586,12 @@ function LiveStatus({ searches, active: activeKeys }: { searches: MobbinSearch[]
     const things = unit(active.source, 2);
     if (active.stage === 'reviewing') text = `Looking through ${active.found ?? 'the'} ${things} for ${q} and noting what fits`;
     else if (active.stage === 'saving') text = `Saving the ${things} that fit ${q}`;
+    else if (active.source === 'library') text = `Looking through the whole library for ${q}`;
     else text = `Searching ${inSource(active.source)} for ${q}${active.source === 'arena' ? ' and the channels it lives in' : ''}`;
   } else if (claimed.length) {
     text = 'Working through the searches';
   } else if (queued.some((s) => s.source !== 'mobbin')) {
-    text = `Starting the ${queued.some((s) => s.source === 'arena') ? 'Are.na' : 'museum'} searches`;
+    text = `Starting the ${queued.some((s) => s.source === 'library') ? 'library' : queued.some((s) => s.source === 'arena') ? 'Are.na' : 'museum'} searches`;
   } else {
     const oldest = Math.min(...queued.map((s) => (s.requestedAt ? new Date(s.requestedAt).getTime() : now)));
     text = `Mobbin searches run hourly · next check around ${time(nextCheck(now).toISOString())}`;
@@ -680,6 +683,7 @@ export function Composer({
   onStop,
   onMore,
   onFurther,
+  onLibrary,
 }: {
   mode: 'new' | 'follow-up';
   busy: boolean;
@@ -692,6 +696,8 @@ export function Composer({
   onMore?: () => void;
   /** Plan by trait, looking in other fields; anything typed steers it. */
   onFurther?: (text: string) => Promise<boolean>;
+  /** Search only the library; offered on a brief that hasn't. */
+  onLibrary?: (text: string) => Promise<boolean>;
 }) {
   const [value, setValue] = useState('');
   const [platform, setPlatform] = useState<MobbinPlatformHint>('any');
@@ -725,11 +731,12 @@ export function Composer({
     if (!ok) setValue(text);
   }
 
-  async function goFurther() {
-    if (!onFurther || busy) return;
+  /** A follow-up from one of the buttons, steered by anything typed. */
+  async function press(send?: (text: string) => Promise<boolean>) {
+    if (!send || busy) return;
     const text = value.trim();
     setValue('');
-    const ok = await onFurther(text);
+    const ok = await send(text);
     if (!ok) setValue(text);
   }
 
@@ -764,7 +771,7 @@ export function Composer({
       <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-1">
         {mode === 'new' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-0.5">
-            <div role="group" aria-label="Sources" className="flex items-center gap-0.5">
+            <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-0.5">
               {RESEARCH_SOURCES.map((x) => (
                 <button
                   key={x}
@@ -772,7 +779,7 @@ export function Composer({
                   aria-pressed={isOn(x)}
                   onClick={() => toggleSource(x)}
                   disabled={further && x === 'museum'}
-                  title={further && x === 'museum' ? 'Going further always looks in museums' : sources.length > 1 ? 'Claude decides which to use for each search' : undefined}
+                  title={x === 'library' ? 'Start from what’s already saved, then look elsewhere' : further && x === 'museum' ? 'Going further always looks in museums' : sources.length > 1 ? 'Claude decides which to use for each search' : undefined}
                   className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 transition-colors duration-150 ease-out ${
                     isOn(x) ? 'bg-off-white-dark text-ink' : 'text-muted hover:text-ink'
                   }`}
@@ -823,7 +830,7 @@ export function Composer({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5">
             {onMore && (
               <button
                 type="button"
@@ -841,13 +848,27 @@ export function Composer({
             {onFurther && (
               <button
                 type="button"
-                onClick={goFurther}
+                onClick={() => press(onFurther)}
                 disabled={running || busy}
                 title={running ? 'Available once these searches finish' : FURTHER_TITLE}
                 className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
               >
                 <LeapIcon />
                 Go further
+              </button>
+            )}
+            {onLibrary && (
+              <button
+                type="button"
+                onClick={() => press(onLibrary)}
+                disabled={running || busy}
+                title={running ? 'Available once these searches finish' : 'Find what’s already saved that fits this brief'}
+                className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-muted transition-colors duration-150 ease-out hover:bg-off-white-dark hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                  <path d="M1.8 1.8h3.4v3.4H1.8zM6.8 1.8h3.4v5H6.8zM1.8 6.8h3.4v3.4H1.8zM6.8 8.4h3.4v1.8H6.8z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+                </svg>
+                Look in the library
               </button>
             )}
           </div>

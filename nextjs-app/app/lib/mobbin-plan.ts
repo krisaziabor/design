@@ -8,6 +8,9 @@ import { SOURCE_LABELS, sourceOf, type MobbinPlatform, type MobbinPlatformHint, 
  * collections (objects, prints, craft), choosing per search which source fits. Recent
  * feedback on past results is passed in so planning drifts toward what has been useful.
  *
+ * The designer's own library is asked too, before any of those: one set of keywords for
+ * what a fitting thing would look like (app/lib/research-library.ts does the looking).
+ *
  * With `further`, it reads the reference as a handful of literal traits instead, and for
  * each one plans a search for the trait and a leap: the same move, already made in another
  * field or century. The method is adapted from the find-references skill
@@ -18,6 +21,7 @@ const MODEL = 'claude-opus-5-5';
 export const MAX_SEARCHES = 8;
 /** Go further: up to five traits, each with its leap. */
 const MAX_FURTHER = 10;
+const MAX_KEYWORDS = 8;
 
 export type PlannedSearch = { query: string; platform: MobbinPlatform; why: string; source: ResearchSource; trait?: string; leap?: boolean };
 export type ClaudeImage = { data: string; mediaType: 'image/jpeg' | 'image/png' };
@@ -61,7 +65,7 @@ How museum search works:
 - Plain catalogue search over object names, titles, materials and techniques. Queries are 1 to 3 words naming a kind of object, a technique or a maker ("cartouche", "linocut poster", "slashed doublet", "star chart").
 - Never a mood, a style word, a trait written out as a phrase, or anything digital: a curator has to have typed it. Platform does not apply; set it to "web".
 
-Every query leaves the library for an outside site. Never put the designer's own client, employer, colleague or internal project name in one; describe the thing instead.
+Every query in "searches" goes to an outside site. Never put the designer's own client, employer, colleague or internal project name in one; describe the thing instead.
 
 Planning:
 - Read the brief for the distinct moments, screens or patterns it involves, and the problem underneath them. Cover the parts that matter most to the problem; skip incidental ones.
@@ -75,6 +79,11 @@ Past feedback: you may be given the designer's ratings and comments on earlier r
 Title: a short name for the brief (2 to 6 words), like a project folder name. No quotes or trailing punctuation.
 
 Follow-ups: sometimes the designer adds a follow-up message to a brief that has already been searched. Then plan only the NEW searches the follow-up asks for (usually 1 to 3), reading it in the light of the original brief. Do not repeat or lightly reword a search that already ran; the list of earlier searches is given. Keep the existing title.`;
+
+const LIBRARY = `The designer's own library is searched as well, before anything outside it: about a thousand things they saved themselves (interfaces, websites, identities, motion, print, type, illustration). Claude reads its titles and notes and looks at every picture. Fill in "library" for it. It is separate from "searches", doesn't count toward their number, and is never a source for them.
+- keywords: 4 to 8 words or short phrases for what a fitting thing would look like or be called: the approach or movement, the material, the kind of object or interface, close synonyms. Style words are fine here, because the pictures get looked at ("skeuomorphic", "frosted glass", "engraved label", "soft shadows"). Come at the brief from different sides instead of repeating one word.
+- why: one short phrase (under 14 words), as for a search.
+- On a follow-up, fill it in only when the follow-up asks for something the earlier library keywords didn't cover, or asks for the library. Otherwise leave keywords empty.`;
 
 const FURTHER = `This time the designer asked you to go further. Don't plan searches for more of the same kind of thing. Work out what makes the reference distinctive and find where else those same moves have been made. The reference is the attached picture if there is one, otherwise the thing the brief describes. If a follow-up is given, it steers which traits matter.
 
@@ -116,16 +125,25 @@ function searchSchema(platform: MobbinPlatformHint, sources: ResearchSource[], f
 }
 
 function schema(platform: MobbinPlatformHint, sources: ResearchSource[], further: boolean) {
-  const searches = searchSchema(platform, sources, further);
-  const body = further
-    ? {
-        traits: {
-          type: 'array',
-          items: { type: 'object', additionalProperties: false, required: ['trait', 'searches'], properties: { trait: { type: 'string' }, searches } },
-        },
-      }
-    : { searches };
-  return { type: 'object', additionalProperties: false, required: ['title', ...Object.keys(body)], properties: { title: { type: 'string' }, ...body } };
+  const body = (outside: ResearchSource[]): Record<string, unknown> => {
+    const searches = searchSchema(platform, outside, further);
+    if (!further) return { searches };
+    return {
+      traits: {
+        type: 'array',
+        items: { type: 'object', additionalProperties: false, required: ['trait', 'searches'], properties: { trait: { type: 'string' }, searches } },
+      },
+    };
+  };
+  const library = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['keywords', 'why'],
+    properties: { keywords: { type: 'array', items: { type: 'string' } }, why: { type: 'string' } },
+  };
+  const outside = sources.filter((s) => s !== 'library');
+  const fields = { ...(sources.includes('library') ? { library } : {}), ...(outside.length ? body(outside) : {}) };
+  return { type: 'object', additionalProperties: false, required: ['title', ...Object.keys(fields)], properties: { title: { type: 'string' }, ...fields } };
 }
 
 type RawSearch = { source: string; query: string; platform: string; why: string; leap?: boolean; trait?: string };
@@ -145,7 +163,10 @@ export async function planBrief(
 ): Promise<Plan> {
   const sources: ResearchSource[] = options.sources?.length ? options.sources : ['mobbin'];
   const further = Boolean(options.further);
-  const allowed = `Sources allowed: ${sources.map((s) => SOURCE_LABELS[s]).join(', ')}.`;
+  const outside: ResearchSource[] = sources.filter((s) => s !== 'library');
+  const allowed = outside.length
+    ? `Sources allowed: ${outside.map((s) => SOURCE_LABELS[s]).join(', ')}.`
+    : 'Only the library is searched this time, so plan its keywords (never leave them empty) and nothing else.';
   const platformLine =
     platform === 'any' ? 'Platform (Mobbin): left open; choose per search.' : `Platform (Mobbin): ${platform === 'ios' ? 'iOS' : 'web'} only.`;
   const choice = sources.includes('mobbin') ? `${allowed}\n${platformLine}` : allowed;
@@ -169,6 +190,7 @@ export async function planBrief(
     fallbacks: 'default',
     system: [
       { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
+      ...(sources.includes('library') ? [{ type: 'text' as const, text: LIBRARY }] : []),
       ...(further ? [{ type: 'text' as const, text: FURTHER }] : []),
     ],
     messages: [
@@ -187,7 +209,7 @@ export async function planBrief(
   if (response.stop_reason === 'refusal') throw new PlanRefusedError('Claude declined to plan this brief');
   const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text;
   if (!text) throw new Error('No plan returned');
-  const out = JSON.parse(text) as { title: string; searches?: RawSearch[]; traits?: { trait: string; searches: RawSearch[] }[] };
+  const out = JSON.parse(text) as { title: string; library?: { keywords: string[]; why: string }; searches?: RawSearch[]; traits?: { trait: string; searches: RawSearch[] }[] };
   const raw: RawSearch[] = further
     ? (out.traits ?? []).flatMap((t) => t.searches.map((s) => ({ ...s, trait: t.trait })))
     : out.searches ?? [];
@@ -195,7 +217,7 @@ export async function planBrief(
   const keyOf = (s: { source?: string; platform: string; query: string }) =>
     sourceOf(s.source) === 'mobbin' ? `${s.platform}:${s.query.toLowerCase()}` : `${s.source}:${s.query.toLowerCase()}`;
   const seen = new Set<string>((followUp?.earlier ?? []).map(keyOf));
-  const searches = raw
+  const searches: PlannedSearch[] = raw
     .map((s) => {
       const source = sourceOf(s.source);
       const trait = s.trait?.trim().replace(/[.。]+$/, '').slice(0, 120);
@@ -207,7 +229,7 @@ export async function planBrief(
         ...(trait ? { trait, leap: Boolean(s.leap) } : {}),
       };
     })
-    .filter((s) => sources.includes(s.source))
+    .filter((s) => outside.includes(s.source))
     .filter((s) => {
       const k = keyOf(s);
       if (!s.query || seen.has(k)) return false;
@@ -215,6 +237,12 @@ export async function planBrief(
       return true;
     })
     .slice(0, further ? MAX_FURTHER : MAX_SEARCHES);
+
+  // First in the plan, so it runs first and its results lead.
+  const keywords = [...new Set((out.library?.keywords ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))].slice(0, MAX_KEYWORDS).join(', ').slice(0, 200);
+  if (keywords && sources.includes('library') && !seen.has(`library:${keywords}`)) {
+    searches.unshift({ source: 'library', query: keywords, platform: 'web', why: out.library!.why.trim().slice(0, 160) });
+  }
   if (!searches.length) throw new Error('Claude returned no searches');
 
   return { title: out.title.trim().replace(/[.。]+$/, '').slice(0, 80) || 'Untitled brief', searches };

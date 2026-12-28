@@ -5,7 +5,7 @@ import { getSession } from '@/app/lib/auth/server';
 import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
 import { getRecentFeedback } from '@/app/lib/research-feedback';
 import { notePictures, type StoredStart } from '@/app/lib/research-notes';
-import { GO_FURTHER, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
+import { GO_FURTHER, LOOK_IN_LIBRARY, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
 
@@ -141,8 +141,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 }
 
 /**
- * POST { text, further? } → a follow-up: Claude plans new searches in the light of the brief;
- * they're queued. With `further`, text is optional and the plan follows the reference's traits.
+ * POST { text, further?, library? } → a follow-up: Claude plans new searches in the light of the
+ * brief; they're queued. With `further`, text is optional and the plan follows the reference's
+ * traits. With `library`, text is optional and only the library is searched, for a brief that
+ * hasn't looked there; later follow-ups can then use it too.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -150,8 +152,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
-  const further = body.further === true;
-  const text = (typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '') || (further ? GO_FURTHER : '');
+  const library = body.library === true;
+  const further = !library && body.further === true;
+  const text = (typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '') || (library ? LOOK_IN_LIBRARY : further ? GO_FURTHER : '');
   if (text.length < 2) return NextResponse.json({ error: 'Type a follow-up' }, { status: 400 });
 
   const doc = await writeClient.fetch<{
@@ -168,7 +171,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     source: sourceOf(s.source),
   }));
   const stored: ResearchSource[] = Array.isArray(doc.sources) ? RESEARCH_SOURCES.filter((s) => doc.sources!.includes(s) || (further && s === 'museum')) : further ? ['mobbin', 'museum'] : ['mobbin'];
-  const sources = process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
+  const sources: ResearchSource[] = library ? ['library'] : process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
   if (!sources.length) return NextResponse.json({ error: 'Are.na is not connected yet (ARENA_ACCESS_TOKEN)' }, { status: 503 });
   if (earlier.length >= 24) return NextResponse.json({ error: 'This brief has plenty of searches; start a new one' }, { status: 400 });
 
@@ -178,7 +181,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     plan = await planBrief(doc.brief, platform, { text, earlier }, {
       sources,
       feedback: await getRecentFeedback().catch(() => []),
-      images: further ? await notePictures(doc.fromNotes) : [],
+      images: further || library ? await notePictures(doc.fromNotes) : [],
       further,
     });
   } catch (e) {
@@ -200,7 +203,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       'searches',
       plan.searches.map((s) => ({ ...searchItem(newKey(), s, now), turnKey })),
     )
-    .set({ requestedAt: now })
+    .set({ requestedAt: now, ...(library ? { sources: RESEARCH_SOURCES.filter((s) => s === 'library' || stored.includes(s)) } : {}) })
     .commit();
   revalidateTag('mobbin');
   return NextResponse.json({ ok: true, turnKey });

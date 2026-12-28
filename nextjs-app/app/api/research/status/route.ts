@@ -18,7 +18,7 @@ const QUERY = `*[_type == "mobbinBrief" && (count(searches[status in ["queued", 
 
 /**
  * GET → where recent Research briefs stand, for the status pill and the sidebar dot on
- * every page, plus which briefs have Are.na or museum searches waiting for the site to run.
+ * every page, plus which briefs have library, Are.na or museum searches waiting for the site to run.
  */
 export async function GET() {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

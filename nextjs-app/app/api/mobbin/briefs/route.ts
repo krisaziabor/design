@@ -18,7 +18,7 @@ export const maxDuration = 120;
 
 /**
  * POST { brief?, fromNotes?: ({ itemId, key } | { itemId, mark? })[], platform, sources?, further? } → Claude
- * plans the searches. Mobbin ones wait for the scheduled task; the client then starts the rest.
+ * plans the searches. Mobbin ones wait for the scheduled task; the client then starts the rest, the library's first.
  * With `further` they follow the reference's traits, each with a leap into another field.
  */
 export async function POST(req: NextRequest) {

@@ -86,17 +86,20 @@ const SCHEMA = {
 
 /**
  * `scope` limits picks to these ids (the filters on screen); null means the whole library.
- * `exclude` are ids the plain search already shows.
+ * `exclude` are ids the plain search already shows. `brief` is what the search is for, when
+ * it's part of a Research brief rather than the search field.
  */
 export async function smartSearch(
   query: string,
   data: LibraryData,
   scope: Set<string> | null,
   exclude: Set<string>,
+  brief?: string,
 ): Promise<SmartPick[]> {
   const lines = [`Search: ${query}`];
+  if (brief) lines.push(`This one is research for a design brief, with no plain search before it, so obvious matches count too. The search is a set of keywords; an item needn't match them all.\n\n${brief}`);
   if (scope) lines.push(`Only pick from these ids (the owner's filters): ${[...scope].join(', ')}`);
-  if (exclude.size) lines.push(`Already shown by the plain search, so leave these out: ${[...exclude].join(', ')}`);
+  if (exclude.size) lines.push(`Already shown, so leave these out: ${[...exclude].join(', ')}`);
 
   const response = await getClient().beta.messages.create({
     model: MODEL,

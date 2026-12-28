@@ -7,11 +7,13 @@ import { writeClient } from '@/sanity/lib/write-client';
 import { blockChannels, blockUrl, channelBlocks, searchBlocks, type ArenaBlock, type ArenaChannel } from './arena';
 import type { ClaudeImage } from './mobbin-plan';
 import { searchMuseums } from './museums';
+import { searchLibrary } from './research-library';
 import { notePictures, type StoredStart } from './research-notes';
 
 /**
- * Runs a brief's queued Are.na and museum searches on the site, a few at a time:
- *   1. gather candidates. On Are.na: search for image and link blocks, follow the best hits
+ * Runs a brief's queued library, Are.na and museum searches on the site, a few at a time:
+ *   1. gather candidates. In the library: read its titles and notes, and skim every picture
+ *      (research-library.ts). On Are.na: search for image and link blocks, follow the best hits
  *      into the channels they were saved in, read those, and score what keeps turning up
  *      (a block in several of those channels, or in a small focused channel, counts for
  *      more than one in a 3,000-item dump). In museums: ask all three, taking turns.
@@ -19,6 +21,7 @@ import { notePictures, type StoredStart } from './research-notes';
  *      one trait of the reference, and the reference itself), keeps the good ones with a
  *      note on each, and says what turned up
  *   3. the kept images are copied into Sanity, one at a time so the page fills in live
+ *      (what the library already has is pointed at, not copied)
  */
 
 const MODEL = 'claude-opus-5-5';
@@ -46,8 +49,10 @@ const quote = (q: string) => `“${q.slice(0, 80)}”`;
 let client: Anthropic | null = null;
 const claude = () => (client ??= new Anthropic());
 
-type Search = { _key: string; source: 'arena' | 'museum'; query: string; why?: string; trait?: string; leap?: boolean; turnKey?: string; status?: string; startedAt?: string };
-const LABEL = { arena: 'Are.na', museum: 'the museums' } as const;
+type SiteSource = 'library' | 'arena' | 'museum';
+type Search = { _key: string; source: SiteSource; query: string; why?: string; trait?: string; leap?: boolean; turnKey?: string; status?: string; startedAt?: string };
+const LABEL = { library: 'the library', arena: 'Are.na', museum: 'the museums' } as const;
+const WITHIN = { library: 'in the library', arena: 'on Are.na', museum: 'in the museums' } as const;
 type BriefDoc = {
   _id: string;
   _rev: string;
@@ -61,12 +66,12 @@ type BriefDoc = {
 
 const STALE_MS = 10 * 60 * 1000;
 
-/** Claims the brief's queued Are.na and museum searches (or ones a dead run left behind) and runs them. */
+/** Claims the brief's queued library, Are.na and museum searches (or ones a dead run left behind) and runs them. */
 export async function runSiteSearches(briefId: string) {
   const began = Date.now();
   const doc = await writeClient.fetch<BriefDoc | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ _id, _rev, brief, summary, fromNotes, "turns": turns[]{ _key, text }, "have": results[].mobbinId,
-      "searches": searches[source in ["arena", "museum"]]{ _key, source, query, why, trait, leap, turnKey, status, startedAt } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ _id, _rev, brief, summary, fromNotes, "turns": turns[]{ _key, text }, "have": [...results[].mobbinId, ...results[].savedElement._ref],
+      "searches": searches[source in ["library", "arena", "museum"]]{ _key, source, query, why, trait, leap, turnKey, status, startedAt } }`,
     { id: briefId },
   );
   if (!doc) return { ran: 0 };
@@ -92,9 +97,11 @@ export async function runSiteSearches(briefId: string) {
   }
   revalidateTag('mobbin');
 
-  const have = new Set((doc.have ?? []).filter(Boolean));
-  // A trait is judged against the picture it was read from.
-  const reference = todo.some((s) => s.trait) ? await notePictures(doc.fromNotes) : [];
+  // Source ids of what's here already, plus the library items that came of it or started it.
+  const have = new Set([...(doc.have ?? []), ...(doc.fromNotes ?? []).map((n) => n.itemId)].filter((x): x is string => Boolean(x)));
+  // A trait is judged against the picture it was read from; the library is searched with it in view.
+  const seesReference = (s: Search) => Boolean(s.trait) || s.source === 'library';
+  const reference = todo.some(seesReference) ? await notePictures(doc.fromNotes) : [];
   const takeaways = new Map<string, string>();
   const waiting = [...todo];
   const later: string[] = [];
@@ -107,7 +114,7 @@ export async function runSiteSearches(briefId: string) {
       }
       const followUp = s.turnKey ? doc.turns?.find((t) => t._key === s!.turnKey)?.text ?? '' : '';
       try {
-        const t = await runOne(briefId, s, { brief: doc.brief, followUp, reference: s.trait ? reference : [] }, have);
+        const t = await runOne(briefId, s, { brief: doc.brief, followUp, reference: seesReference(s) ? reference : [] }, have);
         if (t) takeaways.set(s._key, t);
       } catch (e) {
         const msg = friendlyError(e);
@@ -146,12 +153,13 @@ export async function runSiteSearches(briefId: string) {
     if ((!fresh?.summary || answersFollowUp) && !fresh?.pendingMobbin) {
       // In the order they were planned, whichever finished first.
       const summary = ours.map((s) => takeaways.get(s._key)!).join(ours.some((s) => s.trait) ? ' ' : '\n\n');
-      const on = [...new Set(ours.map((s) => LABEL[s.source]))].join(' and ');
+      const places = [...new Set(ours.map((s) => WITHIN[s.source]))];
+      const where = places.length > 1 ? `${places.slice(0, -1).join(', ')} and ${places[places.length - 1]}` : places[0];
       await writeClient
         .patch(briefId)
         .set({ summary: summary.slice(0, 2400) })
         .setIfMissing({ events: [] })
-        .append('events', [event(`Wrote a summary of what turned up on ${on}`.replace('on the museums', 'in the museums'))])
+        .append('events', [event(`Wrote a summary of what turned up ${where}`)])
         .commit();
       revalidateTag('mobbin');
     }
@@ -173,12 +181,35 @@ type Find = {
   preview: string;
   /** What to keep, best first; the next is tried when one won't download. */
   images: string[];
-  page: string;
+  /** Null for something from the library, which opens there. */
+  page: string | null;
   sourceUrl: string | null;
   context: string | null;
   maker: string | null;
+  /** From the library: the item, and the image it already has. */
+  own?: { itemId: string; assetRef: string };
 };
 type Gathered = { finds: Find[]; how: string };
+
+async function gatherLibrary(s: Search, about: About, have: Set<string>): Promise<Gathered> {
+  const ids = new Set([...have].map((id) => id.replace(/^library-/, '')));
+  const { matches, how } = await searchLibrary({ query: s.query, ...about, exclude: ids });
+  return {
+    finds: matches.map(({ item, assetRef, filing, preview }) => ({
+      id: `library-${item.id}`,
+      title: item.title.slice(0, 120),
+      about: `${filing ? ` · filed under ${filing}` : ''}${item.noteText.length ? ` · the designer's notes: ${item.noteText.join(' / ').slice(0, 300)}` : ''}`,
+      preview,
+      images: [],
+      page: null,
+      sourceUrl: item.url && /^https?:\/\//.test(item.url) ? item.url.slice(0, 2000) : null,
+      context: filing || null,
+      maker: item.creator?.name ?? null,
+      own: { itemId: item.id, assetRef },
+    })),
+    how,
+  };
+}
 
 type Candidate = { block: ArenaBlock; score: number; channels: ArenaChannel[] };
 
@@ -291,6 +322,14 @@ async function downloadFirst(urls: string[]) {
   throw last;
 }
 
+/** Copies a find's image into Sanity, so it outlives the source's link. Returns the asset's id. */
+async function copyImage(f: Find) {
+  const { buf, type } = await downloadFirst(f.images);
+  const ext = type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+  const asset = await writeClient.assets.upload('image', buf, { filename: `${f.id}.${ext}`, contentType: type });
+  return asset._id;
+}
+
 /** A short, readable reason for the thread; the raw error goes to the server log. */
 function friendlyError(e: unknown) {
   if (e instanceof Anthropic.APIError) {
@@ -311,7 +350,7 @@ const siteOf = (b: ArenaBlock) => {
 };
 const titleOf = (b: ArenaBlock) => (b.title?.trim() || b.source?.title?.trim() || siteOf(b) || 'Are.na block').slice(0, 120);
 
-const SYSTEM = `You review references found for a designer's brief. You see a numbered set of images with their titles and where they were found: Are.na (some are screenshots of websites saved as links, listed with the channels they were in) or museum collections (listed with maker, date and medium).
+const SYSTEM = `You review references found for a designer's brief. You see a numbered set of images with their titles and where they were found: Are.na (some are screenshots of websites saved as links, listed with the channels they were in), museum collections (listed with maker, date and medium) or the designer's own library (listed with how it is filed).
 
 Keep the ones a designer working on this brief would want to look at: work that is relevant in subject, approach, form or technique, including unexpected or lateral matches that would spark an idea. Skip what clearly doesn't serve it: off-topic images, low-quality or illegible images, memes, near-duplicates of something better you kept, and generic stock-like imagery. Be selective: keep at most ${MAX_KEEP}, fewer when few are good.
 
@@ -329,13 +368,22 @@ const TRAIT_SYSTEM = `This search follows one trait of the designer's reference,
 - The note says what the image shares with the reference, from what is visible in it: one sentence, under 25 words, no advice, no guesses, no superlatives.
 - The takeaway is one sentence under 30 words: what this trait looks like elsewhere, naming the best thing found, or that nothing fit.`;
 
-async function runOne(briefId: string, s: Search, about: { brief: string; followUp: string; reference: ClaudeImage[] }, have: Set<string>) {
+const LIBRARY_SYSTEM = `These come from the designer's own library: things they saved themselves, picked out at a glance as worth a closer look. The picture the brief started from comes first, marked REFERENCE, when there is one; it isn't a candidate.
+- Judge by the picture. Many titles are file names or say nothing.
+- They already know these, so the note's job is to say why this one matters now: the specific move in it that answers this brief.
+- Several items can come from one source; keep the one or two that show it best.
+- The takeaway is where the research starts from: what the library already covers for this brief, and what it lacks that is worth looking for elsewhere.`;
+
+type About = { brief: string; followUp: string; reference: ClaudeImage[] };
+
+async function runOne(briefId: string, s: Search, about: About, have: Set<string>) {
   const { brief, followUp, reference } = about;
   const maxKeep = s.trait ? MAX_KEEP_TRAIT : MAX_KEEP;
   if (await stopped(briefId, s._key)) return null;
   await writeClient.patch(briefId).set({ [at(s._key, 'stage')]: 'searching' }).commit();
   revalidateTag('mobbin');
-  const { finds, how } = s.source === 'museum' ? await gatherMuseums(s.query, have) : await gatherArena(s.query, have);
+  const { finds, how } =
+    s.source === 'library' ? await gatherLibrary(s, about, have) : s.source === 'museum' ? await gatherMuseums(s.query, have) : await gatherArena(s.query, have);
   if (await stopped(briefId, s._key)) return null;
   if (!finds.length) {
     await writeClient
@@ -343,7 +391,7 @@ async function runOne(briefId: string, s: Search, about: { brief: string; follow
       .set({ [at(s._key, 'status')]: 'done', [at(s._key, 'found')]: 0, [at(s._key, 'kept')]: 0, [at(s._key, 'completedAt')]: new Date().toISOString() })
       .unset([at(s._key, 'stage')])
       .setIfMissing({ events: [] })
-      .append('events', [event(`Nothing ${s.source === 'arena' ? 'on Are.na' : 'in the museums'} for ${quote(s.query)}`, s._key)])
+      .append('events', [event(`Nothing ${WITHIN[s.source]} for ${quote(s.query)}`, s._key)])
       .commit();
     return null;
   }
@@ -417,6 +465,7 @@ async function runOne(briefId: string, s: Search, about: { brief: string; follow
     fallbacks: 'default',
     system: [
       { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
+      ...(s.source === 'library' ? [{ type: 'text' as const, text: LIBRARY_SYSTEM }] : []),
       ...(s.trait ? [{ type: 'text' as const, text: TRAIT_SYSTEM }] : []),
     ],
     messages: [{ role: 'user', content }],
@@ -446,9 +495,7 @@ async function runOne(briefId: string, s: Search, about: { brief: string; follow
     if (await stopped(briefId, s._key)) break;
     const f = x.f;
     try {
-      const { buf, type } = await downloadFirst(f.images);
-      const ext = type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
-      const asset = await writeClient.assets.upload('image', buf, { filename: `${f.id}.${ext}`, contentType: type });
+      const image = f.own?.assetRef ?? (await copyImage(f));
       saved++;
       await writeClient
         .patch(briefId)
@@ -462,12 +509,13 @@ async function runOne(briefId: string, s: Search, about: { brief: string; follow
             mobbinId: f.id,
             appName: f.title,
             platform: 'web',
-            mobbinUrl: f.page,
+            ...(f.page ? { mobbinUrl: f.page } : {}),
+            ...(f.own ? { savedElement: { _type: 'reference', _ref: f.own.itemId, _weak: true } } : {}),
             ...(f.sourceUrl ? { sourceUrl: f.sourceUrl } : {}),
             ...(f.context ? { context: f.context } : {}),
             ...(f.maker ? { maker: f.maker } : {}),
             ...(note ? { note } : {}),
-            image: { _type: 'image', asset: { _type: 'reference', _ref: asset._id } },
+            image: { _type: 'image', asset: { _type: 'reference', _ref: image } },
           },
         ])
         .set({ [at(s._key, 'kept')]: saved })
@@ -482,7 +530,16 @@ async function runOne(briefId: string, s: Search, about: { brief: string; follow
   const parts = [`Kept ${saved} from ${LABEL[s.source]} for ${quote(s.query)}`];
   if (skipped) parts.push(`set aside ${skipped} that didn’t fit`);
   let p = writeClient.patch(briefId);
-  if (!wasStopped) p = p.set({ [at(s._key, 'status')]: 'done', [at(s._key, 'completedAt')]: new Date().toISOString() });
+  const takeaway = out.takeaway.trim();
+  // What the library covers leads its own results straight away; the rest go into the summary.
+  const own = s.source === 'library';
+  if (!wasStopped) {
+    p = p.set({
+      [at(s._key, 'status')]: 'done',
+      [at(s._key, 'completedAt')]: new Date().toISOString(),
+      ...(own && takeaway ? { [at(s._key, 'takeaway')]: takeaway.slice(0, 1200) } : {}),
+    });
+  }
   await p.unset([at(s._key, 'stage')]).setIfMissing({ events: [] }).append('events', [event(parts.join(', '), s._key)]).commit();
-  return wasStopped ? null : out.takeaway.trim();
+  return wasStopped || own ? null : takeaway;
 }

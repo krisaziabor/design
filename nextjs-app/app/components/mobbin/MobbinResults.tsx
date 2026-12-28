@@ -9,7 +9,7 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 
 export function gridCols(platform: MobbinPlatform, small = false) {
   // Row order, so screens read left to right in Mobbin's ranking. Screens on one platform share a shape.
-  // Museum objects and trait sections are read as a set, so they run three across.
+  // Museum objects, library items and trait sections are read as a set, so they run three across.
   if (platform === 'web' && small) return 'grid grid-cols-2 lg:grid-cols-3 items-start';
   return platform === 'ios' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start' : 'grid grid-cols-1 sm:grid-cols-2 items-start';
 }
@@ -82,7 +82,7 @@ export function SaveButton({ r, onSave, solid }: { r: MobbinResult; onSave: () =
         className="h-7 shrink-0 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
         onClick={(e) => e.stopPropagation()}
       >
-        In library ✓
+        {r.source === 'library' ? 'Open item' : 'In library ✓'}
       </Link>
     );
   }
@@ -169,15 +169,17 @@ export function Lightbox({
                   Original ↗
                 </a>
               )}
-              <a
-                href={live.mobbinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
-              >
-                <span className="hidden sm:inline">Open on </span>
-                {openLabel(live)} ↗
-              </a>
+              {live.mobbinUrl && (
+                <a
+                  href={live.mobbinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-7 rounded-box px-2 leading-7 text-muted transition-colors duration-150 ease-out hover:text-ink"
+                >
+                  <span className="hidden sm:inline">Open on </span>
+                  {openLabel(live)} ↗
+                </a>
+              )}
               <SaveButton r={live} onSave={() => onSave(live)} solid />
               <button type="button" onClick={() => setOpenKey(null)} className="h-7 rounded-box px-2 text-muted hover:text-ink" aria-label="Close">
                 <span className="hidden sm:inline">Esc</span>
@@ -227,7 +229,7 @@ export function Lightbox({
                     {search.why && <p className="mt-0.5 font-content italic text-muted">{search.why}</p>}
                   </div>
                 )}
-                {live.context && <p className="mt-3 text-muted">{live.source === 'museum' ? live.context : `Found in ${live.context}`}</p>}
+                {live.context && <p className="mt-3 text-muted">{live.source === 'museum' ? live.context : `${live.source === 'library' ? 'Filed under' : 'Found in'} ${live.context}`}</p>}
               </motion.aside>
             )}
           </div>

@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       saved?: string;
     } | null;
   } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, source, sourceUrl, maker, "imageRef": image.asset._ref, "saved": savedElement._ref } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ title, "result": results[_key == $key][0]{ appName, platform, mobbinUrl, note, source, sourceUrl, maker, "imageRef": image.asset._ref, "saved": savedElement->_id } }`,
     { id: body.briefId, key: body.key },
   );
   if (!q?.result?.imageRef) return NextResponse.json({ error: 'Result not found' }, { status: 404 });
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const source = sourceOf(q.result.source);
   const mobbin = source === 'mobbin';
   const { types, collections } = await getTaxonomy();
-  // Are.na and museum finds span every kind of thing, so they're left for you to file.
+  // The other sources' finds span every kind of thing, so they're left for you to file.
   const typeId = !mobbin ? null : types.find((t) => t.slug === 'interfaces')?.id ?? null;
   const mobile = q.result.platform === 'ios' ? collections.find((c) => c.slug === 'mobile')?.id : undefined;
   const ext = q.result.imageRef.split('-').pop() ?? 'webp';
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   const id = uuid();
   const now = new Date().toISOString();
-  const appName = q.result.appName || (mobbin ? 'Mobbin screen' : source === 'arena' ? 'Are.na find' : 'Museum find');
+  const appName = q.result.appName || (mobbin ? 'Mobbin screen' : source === 'arena' ? 'Are.na find' : source === 'museum' ? 'Museum find' : 'Untitled');
   await writeClient
     .transaction()
     .create({
