@@ -10,6 +10,7 @@ import Menu, { type MenuItem } from '@/app/components/shell/Menu';
 import { useDialogs } from '@/app/components/shell/Dialog';
 import {
   GO_FURTHER,
+  LOOK_IN_LIBRARY,
   isPending,
   type FeedbackRating,
   type MobbinBrief,
@@ -19,6 +20,7 @@ import {
   type MobbinResult,
   type ResearchSource,
 } from '@/app/lib/mobbin-types';
+import ShareDialog from '@/app/components/element/ShareDialog';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { Composer, Thread, UserMessage, useAutoScroll } from './MobbinThread';
 import { refreshResearch, RESEARCH_RAN_EVENT } from '@/app/components/research/store';
@@ -60,9 +62,10 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
   const [planningNew, setPlanningNew] = useState<string | null>(null);
   const [planningFollowUp, setPlanningFollowUp] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [sharing, setSharing] = useState(false);
   const { confirm, prompt, dialog } = useDialogs();
 
-  // Waiting Are.na and museum searches are run by the ResearchDock (on every page, so a brief keeps
+  // Waiting library, Are.na and museum searches are run by the ResearchDock (on every page, so a brief keeps
   // going wherever you are); refresh when one of its runs finishes, and tell it about changes.
   useEffect(() => {
     const onRan = () => router.refresh();
@@ -133,11 +136,11 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
     }
   }
 
-  async function submitFollowUp(text: string, further = false) {
+  async function submitFollowUp(text: string, how: { further?: boolean; library?: boolean } = {}) {
     if (!selected) return false;
-    setPlanningFollowUp(text || GO_FURTHER);
+    setPlanningFollowUp(text || (how.library ? LOOK_IN_LIBRARY : GO_FURTHER));
     try {
-      await api(`/api/mobbin/briefs/${selected.id}`, 'POST', { text, further });
+      await api(`/api/mobbin/briefs/${selected.id}`, 'POST', { text, ...how });
       router.refresh();
       return true;
     } catch (e) {
@@ -351,6 +354,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                   label: selected.pinned ? 'Unpin' : 'Pin to top',
                   onSelect: () => act(selected.id, { pinned: !selected.pinned }, (b) => ({ ...b, pinned: !b.pinned })),
                 },
+                { label: 'Share…', disabled: !selected.results.length, onSelect: () => setSharing(true) },
                 { label: 'More results on every search', disabled: !canMore, onSelect: more },
                 { kind: 'divider' },
                 { label: 'Delete brief…', onSelect: () => remove(selected) },
@@ -375,6 +379,12 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                     planning={planningFollowUp}
                     onSave={(r) => save(selected, r)}
                     onFeedback={(turnKey, rating) => rate(selected, turnKey, rating)}
+                    onRetryFailed={(turnKey) =>
+                      act(selected.id, { action: 'retry', turnKey }, (b) => ({
+                        ...b,
+                        searches: b.searches.map((x) => (x.status === 'failed' && x.turnKey === turnKey ? { ...x, status: 'queued', stage: null, error: null } : x)),
+                      }))
+                    }
                     onSearch={(s, action) =>
                       act(selected.id, { search: { key: s.key, action } }, (b) => ({
                         ...b,
@@ -394,7 +404,8 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
                 mode="follow-up"
                 busy={Boolean(planningFollowUp)}
                 onSubmit={(text) => submitFollowUp(text)}
-                onFurther={(text) => submitFollowUp(text, true)}
+                onFurther={(text) => submitFollowUp(text, { further: true })}
+                onLibrary={selected.searches.some((s) => s.source === 'library') ? undefined : (text) => submitFollowUp(text, { library: true })}
                 inputRef={inputRef}
                 running={selectedRunning}
                 onStop={stop}
@@ -428,6 +439,7 @@ export default function MobbinHome({ data }: { data: MobbinData }) {
         )}
       </div>
       {dialog}
+      {selected && <ShareDialog item={{ kind: 'research', id: selected.id, title: selected.title }} open={sharing} onClose={() => setSharing(false)} />}
     </AppShell>
   );
 }

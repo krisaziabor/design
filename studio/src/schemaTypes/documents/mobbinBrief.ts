@@ -1,7 +1,7 @@
 /**
  * A research brief (shown on /research; the type keeps its original name): a few
  * sentences describing a design problem. Claude (in the web app) turns it into searches
- * on Mobbin, Are.na and/or museum collections. Mobbin searches run in a scheduled Claude task
+ * in the library and on Mobbin, Are.na and/or museum collections. Mobbin searches run in a scheduled Claude task
  * (scripts/mobbin-bridge.mjs); the others run on the site (app/lib/research-run.ts).
  * Kept results are copied into Sanity so they outlive the sources' image links.
  */
@@ -22,7 +22,7 @@ export default {
       description: 'Where Claude may search for this brief',
       type: 'array',
       of: [{type: 'string'}],
-      options: {list: [{title: 'Mobbin', value: 'mobbin'}, {title: 'Are.na', value: 'arena'}, {title: 'Museums', value: 'museum'}]},
+      options: {list: [{title: 'Library', value: 'library'}, {title: 'Mobbin', value: 'mobbin'}, {title: 'Are.na', value: 'arena'}, {title: 'Museums', value: 'museum'}]},
     },
     {
       name: 'fromNotes',
@@ -105,7 +105,7 @@ export default {
           type: 'object',
           name: 'mobbinSearch',
           fields: [
-            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena', 'museum']}},
+            {name: 'source', type: 'string', options: {list: ['library', 'mobbin', 'arena', 'museum']}},
             {name: 'query', type: 'string'},
             {name: 'platform', type: 'string', options: {list: ['ios', 'web']}},
             {name: 'why', title: 'Why', type: 'string'},
@@ -117,6 +117,7 @@ export default {
             {name: 'found', type: 'number'},
             {name: 'kept', type: 'number'},
             {name: 'skipped', type: 'number'},
+            {name: 'takeaway', title: 'What the library covers', type: 'text', rows: 3},
             {name: 'error', type: 'string'},
             {name: 'requestedAt', type: 'datetime'},
             {name: 'startedAt', type: 'datetime'},
@@ -136,7 +137,7 @@ export default {
           name: 'mobbinResult',
           fields: [
             {name: 'searchKey', type: 'string'},
-            {name: 'source', type: 'string', options: {list: ['mobbin', 'arena', 'museum']}},
+            {name: 'source', type: 'string', options: {list: ['library', 'mobbin', 'arena', 'museum']}},
             {name: 'mobbinId', title: 'Source id', type: 'string'},
             {name: 'sourceUrl', title: 'Original link', type: 'url'},
             {name: 'context', title: 'Found in', type: 'string'},

@@ -62,6 +62,59 @@ export function videoPoster(objectUrl: string, max = 2560): Promise<Blob | null>
   });
 }
 
+/** One look at a picture the browser can draw but Claude can't read as it is (an SVG, a GIF), as a JPEG data URL. */
+export const stillFrom = (src: string) => previewDataUrl(src, 768);
+
+const FRAME_WAIT_MS = 15_000;
+
+/**
+ * A few frames spread through a video, as small JPEG data URLs, and a larger early one when
+ * it needs a cover. Reads only the parts it needs. Empty when this browser can't play it.
+ */
+export async function videoFrames(src: string, count: number, wantCover: boolean): Promise<{ frames: string[]; cover?: string }> {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const wait = (event: string, start: () => void) =>
+    new Promise<void>((resolve, reject) => {
+      const end = (fn: () => void) => () => {
+        window.clearTimeout(timer);
+        video.removeEventListener(event, ok);
+        video.removeEventListener('error', bad);
+        fn();
+      };
+      const ok = end(resolve);
+      const bad = end(() => reject(new Error('Can’t play it')));
+      const timer = window.setTimeout(bad, FRAME_WAIT_MS);
+      video.addEventListener(event, ok);
+      video.addEventListener('error', bad);
+      start();
+    });
+
+  const frames: string[] = [];
+  let cover: string | undefined;
+  try {
+    await wait('loadeddata', () => (video.src = src));
+    const { videoWidth: w, videoHeight: h } = video;
+    if (!w) return { frames };
+    const length = Number.isFinite(video.duration) ? video.duration : 0;
+    // Very short, or no length given: the first frame is all there is to go by.
+    const times = length > 0.5 ? Array.from({ length: count }, (_, i) => length * (0.06 + (0.86 * i) / Math.max(1, count - 1))) : [0];
+    for (const t of times) {
+      if (t > 0) await wait('seeked', () => (video.currentTime = t));
+      if (wantCover && !cover) cover = drawScaled(video, w, h, 1600).toDataURL('image/jpeg', 0.85);
+      frames.push(drawScaled(video, w, h, 512).toDataURL('image/jpeg', 0.75));
+    }
+  } catch {
+    // Whatever was taken before it stopped is still worth having.
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+  return { frames, cover };
+}
+
 export function mediaKindOf(file: File): 'image' | 'gif' | 'video' | 'pdf' | 'other' {
   if (file.type === 'image/gif') return 'gif';
   if (file.type.startsWith('image/')) return 'image';

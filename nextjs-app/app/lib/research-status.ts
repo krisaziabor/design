@@ -46,7 +46,7 @@ export type BriefStatus = {
 const pending = (s: { status: MobbinStatus }) => s.status === 'queued' || s.status === 'running';
 
 const SITE_STALE_MS = 10 * 60 * 1000;
-/** Are.na and museum searches the site should run now: queued, or claimed by a run that died. */
+/** Library, Are.na and museum searches the site should run now: queued, or claimed by a run that died. */
 export const siteWaiting = (searches: { source: ResearchSource; status: MobbinStatus; startedAt: string | null }[]) =>
   searches.some(
     (s) =>
@@ -90,7 +90,7 @@ export function briefStatus(b: {
       ? 'error'
       : 'done';
 
-  const sources: SourceLine[] = (['arena', 'museum', 'mobbin'] as ResearchSource[])
+  const sources: SourceLine[] = (['library', 'arena', 'museum', 'mobbin'] as ResearchSource[])
     .map((source) => {
       const list = turn.filter((s) => s.source === source);
       if (!list.length) return null;

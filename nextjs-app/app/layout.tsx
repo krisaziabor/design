@@ -15,6 +15,7 @@ import AgentationDev from "@/app/components/AgentationDev";
 import ResearchDock from "@/app/components/research/ResearchDock";
 import GoKeys from "@/app/components/shell/GoKeys";
 import ReviewNotice from "@/app/components/review/ReviewNotice";
+import DescribeNew from "@/app/components/looks/DescribeNew";
 import { Suspense } from "react";
 import { getSession } from "@/app/lib/auth/server";
 import * as demo from "@/sanity/lib/demo";
@@ -79,6 +80,7 @@ export default async function RootLayout({
               <ResearchDock />
               <GoKeys />
               <ReviewNotice />
+              <DescribeNew />
             </Suspense>
           )}
           <SpeedInsights />

@@ -56,7 +56,7 @@ type State = {
 
 const SEEN_KEY = 'library:research-seen';
 export const MAX_DRAFT_NOTES = 5;
-/** Fired after the site runs a brief's Are.na or museum searches, so an open Research page can refresh. */
+/** Fired after the site runs a brief's library, Are.na or museum searches, so an open Research page can refresh. */
 export const RESEARCH_RAN_EVENT = 'library:research-ran';
 
 let state: State = { loaded: false, briefs: [], planning: [], seen: {}, draft: null };

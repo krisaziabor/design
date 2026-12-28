@@ -17,6 +17,7 @@ import mobbinBrief from './documents/mobbinBrief'
 import mobbinFolder from './documents/mobbinFolder'
 import idea from './documents/idea'
 import shareLink from './documents/shareLink'
+import shareRequest from './documents/shareRequest'
 import capture from './documents/capture'
 
 // Export an array of all the schema types.  This is used in the Sanity Studio configuration. https://www.sanity.io/docs/schema-types
@@ -38,6 +39,7 @@ export const schemaTypes = [
   mobbinFolder,
   idea,
   shareLink,
+  shareRequest,
   capture,
   // Objects
   blockContent,

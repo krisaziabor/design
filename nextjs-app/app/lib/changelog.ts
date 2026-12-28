@@ -13,6 +13,39 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-28',
+    title: 'Search sees the pictures',
+    changes: [
+      'Claude can describe how every item looks, so searching “frosted glass” or “pale green” finds things saved as “Image” or a file name. Review shows how many are left and what describing them costs; new items are described as they’re added.',
+      'Videos are described from four frames instead of their cover, and a video without a cover gets one along the way.',
+      'Searching the library also finds resources, listed at the end. Claude’s search and new research briefs look through them too.',
+      'Nine links and YouTube videos from 2025 that never showed up are in the library and Resources now.',
+      'Research asks how the results were right under the summary, where it’s easier to see, and results saved to the library now shape later briefs as well.',
+      'When Are.na turns the site away, a brief says what to change and stops asking. Retry failed runs a brief’s failed searches again in one press.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'Research pages can be shared',
+    changes: [
+      'Share… in a brief’s ··· menu makes a one-time link to its results, for someone who can’t sign in. It works like sharing an item: one browser, 24 hours, and it can be revoked at any point.',
+      'The shared page has its own look, made for reading: the title, what was found, then every result with why it fits. Pictures enlarge, and the arrow keys step through them.',
+      'The brief’s own words stay private unless Include the brief is on. Follow-ups, feedback and how things are filed never show.',
+      'Anyone with a share link, to research or an item, can ask for more time: from the page before the 24 hours are up, or by opening the link again afterwards. Requests wait at the top of Review with a name and a reason, and approving one gives another 24 hours through the same link.',
+      'Items in GS are no longer held back. They can be shared, and shown on the sign-in page, like anything else.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'Research starts from the library',
+    changes: [
+      'A new research brief looks through the library first. Claude comes up with keywords, goes by every title, note and picture, so things saved without a proper name turn up too.',
+      'What it finds leads the results, with a few sentences on what the library already covers for the brief and what’s missing, and a note on why each one fits. Open item goes to it in the library.',
+      'Library is on by default beside Mobbin, Are.na and Museums. Turn it off to look only elsewhere.',
+      'Briefs from before today have a Look in the library button beside Go further.',
+    ],
+  },
+  {
     date: '2026-12-25',
     title: 'YouTube videos play again',
     changes: ['YouTube videos play in the library and on shared links, instead of showing “Error 153”.'],

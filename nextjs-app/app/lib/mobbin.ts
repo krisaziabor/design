@@ -9,8 +9,8 @@ const QUERY = `{
     "feedback": feedback[]{ _key, turnKey, rating, text, at }, "folderId": folder._ref, requestedAt,
     "turns": turns[]{ _key, text, at },
     "events": events[]{ _key, at, text, searchKey },
-    "searches": searches[]{ _key, source, turnKey, query, platform, why, trait, leap, status, stage, found, kept, skipped, error, requestedAt, startedAt, completedAt },
-    "results": results[]{ _key, searchKey, source, sourceUrl, context, maker, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement._ref }
+    "searches": searches[]{ _key, source, turnKey, query, platform, why, trait, leap, status, stage, found, kept, skipped, takeaway, error, requestedAt, startedAt, completedAt },
+    "results": results[]{ _key, searchKey, source, sourceUrl, context, maker, mobbinId, appName, platform, mobbinUrl, note, "imageRef": image.asset._ref, "savedElementId": savedElement->_id }
   },
   "started": *[_type == "elements" && _id in *[_type == "mobbinBrief"].fromNotes[].itemId]{
     _id, fileName, url, "image": coalesce(image.asset._ref, thumbnail.asset._ref), "notes": comments[defined(snapshot)]{ _key, "ref": snapshot.asset._ref }
@@ -74,6 +74,7 @@ export async function getMobbinData(): Promise<MobbinData> {
           found: typeof s.found === 'number' ? s.found : null,
           kept: typeof s.kept === 'number' ? s.kept : null,
           skipped: typeof s.skipped === 'number' ? s.skipped : null,
+          takeaway: s.takeaway || null,
           error: s.error || null,
           requestedAt: s.requestedAt ?? null,
           startedAt: s.startedAt ?? null,
@@ -91,7 +92,7 @@ export async function getMobbinData(): Promise<MobbinData> {
             mobbinId: r.mobbinId,
             appName: r.appName ?? 'Unknown app',
             platform: platformOf(r.platform),
-            mobbinUrl: r.mobbinUrl,
+            mobbinUrl: r.mobbinUrl || null,
             note: r.note || null,
             thumb: thumb?.src ?? null,
             // The original file: Mobbin's images are already compressed, so re-encoding them shows.

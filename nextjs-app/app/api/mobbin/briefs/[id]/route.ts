@@ -5,21 +5,21 @@ import { getSession } from '@/app/lib/auth/server';
 import { planBrief, PlanRefusedError } from '@/app/lib/mobbin-plan';
 import { getRecentFeedback } from '@/app/lib/research-feedback';
 import { notePictures, type StoredStart } from '@/app/lib/research-notes';
-import { GO_FURTHER, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
+import { GO_FURTHER, LOOK_IN_LIBRARY, RESEARCH_SOURCES, sourceOf, type ResearchSource } from '@/app/lib/mobbin-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { BRIEF_ID_RE, KEY_RE, newKey, searchItem } from '../shared';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 
-type Search = { _key: string; status?: string; hasResults?: boolean };
+type Search = { _key: string; turnKey?: string | null; status?: string; hasResults?: boolean };
 
 /**
  * PATCH, any of:
  *   { pinned }                        pin or unpin
  *   { folderId }                      file in a folder (null to unfile)
  *   { title }                         rename
- *   { action: 'more' | 'retry' }      re-queue every finished search, or only the failed ones
+ *   { action: 'more' | 'retry' }      re-queue every finished search, or only the failed ones (of one turn: turnKey)
  *   { action: 'stop' }                stop every queued or running search (the Mac checks before each step)
  *   { search: { key, action: 'more' | 'retry' | 'remove' } }
  *   { addSearch: { query, platform } }
@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
   const doc = await writeClient.fetch<{ searches: Search[] | null } | null>(
-    `*[_type == "mobbinBrief" && _id == $id][0]{ "searches": searches[]{ _key, status, "hasResults": count(^.results[searchKey == ^._key]) > 0 } }`,
+    `*[_type == "mobbinBrief" && _id == $id][0]{ "searches": searches[]{ _key, turnKey, status, "hasResults": count(^.results[searchKey == ^._key]) > 0 } }`,
     { id },
   );
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -78,7 +78,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     if (!stopped) return NextResponse.json({ error: 'Nothing is running' }, { status: 409 });
   }
-  if (body.action === 'retry') searches.filter((s) => s.status === 'failed').forEach((s) => requeue(s._key));
+  // One turn's failed searches when it's given (null is the brief itself), else all of them.
+  if (body.action === 'retry') searches.filter((s) => s.status === 'failed' && (!('turnKey' in body) || (s.turnKey ?? null) === body.turnKey)).forEach((s) => requeue(s._key));
 
   if (body.search) {
     const key = String(body.search.key ?? '');
@@ -141,8 +142,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 }
 
 /**
- * POST { text, further? } → a follow-up: Claude plans new searches in the light of the brief;
- * they're queued. With `further`, text is optional and the plan follows the reference's traits.
+ * POST { text, further?, library? } → a follow-up: Claude plans new searches in the light of the
+ * brief; they're queued. With `further`, text is optional and the plan follows the reference's
+ * traits. With `library`, text is optional and only the library is searched, for a brief that
+ * hasn't looked there; later follow-ups can then use it too.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -150,8 +153,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!BRIEF_ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
-  const further = body.further === true;
-  const text = (typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '') || (further ? GO_FURTHER : '');
+  const library = body.library === true;
+  const further = !library && body.further === true;
+  const text = (typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '') || (library ? LOOK_IN_LIBRARY : further ? GO_FURTHER : '');
   if (text.length < 2) return NextResponse.json({ error: 'Type a follow-up' }, { status: 400 });
 
   const doc = await writeClient.fetch<{
@@ -168,7 +172,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     source: sourceOf(s.source),
   }));
   const stored: ResearchSource[] = Array.isArray(doc.sources) ? RESEARCH_SOURCES.filter((s) => doc.sources!.includes(s) || (further && s === 'museum')) : further ? ['mobbin', 'museum'] : ['mobbin'];
-  const sources = process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
+  const sources: ResearchSource[] = library ? ['library'] : process.env.ARENA_ACCESS_TOKEN ? stored : stored.filter((s) => s !== 'arena');
   if (!sources.length) return NextResponse.json({ error: 'Are.na is not connected yet (ARENA_ACCESS_TOKEN)' }, { status: 503 });
   if (earlier.length >= 24) return NextResponse.json({ error: 'This brief has plenty of searches; start a new one' }, { status: 400 });
 
@@ -178,7 +182,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     plan = await planBrief(doc.brief, platform, { text, earlier }, {
       sources,
       feedback: await getRecentFeedback().catch(() => []),
-      images: further ? await notePictures(doc.fromNotes) : [],
+      images: further || library ? await notePictures(doc.fromNotes) : [],
       further,
     });
   } catch (e) {
@@ -200,7 +204,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       'searches',
       plan.searches.map((s) => ({ ...searchItem(newKey(), s, now), turnKey })),
     )
-    .set({ requestedAt: now })
+    .set({ requestedAt: now, ...(library ? { sources: RESEARCH_SOURCES.filter((s) => s === 'library' || stored.includes(s)) } : {}) })
     .commit();
   revalidateTag('mobbin');
   return NextResponse.json({ ok: true, turnKey });
