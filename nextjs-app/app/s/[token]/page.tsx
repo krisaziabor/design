@@ -30,10 +30,10 @@ function Notice({ title, body, paper = false, children }: { title: string; body:
   if (paper)
     return (
       <div className="flex min-h-dvh bg-[rgb(var(--desk))] p-3 text-[14px] leading-[1.4] text-ink">
-        <Sheet paper={PAPER} className="m-auto w-full max-w-[420px] animate-sheet-in">
-          <div className="flex min-h-[460px] flex-col justify-between gap-12 p-7">
-            <div className="flex flex-col gap-3">
-              <h1 className="font-content text-[30px] leading-[1.1] tracking-[-0.015em]">{title}</h1>
+        <Sheet paper={PAPER} className="m-auto w-full max-w-[380px] animate-sheet-in">
+          <div className="flex flex-col gap-8 p-7">
+            <div>
+              <h1 className="font-content">{title}</h1>
               <p className="text-muted">{body}</p>
             </div>
             {children}

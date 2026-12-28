@@ -17,7 +17,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Shared research comes on paper',
     changes: [
       'A shared research page is a printed brief on a desk: the question first, then how it was looked for (which tools, which keywords), what turned up, and the findings.',
-      'Pictures are laid out by importance. Each search opens with what it was after and its best find, then the next few with their notes, then the rest small. Any of them opens larger.',
+      'It reads top to bottom in one column and one size of type, like the rest of the site. Each search shows its best few pictures with their notes in full, then the rest small. Any of them opens larger.',
       'The foot of the sheet is signed, says what the page, Research and the library are, and is where more time is asked for.',
       'Preview in the share window shows the page before a link is made, as one long sheet or as pages to flip through.',
       'The brief’s own words are included unless Include the brief is turned off.',

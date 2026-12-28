@@ -88,19 +88,19 @@ export default function Enlarged({
               Close
             </button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-5 px-5 pb-6 md:flex-row md:gap-10 md:px-10">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 px-5 pb-6 md:px-10">
             <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img key={live.key} src={src(live.image, 2000)} alt={live.title ?? ''} className="max-h-full max-w-full rounded-[4px] object-contain" />
             </div>
-            <div className="flex max-h-[34dvh] shrink-0 flex-col gap-2 overflow-y-auto md:max-h-full md:w-[320px] md:self-center">
+            <div className="mx-auto flex max-h-[34dvh] w-full max-w-[560px] shrink-0 flex-col gap-1 overflow-y-auto">
               {live.title && (
-                <p>
+                <p className="font-content">
                   {live.title}
                   {live.maker && <span className="text-muted">, {live.maker}</span>}
                 </p>
               )}
-              {live.note && <p className="font-content text-[17px] leading-[1.55]">{live.note}</p>}
+              {live.note && <p className="font-content text-muted">{live.note}</p>}
               {(live.original || live.page) && (
                 <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-muted">
                   {live.original && (

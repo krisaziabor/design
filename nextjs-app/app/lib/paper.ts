@@ -11,6 +11,11 @@ export type PaperSettings = {
   /** Desk showing around the sheet, in px (less on a phone). */
   margin: number;
   width: number;
+  /** Space inside the sheet's edge (less on a phone). */
+  pad: number;
+  /** Pictures across, with their notes under them: phones, and wider ones. */
+  phones: number;
+  screens: number;
   radius: number;
   /** All 0–1. */
   shadow: number;
@@ -23,7 +28,10 @@ export const PAPER: PaperSettings = {
   turn: 'slide',
   turnMs: 420,
   margin: 64,
-  width: 1160,
+  width: 920,
+  pad: 56,
+  phones: 3,
+  screens: 2,
   radius: 2,
   shadow: 0.45,
   grain: 0.35,

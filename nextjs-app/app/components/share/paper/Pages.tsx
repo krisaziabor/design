@@ -4,112 +4,105 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PaperSettings } from '@/app/lib/paper';
 import type { SharedResearch, SharedResult, SharedSearch } from '@/app/lib/share-types';
-import { Caption, Colophon, Found, isTall, LeadNote, Method, Opening, PaperContext, Picture, Row, type Paper } from './parts';
+import { Brief, Caption, Colophon, Found, hasBrief, isTall, Method, noted, PaperContext, Picture, SearchHead, TEXT, Title, type Paper } from './parts';
 import Sheet from './Sheet';
 
-/** How many pictures sit beside the lead, and how many fill a page after it. */
-const BESIDE = 4;
-const FULL = { wide: 6, tall: 10 };
-const [LEAD_W, BESIDE_W, MORE_W] = [1400, 600, 800];
+/** How a page of small pictures is divided, across and down. */
+const SMALL = { tall: [6, 2], wide: [4, 3] };
+const [NOTED_W, SMALL_W] = [1200, 700];
 
 /** `pictures` are what it shows and how wide, so they can be fetched before it's turned to. */
 type Page = { key: string; search?: string; pictures?: [SharedResult, number][]; node: React.ReactNode };
 
-function pagesOf(research: SharedResearch): Page[] {
+function pagesOf(research: SharedResearch, paper: PaperSettings): Page[] {
   const pages: Page[] = [
     {
       key: 'opening',
       node: (
-        <Row label="The brief" sub={research.made}>
-          <Opening research={research} />
-        </Row>
-      ),
-    },
-    {
-      key: 'method',
-      node: (
-        <div className="flex flex-col gap-12">
-          <Row label="How it was looked for">
-            <Method research={research} />
-          </Row>
-          {research.summary && (
-            <Row label="What turned up">
-              <Found summary={research.summary} />
-            </Row>
-          )}
+        <div className="flex flex-col gap-10">
+          <Title research={research} />
+          <Brief research={research} />
+          {!hasBrief(research) && <Method research={research} />}
         </div>
       ),
     },
   ];
+  if (hasBrief(research) || research.summary)
+    pages.push({
+      key: 'method',
+      node: (
+        <div className="flex flex-col gap-10">
+          {hasBrief(research) && <Method research={research} />}
+          {research.summary && <Found summary={research.summary} />}
+        </div>
+      ),
+    });
   for (const x of research.sections) {
     for (const s of x.searches) {
-      const [lead, ...others] = s.results;
-      const full = isTall(s) ? FULL.tall : FULL.wide;
-      // One or two left over go beside the lead too, rather than on a page of their own.
-      const near = !isTall(s) && others.length <= BESIDE + 2 ? others.length : BESIDE;
-      const beside = others.slice(0, near);
-      pages.push({ key: s.key, search: s.key, pictures: [[lead, LEAD_W], ...beside.map((r): [SharedResult, number] => [r, BESIDE_W])], node: <LeadPage trait={x.trait} s={s} lead={lead} beside={beside} /> });
-      for (let i = near; i < others.length; i += full) {
-        const results = others.slice(i, i + full);
-        pages.push({ key: `${s.key}-${i}`, search: s.key, pictures: results.map((r) => [r, MORE_W]), node: <MorePage s={s} results={results} /> });
+      const { across, count } = noted(s, paper);
+      const first = s.results.slice(0, count);
+      pages.push({
+        key: s.key,
+        search: s.key,
+        pictures: first.map((r) => [r, NOTED_W]),
+        node: <SearchPage trait={x.trait} s={s} results={first} across={across} w={NOTED_W} notes />,
+      });
+      const [cols, rows] = isTall(s) ? SMALL.tall : SMALL.wide;
+      // Shared out evenly, so no page is left with one or two.
+      const left = s.results.length - count;
+      const each = Math.ceil(left / Math.ceil(left / (cols * rows)));
+      for (let i = count; i < s.results.length; i += each) {
+        const results = s.results.slice(i, i + each);
+        pages.push({
+          key: `${s.key}-${i}`,
+          search: s.key,
+          pictures: results.map((r) => [r, SMALL_W]),
+          node: <SearchPage trait={x.trait} s={s} results={results} across={cols} w={SMALL_W} />,
+        });
       }
     }
   }
   return pages;
 }
 
-const fit = (r: SharedResult, under: string) => ({ '--a': r.image.aspect, '--under': under }) as React.CSSProperties;
-
-/** The first page of a search: what it was after, its best find, and the next few. */
-function LeadPage({ trait, s, lead, beside }: { trait: string | null; s: SharedSearch; lead: SharedResult; beside: SharedResult[] }) {
+/**
+ * One search, or more of it: what it was after, then its pictures. Each row is as tall as
+ * its tallest picture could be at full width, or shares what's left of the page, so
+ * neighbours keep one height however long their notes are.
+ */
+function SearchPage({ trait, s, results, across, w, notes = false }: { trait: string | null; s: SharedSearch; results: SharedResult[]; across: number; w: number; notes?: boolean }) {
+  const gap = notes ? 24 : 12;
+  const rows: string[] = [];
+  for (let i = 0; i < results.length; i += across) {
+    const narrowest = Math.min(...results.slice(i, i + across).map((r) => r.image.aspect));
+    rows.push(`minmax(0, calc((100cqw - ${(across - 1) * gap}px) / ${across * narrowest}))${notes ? ' auto' : ''}`);
+  }
   return (
-    <Row label={s.query} sub={`${s.where}${s.leap ? ' · Leap' : ''}`} className="md:h-full">
-      <div className="flex flex-col gap-6 md:h-full">
-        <div>
-          <h2 className="max-w-[640px] font-content text-[24px] leading-[1.15] tracking-[-0.01em] md:text-[30px]">{trait ?? s.why ?? s.query}</h2>
-          {trait && s.why && <p className="mt-1.5 max-w-[560px] text-muted">{s.why}</p>}
-        </div>
-        <div className={`grid min-h-0 flex-1 gap-8 ${lead.image.aspect < 0.8 ? 'md:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'}`}>
-          <figure className="fit" style={fit(lead, '0px')}>
-            <div>
-              <Picture r={lead} w={LEAD_W} />
-            </div>
-          </figure>
-          <div className="flex min-h-0 flex-col gap-6">
-            <LeadNote r={lead} />
-            {beside.length > 0 && (
-              <div className={`grid min-h-0 flex-1 gap-3 ${isTall(s) ? 'grid-cols-4' : beside.length > BESIDE ? 'grid-cols-2 md:max-h-[440px] md:grid-rows-3' : 'grid-cols-2 md:max-h-[300px] md:grid-rows-2'}`}>
-                {beside.map((r) => (
-                  <figure key={r.key} className="fit" style={fit(r, '20px')}>
-                    <div>
-                      <Picture r={r} w={BESIDE_W} />
-                      {r.title && <figcaption className="mt-1 truncate text-[12px] text-muted">{r.title}</figcaption>}
-                    </div>
-                  </figure>
-                ))}
+    <div className="flex flex-col gap-6 md:h-full">
+      <div className="flex shrink-0 flex-col gap-4">
+        {trait && <h2 className={`${TEXT} font-content`}>{trait}</h2>}
+        <SearchHead s={s} />
+      </div>
+      <div className="min-h-0 flex-1 [container-type:inline-size]">
+        <div
+          className={`grid md:h-full md:grid-cols-[repeat(var(--across),minmax(0,1fr))] md:grid-rows-[var(--rows)] ${notes ? 'gap-y-8 md:gap-x-6 md:gap-y-0' : 'grid-cols-3 gap-3'}`}
+          style={{ '--across': across, '--rows': rows.join(' ') } as React.CSSProperties}
+        >
+          {results.map((r) => (
+            <figure key={r.key} className={notes ? 'md:row-span-2 md:grid md:grid-rows-subgrid' : 'min-h-0'}>
+              <div className="fit" style={{ '--a': r.image.aspect } as React.CSSProperties}>
+                <Picture r={r} w={w} className={r.image.aspect < 0.8 ? 'w-full max-w-[220px] md:max-w-none' : 'w-full'} />
               </div>
-            )}
-          </div>
+              {notes && (
+                <div className="md:pb-6">
+                  <Caption r={r} />
+                </div>
+              )}
+            </figure>
+          ))}
         </div>
       </div>
-    </Row>
-  );
-}
-
-function MorePage({ s, results }: { s: SharedSearch; results: SharedResult[] }) {
-  return (
-    <Row label={s.query} sub="Continued" className="md:h-full">
-      <div className={`grid gap-x-4 gap-y-5 md:h-full ${isTall(s) ? 'grid-cols-2 md:grid-cols-5 md:grid-rows-2' : 'grid-cols-1 sm:grid-cols-2 md:max-h-[520px] md:grid-cols-3 md:grid-rows-2'}`}>
-        {results.map((r) => (
-          <figure key={r.key} className="fit" style={fit(r, '58px')}>
-            <div>
-              <Picture r={r} w={MORE_W} />
-              <Caption r={r} lines="line-clamp-2" />
-            </div>
-          </figure>
-        ))}
-      </div>
-    </Row>
+    </div>
   );
 }
 
@@ -128,7 +121,7 @@ const motions = (turn: PaperSettings['turn'], seconds: number) => {
 
 /** The research as a stack of sheets to flip through: arrow keys, the buttons under it, or a swipe. */
 export default function Pages({ research, paper, base, access, paused, children }: { research: SharedResearch; paper: PaperSettings; base: Omit<Paper, 'goTo'>; access: React.ReactNode; paused: boolean; children?: React.ReactNode }) {
-  const pages = useMemo(() => pagesOf(research), [research]);
+  const pages = useMemo(() => pagesOf(research, paper), [research, paper]);
   const total = pages.length + 1;
   const [[at, dir], setAt] = useState<[number, number]>([0, 1]);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -204,12 +197,10 @@ export default function Pages({ research, paper, base, access, paused, children 
                 {last ? (
                   <Colophon access={access} count={`${total}/${total}`} className="h-full overflow-y-auto" />
                 ) : (
-                  <div className="flex h-full flex-col overflow-y-auto px-5 pb-6 pt-5 md:px-7">
+                  <div className="flex h-full flex-col overflow-y-auto p-5 md:px-[var(--pad)] md:pb-6 md:pt-[var(--pad)]">
                     {/* Pictures take the room there is; words take what they need, and the page scrolls if that's more. */}
-                    <div className="shrink-0 grow md:min-h-fit md:shrink md:basis-0">
-                      <div className="md:h-full md:min-h-[460px]">{pages[page].node}</div>
-                    </div>
-                    <div className="mt-5 flex shrink-0 items-baseline justify-between gap-6 text-[12px] text-muted">
+                    <div className={`shrink-0 grow md:basis-0 ${pages[page].search ? 'md:h-0 md:min-h-[540px]' : 'md:min-h-fit'}`}>{pages[page].node}</div>
+                    <div className="mt-5 flex shrink-0 items-baseline justify-between gap-6 text-muted">
                       <span className="truncate">{page > 0 && research.title}</span>
                       <span className="tabular-nums">
                         {page + 1}/{total}

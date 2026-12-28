@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useRef } from 'react';
 import { useInView } from 'motion/react';
 import { Signature } from '@/app/components/shell/Signature';
-import { RESEARCH_SOURCES, SOURCE_LABELS, sourceList, type ResearchSource } from '@/app/lib/mobbin-types';
+import { RESEARCH_SOURCES, SOURCE_LABELS } from '@/app/lib/mobbin-types';
+import type { PaperSettings } from '@/app/lib/paper';
 import type { SharedImage, SharedResearch, SharedResult, SharedSearch } from '@/app/lib/share-types';
 
 /** What the printed parts need from the page they're on. */
@@ -17,121 +18,134 @@ export type Paper = {
 export const PaperContext = createContext<Paper | null>(null);
 const usePaper = () => useContext(PaperContext)!;
 
-export const label = 'font-content italic text-muted';
+/** The sheet's words. One size throughout: ink against muted, and the serif for what Claude wrote. */
+export const TEXT = 'max-w-[560px]';
 const link = 'underline decoration-black/20 underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-ink';
 export const isTall = (s: SharedSearch) => s.results.filter((r) => r.image.aspect < 0.8).length > s.results.length / 2;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const nameOf = (r: SharedResult) => r.title ?? 'this picture';
 
-/** A margin label with what it's about beside it: the sheet's one recurring shape. */
-export function Row({ label: text, sub, children, sticky, className = '' }: { label?: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; sticky?: boolean; className?: string }) {
+/** How many of a search's pictures get their notes, and how many go across. The rest are small, without words. */
+export const noted = (s: SharedSearch, paper: PaperSettings) => {
+  const across = isTall(s) ? paper.phones : paper.screens;
+  return { across, count: across * (isTall(s) ? 1 : 2) };
+};
+
+/** A quiet label with what it's about under it. */
+export function Part({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={`grid gap-x-8 gap-y-3 md:grid-cols-[minmax(110px,13%)_minmax(0,1fr)] ${className}`}>
-      <div>
-        {text && (
-          <div className={sticky ? 'md:sticky md:top-6' : undefined}>
-            <p className={`${label} break-words`}>{text}</p>
-            {sub && <p className="text-[12px] text-muted">{sub}</p>}
-          </div>
-        )}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
+    <section className="flex flex-col gap-2">
+      <h2 className="text-muted">{label}</h2>
+      {children}
+    </section>
   );
 }
 
-/** The question: the brief as it was written, and the pictures it started from. */
-export function Opening({ research }: { research: SharedResearch }) {
+/** What it's called, and when it was asked. */
+export function Title({ research }: { research: SharedResearch }) {
+  return (
+    <header>
+      <h1 className="font-content">{research.title}</h1>
+      <p className="tabular-nums text-muted">
+        {research.made}, {plural(research.count, 'reference')}
+      </p>
+    </header>
+  );
+}
+
+export const hasBrief = ({ brief }: SharedResearch) => Boolean(brief && (brief.text || brief.from.length));
+
+/** The question, as it was written, and the pictures it started from. */
+export function Brief({ research }: { research: SharedResearch }) {
   const { src } = usePaper();
   const { brief } = research;
+  if (!brief || !hasBrief(research)) return null;
   return (
-    <div className={`grid gap-x-10 gap-y-8 ${brief?.from.length ? 'md:grid-cols-[minmax(0,1fr)_32%]' : ''}`}>
-      <div className="flex max-w-[640px] flex-col gap-8">
-        <h1 className="font-content text-[36px] leading-[1.05] tracking-[-0.02em] md:text-[56px]">{research.title}</h1>
-        {brief?.text && (
-          <blockquote className="relative whitespace-pre-line text-[19px] leading-[1.32] md:text-[22px] md:leading-[1.28]">
-            <span aria-hidden className="absolute right-full top-0 pr-[0.12em]">
-              “
-            </span>
-            {brief.text}
-            <span aria-hidden>”</span>
-          </blockquote>
-        )}
-      </div>
-      {brief && brief.from.length > 0 && (
-        <div className="flex flex-col gap-4">
+    <Part label="The brief">
+      {brief.text && <blockquote className={`${TEXT} whitespace-pre-line`}>{brief.text}</blockquote>}
+      {brief.from.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-4">
           {brief.from.map((f) => (
-            <figure key={f.key} style={{ maxWidth: f.image.aspect < 0.8 ? 240 : undefined }}>
+            <figure key={f.key} style={{ width: f.image.aspect < 0.8 ? 140 : 240 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src(f.image, 800)} alt={f.title} className="w-full bg-well" style={{ aspectRatio: f.image.aspect }} />
-              <figcaption className="mt-1.5 text-[12px] text-muted">Started from {f.title}</figcaption>
+              <img src={src(f.image, 600)} alt={f.title} className="w-full bg-well" style={{ aspectRatio: f.image.aspect }} />
+              <figcaption className="mt-2 text-muted">Started from {f.title}</figcaption>
             </figure>
           ))}
         </div>
       )}
-    </div>
+    </Part>
   );
 }
 
-const TOOLS: Record<ResearchSource, string> = {
-  library: 'References saved before',
-  mobbin: 'Screens from shipped apps and sites',
-  arena: 'Art, print and visual culture',
-  museum: 'The Met, the V&A and Cleveland',
-};
-
-/** How it was looked for: the approach, where, and the words that were used. */
+/** How it was looked for: the approach, then where, with the words that were used. */
 export function Method({ research }: { research: SharedResearch }) {
   const { goTo } = usePaper();
   const searches = research.sections.flatMap((x) => x.searches);
   const traits = research.sections.filter((x) => x.trait).length;
   const leaps = searches.some((s) => s.leap);
-  const where = sourceList(research.sources);
   return (
-    <div className="flex max-w-[720px] flex-col gap-6">
-      <p className="text-[15px] leading-[1.5]">
+    <Part label="How it was looked for">
+      <p className={TEXT}>
         {traits > 0
           ? `Claude read the brief as ${plural(traits, 'trait')} and looked for each one on its own${leaps ? ': directly, and as a leap, where the same move turns up in another field or century' : ''}. `
           : 'Claude split the brief into separate questions and searched for each one. '}
-        {plural(searches.length, 'search', 'searches')} across {where} turned up {plural(research.count, 'reference')}, each looked at and kept only if it fits.
+        Every picture was looked at, and kept only if it fits.
       </p>
-      <dl className="border-t border-hairline text-[13px]">
+      <dl className="mt-2 flex flex-col gap-4">
         {RESEARCH_SOURCES.filter((s) => research.sources.includes(s)).map((source) => (
-          <div key={source} className="grid gap-x-6 gap-y-1 border-b border-hairline py-2.5 sm:grid-cols-[190px_minmax(0,1fr)]">
-            <dt>
-              {SOURCE_LABELS[source]}
-              <span className="block text-[12px] text-muted">{TOOLS[source]}</span>
-            </dt>
-            <dd className="flex flex-wrap gap-x-4 gap-y-1">
-              {searches
-                .filter((s) => s.source === source)
-                .map((s) => (
-                  <button key={s.key} type="button" onClick={() => goTo(s.key)} className="text-left">
-                    <span className={link}>{s.query}</span> <span className="tabular-nums text-muted">{s.results.length}</span>
+          <div key={source}>
+            <dt className="text-muted">{SOURCE_LABELS[source]}</dt>
+            {searches
+              .filter((s) => s.source === source)
+              .map((s) => (
+                <dd key={s.key}>
+                  <button type="button" onClick={() => goTo(s.key)} className="text-left">
+                    <span className={link}>{s.query}</span>
+                    {'\u00a0'}
+                    <span className="tabular-nums text-muted">{s.results.length}</span>
                   </button>
-                ))}
-            </dd>
+                </dd>
+              ))}
           </div>
         ))}
       </dl>
-    </div>
+    </Part>
   );
 }
 
 /** The answer, in short. */
 export function Found({ summary }: { summary: string }) {
-  return <p className="max-w-[720px] whitespace-pre-line font-content text-[18px] leading-[1.5] md:text-[20px]">{summary}</p>;
+  return (
+    <Part label="What turned up">
+      <p className={`${TEXT} whitespace-pre-line font-content leading-[1.55]`}>{summary}</p>
+    </Part>
+  );
+}
+
+/** What a search was after, then the words it used and where. */
+export function SearchHead({ s, className = '' }: { s: SharedSearch; className?: string }) {
+  return (
+    <header className={`${TEXT} ${className}`}>
+      <h3>{s.why ?? s.query}</h3>
+      <p className="text-muted">
+        {s.why && `${s.query}, `}
+        {s.where}
+        {s.leap && ', a leap'}
+      </p>
+    </header>
+  );
 }
 
 /** A picture that opens larger. */
-export function Picture({ r, w }: { r: SharedResult; w: number }) {
+export function Picture({ r, w, className = 'w-full' }: { r: SharedResult; w: number; className?: string }) {
   const { src, open } = usePaper();
   return (
     <button
       type="button"
       onClick={() => open(r.key)}
       aria-label={`Enlarge ${nameOf(r)}`}
-      className="block w-full bg-well shadow-[0_0_0_0.5px_rgba(0,0,0,0.14)] outline-offset-2 transition-opacity duration-150 ease-out hover:opacity-90"
+      className={`block bg-well shadow-[0_0_0_0.5px_rgba(0,0,0,0.14)] outline-offset-2 transition-opacity duration-150 ease-out hover:opacity-90 ${className}`}
       style={{ aspectRatio: r.image.aspect }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -140,128 +154,79 @@ export function Picture({ r, w }: { r: SharedResult; w: number }) {
   );
 }
 
-export function Caption({ r, lines = 'line-clamp-4' }: { r: SharedResult; lines?: string }) {
+/** Whose it is and why it fits, always in full. */
+export function Caption({ r }: { r: SharedResult }) {
   if (!r.title && !r.note) return null;
   return (
-    <figcaption className="mt-1.5 text-[12px] leading-[1.35]">
+    <figcaption className="mt-2 shrink-0 font-content">
       {r.title && (
-        <p className="truncate">
+        <p className="break-words">
           {r.title}
           {r.maker && <span className="text-muted">, {r.maker}</span>}
         </p>
       )}
-      {r.note && <p className={`text-muted ${lines}`}>{r.note}</p>}
+      {r.note && <p className="text-muted">{r.note}</p>}
     </figcaption>
   );
 }
 
-/** The first result, given room, with why it leads. */
-export function LeadNote({ r }: { r: SharedResult }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {r.title && (
-        <p className="text-[13px]">
-          {r.title}
-          {r.maker && <span className="text-muted">, {r.maker}</span>}
-        </p>
-      )}
-      {r.note && <p className="font-content text-[17px] leading-[1.42]">{r.note}</p>}
-    </div>
-  );
-}
-
-/**
- * Pictures in rows of one height, each at its own proportions. They wrap by width, so a row
- * holds two screens or four phones, and fewer on a small screen.
- */
-export function Rows({ results, height, gap, children }: { results: SharedResult[]; height: number; gap: string; children: (r: SharedResult) => React.ReactNode }) {
-  return (
-    <div className={`flex flex-wrap ${gap}`}>
-      {results.map((r) => (
-        <figure key={r.key} className="min-w-0" style={{ flex: `${r.image.aspect} 1 ${Math.round(r.image.aspect * height)}px`, maxWidth: Math.round(r.image.aspect * height * 1.7) }}>
-          {children(r)}
-        </figure>
-      ))}
-      {/* Keeps the last row from stretching to fill the width. */}
-      <div aria-hidden className="h-0 grow-[999] basis-0" />
-    </div>
-  );
-}
-
-/** How many follow the lead with their notes: a row of phones, or three rows of wider pictures. */
-const PLATES = { tall: 5, wide: 6 };
-
-/** One search on the long sheet: a lead, the next few with their notes, then the rest small. */
-export function Findings({ s }: { s: SharedSearch }) {
-  const [lead, ...others] = s.results;
+/** One search on the long sheet: the best few with their notes, then the rest small. */
+export function Findings({ s, paper }: { s: SharedSearch; paper: PaperSettings }) {
   const tall = isTall(s);
-  const most = tall ? PLATES.tall : PLATES.wide;
-  // One or two over aren't worth a row of their own.
-  const cut = others.length <= most + 2 ? others.length : most;
-  const plates = others.slice(0, cut);
-  const rest = others.slice(cut);
+  const { across, count } = noted(s, paper);
+  const rest = s.results.slice(count);
+  const shapes = rest.map((r) => r.image.aspect);
+  const alike = Math.max(...shapes) < Math.min(...shapes) * 1.15;
   return (
-    <div className="flex flex-col gap-10">
-      <figure className="flex flex-col gap-x-8 gap-y-3 md:flex-row md:items-end">
-        <div className="shrink-0" style={{ width: `min(100%, ${lead.image.aspect < 0.8 ? 300 : lead.image.aspect < 1.15 ? 440 : 640}px)` }}>
-          <Picture r={lead} w={1400} />
-        </div>
-        <figcaption className="min-w-0 max-w-[320px]">
-          <LeadNote r={lead} />
-        </figcaption>
-      </figure>
-      {plates.length > 0 && (
-        <Rows results={plates} height={tall ? 340 : 230} gap="gap-x-4 gap-y-7">
-          {(r) => (
-            <>
-              <Picture r={r} w={900} />
-              <Caption r={r} />
-            </>
-          )}
-        </Rows>
-      )}
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-x-6 gap-y-8 md:grid-cols-[repeat(var(--across),minmax(0,1fr))]" style={{ '--across': across } as React.CSSProperties}>
+        {s.results.slice(0, count).map((r) => (
+          <figure key={r.key}>
+            {/* A phone on its own line doesn't take the whole width. */}
+            <div className={r.image.aspect < 0.8 ? 'max-w-[220px] md:max-w-[280px]' : undefined}>
+              <Picture r={r} w={1200} />
+            </div>
+            <Caption r={r} />
+          </figure>
+        ))}
+      </div>
       {rest.length > 0 && (
-        <div>
-          <p className="mb-2 text-[12px] text-muted">{rest.length} more</p>
-          <Rows results={rest} height={tall ? 130 : 84} gap="gap-2">
-            {(r) => <Picture r={r} w={400} />}
-          </Rows>
+        // All one shape, they line up in columns. Otherwise they share a height instead.
+        <div className={alike ? `grid gap-3 ${tall ? 'grid-cols-4 md:grid-cols-8' : 'grid-cols-2 md:grid-cols-4'}` : 'flex flex-wrap gap-3'}>
+          {rest.map((r) => (
+            <div key={r.key} style={alike ? undefined : { width: `min(100%, ${Math.round(r.image.aspect * 128)}px)` }}>
+              <Picture r={r} w={500} />
+            </div>
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-/** The foot of the sheet: whose it is, what this is, and how long it's here for. */
+/** The foot of the sheet: what this is, how long it's here for, and whose it is. */
 export function Colophon({ access, count, className = '' }: { access: React.ReactNode; count?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, amount: 0.6 });
   return (
-    <footer className={`relative flex flex-col justify-between gap-16 px-5 pb-6 pt-6 text-[13px] md:gap-24 md:px-7 ${className}`}>
+    <footer className={`relative flex flex-col gap-8 p-5 md:p-[var(--pad)] ${className}`}>
       <div aria-hidden className="absolute inset-0 -z-20 bg-[rgb(var(--paper-foot))]" />
-      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-3 md:ml-[calc(13%+2rem)]">
-        <About title="This page">One piece of design research: the brief, how it was looked into, and what turned up. Pictures belong to their makers, and open larger with a link to where they were found.</About>
-        <About title="Research">A brief goes in as plain sentences. Claude plans the searches, looks at every picture that comes back, keeps what fits and writes down why.</About>
-        <About title="The library">A private design library, kept as a working reference. Research starts from what’s in it and adds to it.</About>
-      </div>
-      <div className="flex flex-col-reverse items-start justify-between gap-10 md:flex-row md:items-end">
-        <div ref={ref} className="w-[200px] md:w-[300px]">
-          <Signature write={seen} weight={2.6} />
+      <Part label="This page">
+        <p className={TEXT}>One piece of design research: the brief, how it was looked into, and what turned up. Pictures belong to their makers, and open larger with a link to where they were found.</p>
+      </Part>
+      <Part label="Research">
+        <p className={TEXT}>A brief goes in as plain sentences. Claude plans the searches, looks at every picture that comes back, keeps what fits and writes down why.</p>
+      </Part>
+      <Part label="The library">
+        <p className={TEXT}>A private design library, kept as a working reference. Research starts from what’s in it and adds to it.</p>
+      </Part>
+      <div>{access}</div>
+      <div className="mt-auto flex items-end justify-between gap-6 pt-4">
+        <div ref={ref} className="w-[72px]">
+          <Signature write={seen} weight={4} />
         </div>
-        <div className="flex w-full items-end justify-between gap-8 md:w-[42%]">
-          <div className="min-w-0 flex-1">{access}</div>
-          {count && <span className="shrink-0 tabular-nums text-muted">{count}</span>}
-        </div>
+        {count && <span className="tabular-nums text-muted">{count}</span>}
       </div>
     </footer>
-  );
-}
-
-function About({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <h2 className={label}>{title}</h2>
-      <p className="mt-1 max-w-[300px] leading-[1.45] text-ink/80">{children}</p>
-    </div>
   );
 }
