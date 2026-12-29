@@ -7,8 +7,8 @@ export const revalidate = 60;
 
 export default async function Page() {
   const [data, all] = await Promise.all([getLibraryData(), getResourceItems()]);
-  // Only what search needs to find one and link to it.
-  const resources = all.map(({ id, title, url, caption, look, noteText, resourceGroup, fileType }) => ({ id, title, url, caption, look, noteText, resourceGroup, fileType }));
+  // Only what it takes to find one, link to it and file it.
+  const resources = all.map(({ id, title, url, caption, look, noteText, resourceGroup, fileType, collectionIds }) => ({ id, title, url, caption, look, noteText, resourceGroup, fileType, collectionIds }));
   // Those in a collection show on its page, pictures and all.
   const filed = all.filter((it) => it.collectionIds.length > 0);
   return (

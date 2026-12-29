@@ -37,8 +37,9 @@ const TITLE = "Kris’s design library";
 
 /**
  * One title for every page, in the tab and wherever a link is pasted, so a link never says
- * what's behind it. The signature, light on the dark theme's background, is the icon
- * (app/favicon.ico, icon.png, apple-icon.png) and the link's picture (app/opengraph-image.png).
+ * what's behind it. The link's picture (app/opengraph-image.jpg) is the first nine designs of
+ * the sign-in page, as they stood on 2026-12-29. The icon (app/favicon.ico, icon.png,
+ * apple-icon.png) is a plain square in the dark theme's background until there's a logo.
  */
 export async function generateMetadata(): Promise<Metadata> {
   // A link's picture needs a full address: the one the link itself was opened at.

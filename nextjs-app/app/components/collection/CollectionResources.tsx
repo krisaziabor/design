@@ -14,6 +14,7 @@ export default function CollectionResources({
   heading,
   lit,
   notes,
+  add,
   onOpen,
   onHover,
 }: {
@@ -24,20 +25,25 @@ export default function CollectionResources({
   lit?: string | null;
   /** Footnote numbers, by item. */
   notes?: Map<string, number>;
+  /** A way to add more, for the owner. With it, the section is there even while it's empty. */
+  add?: React.ReactNode;
   onHover?: (id: string | null) => void;
   /** For the few with nowhere to go. */
   onOpen: (id: string) => void;
 }) {
-  if (!items.length) return null;
+  if (!items.length && !add) return null;
   const row =
     'group grid w-full grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-4 px-2 py-2 text-left outline-none transition-colors duration-150 ease-out hover:bg-black/[0.02] focus-visible:bg-black/[0.03]';
   return (
     <section className={heading ? 'mt-12' : undefined} aria-label="Resources">
-      {heading && (
-        <h2 className="mb-2 flex items-baseline gap-2 font-content italic text-muted">
-          Resources
-          <span className="font-sans not-italic tabular-nums text-muted/70">{items.length}</span>
-        </h2>
+      {(heading || add) && (
+        <div className="mb-2 flex items-baseline justify-between gap-4">
+          <h2 className="flex items-baseline gap-2 font-content italic text-muted">
+            Resources
+            {items.length > 0 && <span className="font-sans not-italic tabular-nums text-muted/70">{items.length}</span>}
+          </h2>
+          {add}
+        </div>
       )}
       <ul className="border-t border-hairline">
         {items.map((it) => {

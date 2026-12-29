@@ -79,7 +79,7 @@ export type LibraryCollection = {
 };
 
 /** What the home page needs to find a resource and link to it. */
-export type ResourceHit = Pick<LibraryItem, 'id' | 'title' | 'url' | 'caption' | 'look' | 'noteText' | 'resourceGroup' | 'fileType'>;
+export type ResourceHit = Pick<LibraryItem, 'id' | 'title' | 'url' | 'caption' | 'look' | 'noteText' | 'resourceGroup' | 'fileType' | 'collectionIds'>;
 
 export type LibraryData = {
   items: LibraryItem[];

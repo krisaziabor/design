@@ -338,7 +338,7 @@ function edge(r: Range, which: 'start' | 'end'): [Node, number] {
   return [node, at];
 }
 
-const CARD = 'fixed z-[70] rounded-[8px] border border-black/[0.08] bg-off-white text-[14px] leading-[1.4] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_16px_40px_-16px_rgba(0,0,0,0.3)]';
+export const CARD = 'fixed z-[70] rounded-[8px] border border-black/[0.08] bg-off-white text-[14px] leading-[1.4] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_16px_40px_-16px_rgba(0,0,0,0.3)]';
 const pill = 'h-7 rounded-box px-2 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink';
 
 const useMounted = () => {

@@ -39,6 +39,8 @@ export default function FilingEditor({
   idPrefix,
   disabled,
   rows,
+  fixedSection,
+  startAdding = false,
 }: {
   value: Filing;
   onChange: (next: Filing) => void;
@@ -50,8 +52,12 @@ export default function FilingEditor({
   disabled?: boolean;
   /** Label each tier on its left (the detail view's property list) instead of stacking them bare. */
   rows?: boolean;
+  /** Leave out the choice between Library and Resources. */
+  fixedSection?: boolean;
+  /** Open ready to find a collection. */
+  startAdding?: boolean;
 }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const addBtnRef = useRef<HTMLButtonElement>(null);
   const isResources = value.section === 'resources';
   const selected = value.collectionIds
@@ -62,6 +68,7 @@ export default function FilingEditor({
     <LayoutGroup id={idPrefix}>
       <div className={`flex flex-col ${rows ? 'gap-2.5' : 'gap-2'} ${disabled ? 'pointer-events-none opacity-60' : ''}`}>
         {/* Tier 1: where it lives */}
+        {!fixedSection && (
         <Field rows={rows} label="Section" tall>
         <div
           role="radiogroup"
@@ -101,12 +108,13 @@ export default function FilingEditor({
           })}
         </div>
         </Field>
+        )}
 
         {/* Tier 2: the Type, or the Resources group. Both sets share one grid cell, so the
             editor keeps the height of the taller set and nothing around it moves on switch. */}
         <Field rows={rows} label={isResources ? 'Group' : 'Type'}>
         <div className="grid">
-          {(['library', 'resources'] as const).map((sec) => {
+          {(['library', 'resources'] as const).filter((sec) => !fixedSection || sec === value.section).map((sec) => {
             const on = value.section === sec;
             return (
               <motion.div
@@ -283,8 +291,7 @@ function CollectionSearch({
     return collections
       .filter((c) => !exclude.includes(c.id))
       .filter((c) => !needle || c.name.toLowerCase().includes(needle))
-      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'theme' ? -1 : 1))
-      .slice(0, 8);
+      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'theme' ? -1 : 1));
   }, [collections, exclude, q]);
   const exact = collections.some((c) => c.name.toLowerCase() === q.trim().toLowerCase());
   const canCreate = q.trim().length > 1 && !exact;

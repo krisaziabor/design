@@ -7,6 +7,7 @@ import AppShell from '@/app/components/shell/AppShell';
 import PillOutline from '@/app/components/shell/PillOutline';
 import ListSearch, { matchesQuery } from '@/app/components/shell/ListSearch';
 import { SidebarItem, SidebarSection } from '@/app/components/shell/AppSidebar';
+import ResourceFiling from './ResourceFiling';
 import AddTray, { type AddTrayHandle } from '@/app/components/library/AddTray';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { looksLikeUrl } from '@/app/lib/ingest/client-media';
@@ -59,7 +60,8 @@ export default function ResourcesView({
   const router = useRouter();
   const addRef = useRef<AddTrayHandle>(null);
   const [extraCollections, setExtraCollections] = useState<LibraryCollection[]>([]);
-  const allCollections = useMemo(() => [...collections, ...extraCollections], [collections, extraCollections]);
+  const allCollections = useMemo(() => [...collections, ...extraCollections.filter((c) => !collections.some((d) => d.id === c.id))], [collections, extraCollections]);
+  const created = useCallback((c: LibraryCollection) => setExtraCollections((list) => [...list, c]), []);
   const urls = useMemo(() => new Set(existingUrls), [existingUrls]);
   const [active, setActive] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -186,7 +188,7 @@ export default function ResourcesView({
             </div>
             <ul className="border-t border-hairline">
               {g.items.map((it) => (
-                <Row key={it.id} item={it} />
+                <Row key={it.id} item={it} collections={allCollections} onCollectionCreated={created} />
               ))}
             </ul>
           </section>
@@ -199,7 +201,7 @@ export default function ResourcesView({
         types={types}
         collections={allCollections}
         existingUrls={urls}
-        onCollectionCreated={(c) => setExtraCollections((list) => [...list, c])}
+        onCollectionCreated={created}
         onSaved={() => router.refresh()}
       />
     </AppShell>
@@ -225,24 +227,25 @@ function GroupPill({ label, count, active, onClick }: { label: string; count: nu
   );
 }
 
-function Row({ item }: { item: LibraryItem }) {
+function Row({ item, collections, onCollectionCreated }: { item: LibraryItem; collections: LibraryCollection[]; onCollectionCreated: (c: LibraryCollection) => void }) {
   const host = hostOf(item.url);
   const external = Boolean(item.url);
   const href = item.url ?? `/elements/${item.id}`;
   return (
-    <li className="border-b border-hairline">
+    <li className="group/row flex items-center gap-2 border-b border-hairline transition-colors duration-150 ease-out hover:bg-black/[0.02]">
       <a
         href={href}
         target={external ? '_blank' : undefined}
         rel={external ? 'noopener noreferrer' : undefined}
-        className="group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-2.5 transition-colors duration-150 ease-out hover:bg-black/[0.02]"
+        className="group grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-2.5"
       >
         <span className="truncate font-content group-hover:text-ink">{item.title}</span>
         <span className="flex items-baseline gap-4 text-muted">
           <span className="hidden max-w-[220px] truncate sm:inline">{host ?? item.fileType.toUpperCase()}</span>
-          <span className="w-[72px] text-right tabular-nums">{formatDate(item.dateAdded)}</span>
+          <span className="hidden w-[72px] text-right tabular-nums sm:inline">{formatDate(item.dateAdded)}</span>
         </span>
       </a>
+      <ResourceFiling item={item} collections={collections} onCollectionCreated={onCollectionCreated} />
     </li>
   );
 }

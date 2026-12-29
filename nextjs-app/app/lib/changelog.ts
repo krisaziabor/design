@@ -14,10 +14,12 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
-    title: 'Signed links and tabs',
+    title: 'Resources can be filed, and links have a picture',
     changes: [
-      'A link pasted into a message shows the signature, small on a dark background, with “Kris’s design library”. It never says what’s behind the link.',
-      'The signature is the icon in browser tabs and on a phone’s home screen, and every tab is called Kris’s design library.',
+      'Every row on the Resources page ends with the projects and themes it’s in. Click them, or File… on a row that’s in none, to change them or its group.',
+      'A project or theme has Add resources… next to its resources: a list of every resource, to find and tick. It’s in the ⌘K menu too.',
+      'A link pasted into a message shows nine designs from the sign-in page, with “Kris’s design library”. It never says what’s behind the link.',
+      'Every browser tab is called Kris’s design library, with a plain off-black square as its icon for now.',
     ],
   },
   {
