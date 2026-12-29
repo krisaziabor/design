@@ -7,7 +7,8 @@
  * place of the form, then the collection itself. The owner's version (/collections/<slug>)
  * is this same page with its words editable, so the two can't differ.
  *
- *   welcome    the wall settles in, the line, the signature, Open to view shared collection
+ *   welcome    the wall settles in, then the line, then the signature
+ *   +2150ms    Open to view shared collection, last
  *   Open       the welcome clears (220ms)
  *   +0ms       the letter settles, then the name and introduction
  *   +200ms     the signature writes itself under the letter
@@ -27,6 +28,7 @@ import { collectionTitle, footnotes, WELCOME, type CollectionPage } from '@/app/
 import { KIND_LABELS, type ItemKind, type LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { stackBySource } from '@/app/lib/source-group';
+import { OPENING } from '@/app/signin/opening';
 import { SigninFrame } from '@/app/signin/SigninFrame';
 import { action } from '@/app/signin/PasswordForm';
 import type { WallTileData } from '@/app/signin/wall-layout';
@@ -101,6 +103,8 @@ export default function SharedCollection({ page, wall, editing }: { page: Collec
 
 function Welcome({ wall, message, welcome, arriving, onOpen }: { wall: WallTileData[][]; message: string; welcome?: React.ReactNode; arriving: boolean; onOpen: () => void }) {
   const opening = arriving && wall.length > 0;
+  // Last of all, once the signature is written. With no wall, the signature starts straight away.
+  const buttonAt = arriving ? OPENING.button - (opening ? 0 : OPENING.signature) : 0;
   return (
     <SigninFrame
       wall={wall.length > 0 && <Wall columns={wall} opening={opening} />}
@@ -108,7 +112,7 @@ function Welcome({ wall, message, welcome, arriving, onOpen }: { wall: WallTileD
       write={arriving}
       welcome={welcome ?? <span className="whitespace-pre-line">{message}</span>}
     >
-      <button type="button" onClick={onOpen} onPointerEnter={() => void loadItem()} className={`animate-tile-in mt-4 ${action}`}>
+      <button type="button" onClick={onOpen} onPointerEnter={() => void loadItem()} className={`animate-tile-in mt-4 ${action}`} style={{ animationDelay: `${buttonAt}ms` }}>
         Open to view shared collection
       </button>
     </SigninFrame>
