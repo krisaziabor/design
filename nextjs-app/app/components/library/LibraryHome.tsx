@@ -52,7 +52,7 @@ import CollectionResources from '@/app/components/collection/CollectionResources
 import AddResources, { ADD_RESOURCES_ID } from '@/app/components/collection/AddResources';
 import { CollectionShareButton } from '@/app/components/collection/CollectionShare';
 import IntroEditor from '@/app/components/collection/IntroEditor';
-import type { Intro } from '@/app/lib/collection-page';
+import { sharedNames, type Intro } from '@/app/lib/collection-page';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { buildIndexEntry, matchesAll, matchReason, SECTION_LABELS, SECTION_ORDER, type MatchSection, type SearchIndexEntry } from '@/app/lib/search-reasons';
@@ -1518,6 +1518,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
               labels={{
                 type: previewItem.typeId ? names.get(previewItem.typeId) ?? null : null,
                 collections: previewItem.collectionIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n)),
+                sharedIn: sharedNames(previewItem, data.collections.map((c) => ({ ...c, shared: isShared(c) }))),
               }}
               onFindColor={(hex) => {
                 setQuery(`color:${hex} `);

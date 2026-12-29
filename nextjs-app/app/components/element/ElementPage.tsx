@@ -8,6 +8,7 @@ import { MotionConfig } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
 import AppSidebar, { SidebarButton } from '@/app/components/shell/AppSidebar';
 import ItemFiling from '@/app/components/library/ItemFiling';
+import { sharedNames } from '@/app/lib/collection-page';
 import type { LibraryCollection, LibraryItem, LibraryTypeDef } from '@/app/lib/library-types';
 import { copyImageAsPng } from '@/app/lib/copy-image';
 import { usePins } from '@/app/lib/use-pins';
@@ -175,6 +176,8 @@ export default function ElementPage({
             labels={{
               type: types.find((t) => t.id === item.typeId)?.name ?? null,
               collections: item.collectionIds.map((id) => allCollections.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n)),
+              // A resource with an address opens there on a shared page, so its notes aren't seen.
+              sharedIn: isResource && item.url ? [] : sharedNames(item, allCollections),
             }}
             pin={isResource ? undefined : { pinned: pinnedIds.includes(item.id), toggle: () => togglePin(item.id) }}
             onDeleted={() => {

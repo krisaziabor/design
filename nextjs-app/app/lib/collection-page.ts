@@ -1,4 +1,5 @@
-import type { LibraryItem } from './library-types';
+import type { LibraryCollection, LibraryItem } from './library-types';
+import type { Note } from './notes';
 
 /**
  * What a collection page says, for the owner's page and the shared one alike. Runs on both sides, so nothing here reads or writes.
@@ -102,6 +103,10 @@ export const MAX_LETTER = 1200;
 /** Projects carry “(project)” when a theme has the same name; that's for the sidebar only. */
 export const collectionTitle = (name: string) => name.replace(/ \(project\)$/, '');
 
+/** The shared collections whose visitors can read the notes on an item. */
+export const sharedNames = (item: LibraryItem, collections: LibraryCollection[]) =>
+  collections.filter((c) => c.shared && item.collectionIds.includes(c.id)).map((c) => collectionTitle(c.name));
+
 /** Names nobody gave: “Image”, “CleanShot 2026-…”, a run of random characters, a site's own “An image added by…”. */
 const NOT_A_TITLE = [
   /^(image|img|video|untitled|download|file|photo|cleanshot|screen ?shot|screen ?recording|frame|group)\b[\s\d_.:@x()-]*(at\b.*)?$/i,
@@ -125,5 +130,7 @@ export type CollectionPage = {
   letter: string | null;
   designs: LibraryItem[];
   resources: LibraryItem[];
+  /** The notes on each item that has any, newest first. */
+  notes: Record<string, Note[]>;
   types: { id: string; name: string }[];
 };

@@ -13,13 +13,18 @@ import { seed, store } from './support/sanity.mjs';
 
 const PIC = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
+const CROP = 'c'.repeat(40);
+const UNSEEN = 'd'.repeat(40);
 const image = (hash: string) => ({ _type: 'image', asset: { _type: 'reference', _ref: `image-${hash}-800x600-jpg` } });
 const ref = (id: string) => ({ _type: 'reference', _ref: id });
 const C = 'collection-1';
 
 const collection = { _id: C, _type: 'collection', name: 'For a friend (project)', kind: 'project', slug: { current: 'for-a-friend' }, description: 'A PRIVATE DESCRIPTION' };
-const design = { _id: 'item-1', _type: 'elements', fileName: 'Poster', fileType: 'jpg', fileUploaded: true, dateAdded: '2026-01-01', image: image(PIC), collections: [ref(C), ref('collection-2')], comments: [{ text: 'A PRIVATE NOTE' }], look: 'HOW IT LOOKS', claudeNote: 'WHY IT WAS FILED' };
-const resource = { _id: 'item-2', _type: 'elements', section: 'resources', resourceGroup: 'Galleries', fileName: 'Specimens', fileType: 'link', url: 'https://example.com', fileUploaded: true, dateAdded: '2026-01-02', collections: [ref(C)] };
+const design = { _id: 'item-1', _type: 'elements', fileName: 'Poster', fileType: 'jpg', fileUploaded: true, dateAdded: '2026-01-01', image: image(PIC), collections: [ref(C), ref('collection-2')], comments: [
+  { _key: 'n1', text: 'The type', dateAdded: '2026-01-02', region: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 }, snapshot: image(CROP) },
+  { _key: 'n2', text: 'This part', dateAdded: '2026-01-03', time: 2, end: 4.5 },
+], look: 'HOW IT LOOKS', claudeNote: 'WHY IT WAS FILED' };
+const resource = { _id: 'item-2', _type: 'elements', section: 'resources', resourceGroup: 'Galleries', fileName: 'Specimens', fileType: 'link', url: 'https://example.com', fileUploaded: true, dateAdded: '2026-01-02', collections: [ref(C)], comments: [{ _key: 'n3', text: 'A NOTE NOBODY COULD OPEN', region: { x: 0, y: 0, w: 1, h: 1 }, snapshot: image(UNSEEN) }] };
 const elsewhere = { _id: 'item-3', _type: 'elements', fileName: 'SOMETHING ELSE', fileType: 'jpg', fileUploaded: true, dateAdded: '2026-01-03', image: image(OTHER), collections: [ref('collection-2')] };
 
 beforeEach(() => {
@@ -64,7 +69,7 @@ test('a shared collection has its designs and resources, and nothing private', a
   assert.deepEqual(page.designs.map((x) => x.id), ['item-1']);
   assert.deepEqual(page.resources.map((x) => x.id), ['item-2']);
   const sent = JSON.stringify(page);
-  for (const words of ['A PRIVATE DESCRIPTION', 'A PRIVATE NOTE', 'HOW IT LOOKS', 'WHY IT WAS FILED', 'SOMETHING ELSE', 'collection-2', 'nonce', 'tokenHash']) assert.ok(!sent.includes(words), words);
+  for (const words of ['A PRIVATE DESCRIPTION', 'A NOTE NOBODY COULD OPEN', 'HOW IT LOOKS', 'WHY IT WAS FILED', 'SOMETHING ELSE', 'collection-2', 'nonce', 'tokenHash']) assert.ok(!sent.includes(words), words);
   assert.ok(page.designs[0].image!.startsWith(`/s/${token}/media/`));
 });
 
@@ -86,6 +91,31 @@ test('a link serves the collection’s own pictures, as it is now', async () => 
     assert.equal(await picture(PIC), 404, 'taken out since');
     await unshareCollection(C);
     assert.equal(await picture(OTHER), 404, 'turned off');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('the notes on a design come with it, and nothing else’s do', async () => {
+  const token = (await shareCollection(C))!.token!;
+  const page = (await sharedCollection(token))!;
+  assert.deepEqual(Object.keys(page.notes), ['item-1']);
+  const [clip, area] = page.notes['item-1'];
+  assert.deepEqual([clip.text, clip.time, clip.end], ['This part', 2, 4.5], 'newest first, with its clip');
+  assert.deepEqual([area.text, area.region!.w, area.snapshot], ['The type', 0.5, `/s/${token}/media/images/${CROP}-800x600.jpg`]);
+
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('picture')) as typeof fetch;
+  try {
+    const crop = async (hash: string) => {
+      const file = `${hash}-800x600.jpg`;
+      return (await media(new NextRequest(`https://library.test/s/${token}/media/images/${file}`), { params: Promise.resolve({ token, path: ['images', file] }) })).status;
+    };
+    assert.equal(await crop(CROP), 200);
+    assert.equal(await crop(UNSEEN), 404);
+    store.get('item-1')!.comments = [];
+    assert.equal(await crop(CROP), 404, 'deleted since');
+    assert.deepEqual((await sharedCollection(token))!.notes, {});
   } finally {
     globalThis.fetch = real;
   }

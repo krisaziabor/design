@@ -25,7 +25,7 @@ import { creatorLabel, handleFromProfileUrl, sanitizeCreator, type Creator } fro
 import { useRouter } from 'next/navigation';
 import { AnnotationLayer, NotesPanel, useAnnotate } from './Annotations';
 import { formatOf, Media, Zoom } from './ElementMedia';
-import { LeapIcon } from '@/app/components/mobbin/MobbinThread';
+import { LeapIcon } from '@/app/components/shell/LeapIcon';
 import ShareDialog from './ShareDialog';
 
 export { hostOf, relatedFor, type RelatedGroup } from '@/app/lib/related';
@@ -89,7 +89,7 @@ export default function ElementView({
   /** Pin to the top of the Library (the ··· menu). */
   pin?: { pinned: boolean; toggle: () => void };
   /** The item's Type and Collection names, for notes copied as prompts. */
-  labels?: { type: string | null; collections: string[] };
+  labels?: { type: string | null; collections: string[]; /** Those with a link that's on. */ sharedIn?: string[] };
   /** A note's color was clicked: show items in that color. Defaults to the Library search. */
   onFindColor?: (hex: string) => void;
 }) {
@@ -164,6 +164,7 @@ export default function ElementView({
       <NotesPanel
         a={annotate}
         inputId={NOTE_INPUT_ID}
+        sharedIn={labels?.sharedIn}
         context={{
           id: item.id,
           title: item.title,

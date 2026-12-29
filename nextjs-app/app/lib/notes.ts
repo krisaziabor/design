@@ -39,6 +39,19 @@ export function imageRefToUrl(ref?: string | null): string | null {
   return m ? `/media/images/${m[1]}-${m[2]}.${m[3]}` : null;
 }
 
+/** What makes a comment a note, and what's read of it. For a query on an element. */
+export const NOTES_FIELD = `coalesce(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)]{
+      "key": _key, "text": coalesce(text, ""), "at": dateAdded, "region": region{ x, y, w, h }, "time": time, "end": end,
+      "colors": coalesce(colors, []), "snapshot": snapshot.asset._ref
+    }, [])`;
+export type RawNote = Omit<Note, 'snapshot'> & { snapshot: string | null };
+
+/** Notes as read with NOTES_FIELD, newest first. */
+export const toNotes = (raw: RawNote[]): Note[] =>
+  raw
+    .map((n) => ({ ...n, region: n.region ?? null, time: n.time ?? null, end: n.end ?? null, snapshot: imageRefToUrl(n.snapshot) }))
+    .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+
 export function clock(secs: number) {
   if (!Number.isFinite(secs) || secs < 0) secs = 0;
   const s = Math.floor(secs % 60).toString().padStart(2, '0');

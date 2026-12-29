@@ -8,7 +8,7 @@ import { unlinkAndDelete, UnlinkError } from '@/app/lib/ingest/unlink';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import { writeClient } from '@/sanity/lib/write-client';
 import { sanitizeCreator } from '@/app/lib/creator';
-import { imageRefToUrl, type Note } from '@/app/lib/notes';
+import { NOTES_FIELD, toNotes, type RawNote } from '@/app/lib/notes';
 
 export const runtime = 'nodejs';
 
@@ -19,18 +19,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await getSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
   if (!ID_RE.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 });
-  const doc = await writeClient.fetch<{ notes: (Omit<Note, 'snapshot'> & { snapshot: string | null })[] } | null>(
-    `*[_type == "elements" && _id == $id][0]{ "notes": coalesce(comments[defined(text) || defined(region) || count(colors) > 0 || defined(end)]{
-      "key": _key, "text": coalesce(text, ""), "at": dateAdded, "region": region{ x, y, w, h }, "time": time, "end": end,
-      "colors": coalesce(colors, []), "snapshot": snapshot.asset._ref
-    }, []) }`,
-    { id },
-  );
+  const doc = await writeClient.fetch<{ notes: RawNote[] } | null>(`*[_type == "elements" && _id == $id][0]{ "notes": ${NOTES_FIELD} }`, { id });
   if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const notes: Note[] = doc.notes
-    .map((n) => ({ ...n, region: n.region ?? null, time: n.time ?? null, end: n.end ?? null, snapshot: imageRefToUrl(n.snapshot) }))
-    .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
-  return NextResponse.json({ notes }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ notes: toNotes(doc.notes) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 /**

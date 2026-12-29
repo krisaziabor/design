@@ -27,7 +27,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Collections can be shared',
     changes: [
       'Share, at the top of any collection or project, makes one link to it. It works for anyone who has it, on any device, until it’s turned off, and always shows the collection as it is now. A shared collection has a green dot in the sidebar and wherever things are filed.',
-      'A visitor arrives at the sign-in page’s own wall with a welcome, then opens a signed letter with the collection and its filters below it. Notes, the description and how things are filed stay private.',
+      'A visitor arrives at the sign-in page’s own wall with a welcome, then opens a signed letter with the collection and its filters below it. The description and how things are filed stay private.',
+      'The notes on each design are part of a shared collection. Visitors can play a note’s clip on a loop, point at a note to see the area it marks, and copy its colors. While an item is in a shared collection, its Notes heading says so.',
       'Collections show their resources as well as their designs, listed underneath.',
       'A collection can open with an introduction, written right on its page. Select a few words and press Link to a design (or ⌘K) to make a footnote: the words and the design get the same number. Pointing at the words shows the picture, pointing at the design marks the words, and clicking either opens it over the page.',
       'See the page, in the share window, shows a collection as a visitor will see it. The welcome and the letter are written there, in place, and save by themselves.',

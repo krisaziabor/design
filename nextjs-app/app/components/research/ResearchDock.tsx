@@ -10,7 +10,8 @@ import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import IdeaCapture from '@/app/components/shell/IdeaCapture';
 import PinnedIdeaCard from '@/app/components/shell/PinnedIdea';
 import { DOCK_CARD } from '@/app/components/shell/dock';
-import { FURTHER_TITLE, LeapIcon } from '@/app/components/mobbin/MobbinThread';
+import { FURTHER_TITLE } from '@/app/components/mobbin/MobbinThread';
+import { LeapIcon } from '@/app/components/shell/LeapIcon';
 import { clock, noteWhen } from '@/app/lib/notes';
 import type { BriefStatus, ResearchPhase } from '@/app/lib/research-status';
 import {

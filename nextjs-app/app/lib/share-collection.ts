@@ -5,6 +5,7 @@ import { writeClient } from '@/sanity/lib/write-client';
 import { introFromBlocks, type CollectionPage } from './collection-page';
 import { FETCH_OPTS, IN, ITEM_FIELDS, toItem } from './library';
 import type { LibraryItem } from './library-types';
+import { NOTES_FIELD, toNotes, type RawNote } from './notes';
 import { newSecret, sha256, TOKEN_RE } from './share';
 
 /**
@@ -59,7 +60,7 @@ export async function unshareCollection(id: string): Promise<boolean> {
 
 // ── What it shows ──
 
-type RawItem = Record<string, unknown> & { section: string | null; imageRef?: string; thumbRef?: string; fileRef?: string };
+type RawItem = Record<string, unknown> & { section: string | null; imageRef?: string; thumbRef?: string; fileRef?: string; notes?: RawNote[] };
 type Raw = {
   _id: string;
   slug: string;
@@ -73,7 +74,7 @@ type Raw = {
 
 const page = (which: string) => `*[_type == "collection" && ${which}][0]{
   _id, "slug": slug.current, name, welcome, intro,
-  "items": *[${IN} && ^._id in collections[]._ref] | order(dateAdded desc) { section, ${ITEM_FIELDS} },
+  "items": *[${IN} && ^._id in collections[]._ref] | order(dateAdded desc) { section, ${ITEM_FIELDS}, "notes": ${NOTES_FIELD} },
   "types": *[_type == "libraryType"] | order(order asc) { _id, name },
   // It was called the footer at first, before it moved to the top.
   "letter": *[_type == "collectionPages" && _id == "collectionPages"][0]{ "t": coalesce(letter, footer) }.t
@@ -84,8 +85,8 @@ const byToken = (token: string) =>
   TOKEN_RE.test(token) ? clientNoCdn.fetch<Raw>(page('defined(share.tokenHash) && share.tokenHash == $hash'), { hash: sha256(token) }, FETCH_OPTS) : Promise.resolve(null);
 
 /**
- * One item as a visitor gets it: the thing itself and where it's from. Notes, how it's
- * filed, what Claude wrote and the colors picked from it are all left out.
+ * One item as a visitor gets it: the thing itself and where it's from. How it's filed and
+ * what Claude wrote are left out. The notes on it go beside it (see `notesOn`).
  */
 function forVisitor(raw: Record<string, unknown>, media: string): LibraryItem {
   const it = toItem(raw);
@@ -107,6 +108,13 @@ function forVisitor(raw: Record<string, unknown>, media: string): LibraryItem {
   };
 }
 
+/** A resource with an address opens there, not here, so its notes would be sent without ever being seen. */
+const showsNotes = (x: RawItem) => !(x.section === 'resources' && x.url);
+
+/** An item's notes, their cropped areas at `media`. */
+const notesOn = (x: RawItem, media: string) =>
+  showsNotes(x) ? toNotes(x.notes ?? []).map((n) => ({ ...n, snapshot: n.snapshot && n.snapshot.replace(/^\/media\//, `${media}/`) })) : [];
+
 /** The page, its media at `media` (`/media` for the owner, `/s/<token>/media` for a visitor). */
 function shape(r: NonNullable<Raw>, media: string, item = (x: RawItem) => forVisitor(x, media)): CollectionPage {
   const items = r.items.map((x) => ({ resource: x.section === 'resources', item: item(x) }));
@@ -122,6 +130,7 @@ function shape(r: NonNullable<Raw>, media: string, item = (x: RawItem) => forVis
     letter: r.letter || null,
     designs: items.filter((x) => !x.resource).map((x) => x.item),
     resources: items.filter((x) => x.resource).map((x) => x.item),
+    notes: Object.fromEntries(r.items.map((x) => [x._id as string, notesOn(x, media)] as const).filter(([, notes]) => notes.length)),
     types: r.types.filter((t) => used.has(t._id)).map((t) => ({ id: t._id, name: t.name })),
   };
 }
@@ -146,7 +155,7 @@ export async function collectionServes(token: string, kind: 'images' | 'files', 
   const r = await byToken(token);
   return Boolean(
     r?.items.some((it) =>
-      (kind === 'images' ? [it.imageRef, it.thumbRef] : [it.fileRef]).some((ref) => {
+      (kind === 'images' ? [it.imageRef, it.thumbRef, ...(showsNotes(it) ? (it.notes ?? []).map((n) => n.snapshot ?? undefined) : [])] : [it.fileRef]).some((ref) => {
         const m = ref?.match(FILE[kind]);
         return m && `${m[1]}.${m[2]}` === file;
       }),

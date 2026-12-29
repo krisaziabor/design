@@ -2,19 +2,34 @@
 
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
+import { AnnotationLayer, useAnnotate } from '@/app/components/element/Annotations';
+import NoteList from '@/app/components/element/NoteList';
 import { Media, usePreloadStills, Zoom } from '@/app/components/element/ElementMedia';
 import { spokenTitle } from '@/app/lib/collection-page';
+import { toast } from '@/app/components/shell/toast';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import type { Note } from '@/app/lib/notes';
 import { hostOf } from '@/app/lib/related';
 
 const quiet =
   'flex h-7 min-w-7 items-center justify-center rounded-box px-1.5 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink disabled:pointer-events-none disabled:opacity-35';
 const link = 'underline decoration-black/20 underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-ink';
 
-/** One item of a shared collection, large: the picture, and what it is, who made it and where it's from. */
+const NONE: Note[] = [];
+const copyColor = (hex: string) =>
+  navigator.clipboard.writeText(hex).then(
+    () => toast.success(`${hex} copied`),
+    () => toast.error('Couldn’t copy'),
+  );
+
+/**
+ * One item of a shared collection, large: the picture, what it is, who made it, where it's from,
+ * and the notes on it. Clips loop and areas light up as they do for the owner; nothing can be written.
+ */
 export default function SharedItem({
   item,
+  notes = NONE,
   position,
   neighbors,
   onPrev,
@@ -22,6 +37,7 @@ export default function SharedItem({
   onClose,
 }: {
   item: LibraryItem;
+  notes?: Note[];
   position: { index: number; total: number } | null;
   /** Either side of it, to have ready. */
   neighbors: (LibraryItem | undefined)[];
@@ -30,12 +46,13 @@ export default function SharedItem({
   onClose: () => void;
 }) {
   const [zoom, setZoom] = useState(false);
+  const annotate = useAnnotate(item, notes);
   usePreloadStills(neighbors);
   const title = spokenTitle(item.title);
   const host = hostOf(item.url);
   const by = item.creator?.name || item.creator?.handle;
   const caption = item.caption && item.caption !== item.title ? item.caption : null;
-  const about = Boolean(title || by || host || caption);
+  const about = Boolean(title || by || host || caption || notes.length);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-off-white text-[14px] leading-[1.4] text-ink">
@@ -65,11 +82,17 @@ export default function SharedItem({
             transition={{ duration: DURATION.fast, ease: EASE_OUT }}
             className="flex h-full w-full items-center justify-center p-4 md:p-8"
           >
-            <Media item={item} onZoom={() => setZoom(true)} />
+            <Media
+              item={item}
+              onZoom={() => setZoom(true)}
+              overlay={annotate.canAnnotate && notes.length ? <AnnotationLayer a={annotate} /> : null}
+              mediaRef={annotate.setMediaEl}
+              clip={annotate.clip}
+            />
           </motion.div>
         </div>
         {about && (
-          <aside className="flex w-full shrink-0 flex-col gap-3 border-t border-hairline px-5 pb-10 pt-5 md:min-h-0 md:w-[300px] md:overflow-y-auto md:border-l md:border-t-0">
+          <aside className="flex w-full shrink-0 flex-col gap-3 border-t border-hairline px-5 pb-10 pt-5 md:min-h-0 md:w-[380px] md:overflow-y-auto md:border-l md:border-t-0">
             {title && <h2 className="break-words font-content">{title}</h2>}
             {caption && <p className="whitespace-pre-line break-words font-content text-muted">{caption}</p>}
             {(by || host) && (
@@ -102,6 +125,12 @@ export default function SharedItem({
                   </>
                 )}
               </dl>
+            )}
+            {notes.length > 0 && (
+              <section className={`flex flex-col gap-2 ${title || by || host || caption ? 'mt-5' : ''}`}>
+                <p className="text-muted">Notes</p>
+                <NoteList a={annotate} color={{ title: (hex) => `Copy ${hex}`, onClick: copyColor }} />
+              </section>
             )}
           </aside>
         )}

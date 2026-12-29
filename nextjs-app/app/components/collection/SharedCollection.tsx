@@ -270,6 +270,7 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
         {item && (
           <SharedItem
             item={item}
+            notes={page.notes[item.id]}
             position={index >= 0 ? { index, total: walk.length } : null}
             neighbors={index >= 0 ? [walk[index + 1], walk[index - 1]] : []}
             onPrev={index > 0 ? () => step(-1) : null}
