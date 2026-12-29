@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { THEME_BOOT_SCRIPT } from "@/app/lib/theme-boot";
 import ThemeController from "@/app/components/shell/ThemeController";
-import { draftMode } from "next/headers";
+import { draftMode, headers } from "next/headers";
 import { VisualEditing, toPlainText } from "next-sanity";
 import { VideoProcessingProvider } from '@/app/components/VideoProcessingProvider';
 
@@ -33,13 +33,28 @@ const grotesk = localFont({
   preload: false,
 });
 
-export const metadata: Metadata = {
-  title: "Library",
-  // Icons: app/favicon.ico, app/icon.png and app/apple-icon.png (from the portfolio).
-  // Private library: never index, never unfurl.
-  robots: { index: false, follow: false, nocache: true },
-};
+const TITLE = "Kris’s design library";
 
+/**
+ * One title for every page, in the tab and wherever a link is pasted, so a link never says
+ * what's behind it. The link's picture (app/opengraph-image.jpg) is the first nine designs of
+ * the sign-in page, as they stood on 2026-12-29. The icon (app/favicon.ico, icon.png,
+ * apple-icon.png) is a plain square in the dark theme's background until there's a logo.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  // A link's picture needs a full address: the one the link itself was opened at.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const local = host?.startsWith("localhost");
+  return {
+    metadataBase: host ? new URL(`${local ? "http" : "https"}://${host}`) : undefined,
+    title: TITLE,
+    openGraph: { title: TITLE, type: "website" },
+    twitter: { card: "summary_large_image" },
+    // Private library: never index.
+    robots: { index: false, follow: false, nocache: true },
+  };
+}
 
 export const viewport = {
   themeColor: [

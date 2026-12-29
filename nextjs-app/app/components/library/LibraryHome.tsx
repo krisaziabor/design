@@ -49,6 +49,7 @@ import { reviewCount } from '@/app/lib/capture-types';
 import SearchField from './SearchField';
 import { Chip, ChipRow } from './Chips';
 import CollectionResources from '@/app/components/collection/CollectionResources';
+import AddResources, { ADD_RESOURCES_ID } from '@/app/components/collection/AddResources';
 import { CollectionShareButton } from '@/app/components/collection/CollectionShare';
 import IntroEditor from '@/app/components/collection/IntroEditor';
 import type { Intro } from '@/app/lib/collection-page';
@@ -254,6 +255,9 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
     () => (activeCollection && !activeType && !filters.kind ? filed.filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
     [activeCollection, activeType, filters.kind, filed, deletedIds],
   );
+  /** Resources can be added where they're listed: on the whole collection, not on part of it. */
+  const canAddResources = Boolean(activeCollection && !activeType && !filters.kind && !query.trim());
+  const addResources = canAddResources && activeCollection ? <AddResources key={activeCollection.id} collection={activeCollection} resources={resources} /> : undefined;
   /** All of the collection, whatever's filtered out: what its introduction can lead to. */
   const members = useMemo(
     () => (activeCollection ? [...data.items, ...filed].filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
@@ -967,6 +971,20 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
       );
     if (activeCollection) {
       out.push({ id: 'collection-page', group: 'View', label: `See “${activeCollection.name}” as a shared page`, keywords: 'share visitor preview welcome letter introduction', run: () => router.push(`/collections/${activeCollection.slug}`) });
+      if (canAddResources) {
+        out.push({
+          id: 'add-resources',
+          group: 'View',
+          label: `Add resources to “${activeCollection.name}”`,
+          keywords: 'collection project theme link file',
+          run: () => {
+            const el = document.getElementById(ADD_RESOURCES_ID);
+            el?.scrollIntoView({ block: 'center' });
+            // Once the menu is out of the way.
+            window.setTimeout(() => el?.click(), 180);
+          },
+        });
+      }
     }
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
@@ -1027,6 +1045,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
     openPreview,
     paletteOpen,
     activeCollection,
+    canAddResources,
     pinnedIds,
     previewId,
     canShuffle,
@@ -1398,7 +1417,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
               />
             </div>
           )}
-          {visibleItems.length === 0 && resourceHits.length === 0 && listed.length === 0 ? (
+          {visibleItems.length === 0 && resourceHits.length === 0 && listed.length === 0 && !addResources ? (
             <div className="py-24 text-center text-muted">
               <p>Nothing here{query ? <> for “{query}”</> : null}.</p>
               {terms.length > 0 &&
@@ -1473,7 +1492,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
                       )}
                     </>
                   )}
-                  <CollectionResources items={listed} heading={visibleItems.length > 0} lit={litId ?? hoverId} notes={notes} onOpen={openPreview} onHover={onHover} />
+                  <CollectionResources items={listed} heading={visibleItems.length > 0} lit={litId ?? hoverId} notes={notes} add={addResources} onOpen={openPreview} onHover={onHover} />
                 </>
               )}
             </motion.div>

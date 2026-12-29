@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { safeNextPath } from '@/app/lib/auth/safeNext';
 import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
@@ -6,11 +5,6 @@ import { MFA_COOKIE, verifyMfaTicket } from '@/app/lib/auth/session';
 import { action, input, PasswordForm } from './PasswordForm';
 import { SigninFrame } from './SigninFrame';
 import { Wall } from './Wall';
-
-export const metadata: Metadata = {
-  title: 'Sign in',
-  robots: { index: false, follow: false },
-};
 
 export const dynamic = 'force-dynamic';
 

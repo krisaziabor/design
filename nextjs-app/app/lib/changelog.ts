@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
+    title: 'Resources can be filed, and links have a picture',
+    changes: [
+      'Every row on the Resources page ends with the projects and themes it’s in. Click them, or File… on a row that’s in none, to change them or its group.',
+      'A project or theme has Add resources… next to its resources: a list of every resource, to find and tick. It’s in the ⌘K menu too.',
+      'A link pasted into a message shows nine designs from the sign-in page, with “Kris’s design library”. It never says what’s behind the link.',
+      'Every browser tab is called Kris’s design library, with a plain off-black square as its icon for now.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Collections can be shared',
     changes: [
       'Share, at the top of any collection or project, makes one link to it. It works for anyone who has it, on any device, until it’s turned off, and always shows the collection as it is now. A shared collection has a green dot in the sidebar and wherever things are filed.',

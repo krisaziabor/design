@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Head from "next/head";
 
 import PageBuilderPage from "@/app/components/PageBuilder";
@@ -24,17 +23,6 @@ export async function generateStaticParams() {
   });
   return data;
 }
-
-/**
- * Generate metadata for the page.
- * Learn more: https://nextjs.org/docs/app/api-reference/functions/generate-metadata#generatemetadata-function
- */
-export const metadata: Metadata = {
-  title: "Library",
-  openGraph: {
-    images: ["/cover.jpg"],
-  },
-};
 
 export default async function Page(props: Props) {
   const params = await props.params;
