@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const scope = ids(body.scope);
-    // Filters are the library's own, so resources only join in when there are none.
-    const [library, resources] = await Promise.all([getLibraryData(), scope ? [] : getResourceItems()]);
+    // With filters on, the scope names what's allowed: a collection's resources can be among it.
+    const [library, resources] = await Promise.all([getLibraryData(), getResourceItems()]);
     const data = { ...library, items: [...library.items, ...resources] };
     const picks = await smartSearch(query, data, scope, ids(body.exclude) ?? new Set());
     return NextResponse.json({ picks });

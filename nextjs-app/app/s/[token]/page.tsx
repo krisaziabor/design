@@ -5,7 +5,10 @@ import SharedResearchView from '@/app/components/share/SharedResearchView';
 import { AskForm, TimeLeft } from '@/app/components/share/Access';
 import KeepLooking from '@/app/components/share/KeepLooking';
 import { accessOf, canAsk, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
+import { sharedCollection } from '@/app/lib/share-collection';
+import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
 import { sharedResearch } from '@/app/lib/share-research';
+import SharedCollection from '@/app/components/collection/SharedCollection';
 
 export const dynamic = 'force-dynamic';
 // Says nothing about the item, so a chat preview of the link shows nothing either.
@@ -37,10 +40,11 @@ function Notice({ title, body, children }: { title: string; body: string; childr
   );
 }
 
-/** /s/<token>: a one-time link to one item, or one research page. */
+/** /s/<token>: a one-time link to one item or one research page, or a collection's own link. */
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const share = await findShare(token);
+  const [share, collection] = await Promise.all([findShare(token), sharedCollection(token)]);
+  if (collection) return <SharedCollection page={collection} wall={visitorWall(await getSigninDesigns())} />;
   const status = share ? shareStatus(share) : null;
 
   const unavailable = (

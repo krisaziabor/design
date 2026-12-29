@@ -1,6 +1,6 @@
 import 'server-only';
 import { clientNoCdn as client } from '@/sanity/lib/client-no-cdn';
-import type { WallDesign } from '@/app/signin/wall-layout';
+import { toColumns, type WallDesign, type WallTileData } from '@/app/signin/wall-layout';
 
 /**
  * The designs on the sign-in page, which anyone can open. An item shows only if you chose
@@ -79,3 +79,6 @@ export async function getSigninDesigns({ fresh = false } = {}): Promise<WallDesi
     return [];
   }
 }
+
+/** The wall as a visitor may know it: arranged, with no titles and no ids. */
+export const visitorWall = (designs: WallDesign[]): WallTileData[][] => toColumns(designs).map((c) => c.map(({ file, aspect, video }) => ({ file, aspect, video })));

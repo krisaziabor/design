@@ -1,9 +1,25 @@
 import type { ReactNode } from 'react';
 import { OPENING } from './opening';
+import { WELCOME } from '@/app/lib/collection-page';
 import { Signature } from '@/app/components/shell/Signature';
 
-/** The page around the form: the wall, the welcome line and the signature. Also drawn by /signin/arrange, so the two can't differ. */
-export function SigninFrame({ wall, opening, write, children }: { wall: ReactNode; opening: boolean; write: boolean; children: ReactNode }) {
+/**
+ * The page around the form: the wall, the welcome line and the signature. Also drawn by
+ * /signin/arrange, so the two can't differ, and by a shared collection, which has its own `welcome`.
+ */
+export function SigninFrame({
+  wall,
+  opening,
+  write,
+  welcome = WELCOME,
+  children,
+}: {
+  wall: ReactNode;
+  opening: boolean;
+  write: boolean;
+  welcome?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <main
       className="flex min-h-dvh flex-col bg-off-white text-ink text-[14px] leading-[1.5] lg:flex-row"
@@ -17,7 +33,7 @@ export function SigninFrame({ wall, opening, write, children }: { wall: ReactNod
       >
         <div className="w-[min(380px,calc(100vw-3rem))]">
           <h1 className={opening ? 'animate-tile-in' : undefined} style={opening ? { animationDelay: `${OPENING.welcome}ms` } : undefined}>
-            Welcome to my design library
+            {welcome}
           </h1>
           <Signature write={write} wait={opening ? OPENING.signature : 0} className="mt-4 w-[108px] text-ink/60" />
           {children}

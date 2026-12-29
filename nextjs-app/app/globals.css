@@ -45,6 +45,8 @@
   --muted: 140 140 140;
   --hairline: 228 228 228;
   --well: 239 239 239;
+  --letter: 246 245 241;
+  --mark: rgba(139, 107, 90, 0.2);
   --tint: 13 14 18;
   color-scheme: light;
 }
@@ -56,6 +58,8 @@ html.dark {
   --muted: 128 128 128;
   --hairline: 44 44 46;
   --well: 32 32 34;
+  --letter: 25 25 26;
+  --mark: rgba(190, 152, 131, 0.28);
   --tint: 255 255 255;
   color-scheme: dark;
 }
@@ -360,5 +364,54 @@ html.dark {
   textarea,
   select {
     font-size: 16px !important;
+  }
+}
+
+/* Words in a collection's introduction, while a design is chosen for them. */
+::highlight(intro-picking) {
+  background: var(--mark);
+}
+
+/*
+ * Words that lead to a design, with its number after them. A marker is drawn across the
+ * words while they, or the design, are pointed at: in from the left, out to the right. The
+ * number is inline, so it never wraps onto a line of its own.
+ */
+.footnote {
+  cursor: pointer;
+  border-radius: 2px;
+  outline: none;
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 100% 0 / 0% 100%;
+  transition: background-size 260ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.footnote:hover,
+.footnote:focus-visible,
+.footnote[data-lit] {
+  background-position: 0 0;
+  background-size: 100% 100%;
+}
+.footnote::after {
+  content: attr(data-note);
+  margin-left: 3px;
+  padding: 0.5px 5px;
+  border-radius: 999px;
+  background: rgb(var(--tint) / 0.08);
+  font-family: var(--font-sans-face);
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: 0.3em;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.footnote:hover::after,
+.footnote:focus-visible::after,
+.footnote[data-lit]::after {
+  background: rgb(var(--ink));
+  color: rgb(var(--bg));
+}
+@media (prefers-reduced-motion: reduce) {
+  .footnote,
+  .footnote::after {
+    transition: none;
   }
 }

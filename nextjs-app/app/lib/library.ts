@@ -1,5 +1,6 @@
 import 'server-only';
 import { clientNoCdn as client } from '@/sanity/lib/client-no-cdn';
+import { introFromBlocks } from './collection-page';
 import type { LibraryData, LibraryItem, ItemKind } from './library-types';
 
 /**
@@ -8,7 +9,7 @@ import type { LibraryData, LibraryItem, ItemKind } from './library-types';
  * Cached for 60s in Next's data cache.
  */
 
-const ITEM_FIELDS = `
+export const ITEM_FIELDS = `
     _id, fileType, fileName, url, "links": coalesce(links, []), caption, claudeNote, look, dateAdded, resourceGroup, stackOrder, reducedTo, onSignIn,
     "creator": creator{ name, handle, url },
     "imageRef": image.asset._ref,
@@ -25,7 +26,7 @@ const ITEM_FIELDS = `
 
 /** Library section: everything not explicitly moved to Resources. */
 /** Uploaded, or something that never has a file: a link, or a video that stays on YouTube. */
-const IN = `_type == "elements" && (fileUploaded == true || (defined(url) && fileType in ["url", "youtube"]))`;
+export const IN = `_type == "elements" && (fileUploaded == true || (defined(url) && fileType in ["url", "youtube"]))`;
 const LIBRARY_FILTER = `${IN} && section != "resources"`;
 const RESOURCES_FILTER = `${IN} && section == "resources"`;
 
@@ -36,8 +37,8 @@ const QUERY = `{
     "count": count(*[${LIBRARY_FILTER} && libraryType._ref == ^._id])
   },
   "collections": *[_type == "collection"] | order(name asc) {
-    _id, name, "slug": slug.current, description, kind,
-    "count": count(*[${LIBRARY_FILTER} && references(^._id)])
+    _id, name, "slug": slug.current, description, kind, intro, "shared": defined(share.tokenHash),
+    "count": count(*[${IN} && references(^._id)])
   }
 }`;
 
@@ -83,7 +84,7 @@ function titleOf(raw: { fileName?: string; url?: string; caption?: string }): st
   return raw.caption || 'Untitled';
 }
 
-function toItem(r: any): LibraryItem {
+export function toItem(r: any): LibraryItem {
   const fileType = String(r.fileType || '').toLowerCase();
   const kind = kindOf(fileType);
   const image = imageRefToMedia(r.imageRef) ?? imageRefToMedia(r.thumbRef);
@@ -128,7 +129,7 @@ function toItem(r: any): LibraryItem {
 
 // Uncached Sanity API (not its CDN): Next's cache already holds this for 60s, and edits
 // revalidate the 'library' tag, so the next read must see them immediately.
-const FETCH_OPTS = { next: { revalidate: 60, tags: ['library'] } };
+export const FETCH_OPTS = { next: { revalidate: 60, tags: ['library'] } };
 
 export async function getLibraryData(): Promise<LibraryData> {
   const raw = await client.fetch(QUERY, {}, FETCH_OPTS);
@@ -152,6 +153,8 @@ export async function getLibraryData(): Promise<LibraryData> {
       description: c.description || null,
       kind: c.kind === 'project' ? 'project' : 'theme',
       count: c.count,
+      intro: introFromBlocks(c.intro),
+      shared: c.shared === true,
     })),
   };
 }

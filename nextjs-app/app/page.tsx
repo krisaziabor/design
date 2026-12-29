@@ -9,9 +9,11 @@ export default async function Page() {
   const [data, all] = await Promise.all([getLibraryData(), getResourceItems()]);
   // Only what search needs to find one and link to it.
   const resources = all.map(({ id, title, url, caption, look, noteText, resourceGroup, fileType }) => ({ id, title, url, caption, look, noteText, resourceGroup, fileType }));
+  // Those in a collection show on its page, pictures and all.
+  const filed = all.filter((it) => it.collectionIds.length > 0);
   return (
     <Suspense>
-      <LibraryHome data={data} resources={resources} />
+      <LibraryHome data={data} resources={resources} filed={filed} />
     </Suspense>
   );
 }

@@ -47,7 +47,11 @@ import ItemFiling from './ItemFiling';
 import { useAccessCount, useReviewCount } from '@/app/components/review/store';
 import { reviewCount } from '@/app/lib/capture-types';
 import SearchField from './SearchField';
-import PillOutline from '@/app/components/shell/PillOutline';
+import { Chip, ChipRow } from './Chips';
+import CollectionResources from '@/app/components/collection/CollectionResources';
+import { CollectionShareButton } from '@/app/components/collection/CollectionShare';
+import IntroEditor from '@/app/components/collection/IntroEditor';
+import type { Intro } from '@/app/lib/collection-page';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { buildIndexEntry, matchesAll, matchReason, SECTION_LABELS, SECTION_ORDER, type MatchSection, type SearchIndexEntry } from '@/app/lib/search-reasons';
@@ -98,7 +102,7 @@ function signOut() {
   form.submit();
 }
 
-export default function LibraryHome({ data, resources }: { data: LibraryData; resources: ResourceHit[] }) {
+export default function LibraryHome({ data, resources, filed }: { data: LibraryData; resources: ResourceHit[]; /** Resources that are in a collection, whole. */ filed: LibraryItem[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -201,20 +205,20 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     return m;
   }, [data]);
 
-  const byId = useMemo(() => new Map(data.items.map((it) => [it.id, it])), [data.items]);
+  const byId = useMemo(() => new Map([...data.items, ...filed].map((it) => [it.id, it])), [data.items, filed]);
   const collectionById = useMemo(() => new Map(data.collections.map((c) => [c.id, c])), [data.collections]);
   const typeById = useMemo(() => new Map(data.types.map((t) => [t.id, t])), [data.types]);
 
   const searchIndex = useMemo(() => {
     const m = new Map<string, SearchIndexEntry>();
-    for (const it of data.items) {
+    for (const it of [...data.items, ...filed]) {
       m.set(
         it.id,
         buildIndexEntry(it, it.typeId ? names.get(it.typeId) ?? null : null, it.collectionIds.map((id) => collectionById.get(id))),
       );
     }
     return m;
-  }, [data.items, names, collectionById]);
+  }, [data.items, filed, names, collectionById]);
 
   // Deleted here: hidden at once, before the refreshed data arrives.
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
@@ -224,6 +228,15 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
   // ── Filtering ────────────────────────────────────────────
   const activeType = data.types.find((t) => t.slug === filters.type) ?? null;
   const activeCollection = data.collections.find((c) => c.slug === filters.collection) ?? null;
+  // What was just written or chosen here, until the library's own data catches up.
+  const introsHere = useRef(new Map<string, Intro>());
+  const [sharedHere, setSharedHere] = useState<Map<string, boolean>>(() => new Map());
+  const isShared = (c: LibraryCollection) => sharedHere.get(c.id) ?? c.shared;
+  /** The words of the introduction being pointed at lead to this one. */
+  const [litId, setLitId] = useState<string | null>(null);
+  /** What the introduction leads to, in order. A tile's place in it is its footnote number. */
+  const [noted, setNoted] = useState<string[]>([]);
+  const notes = useMemo(() => new Map(activeCollection ? noted.map((id, i) => [id, i + 1]) : []), [activeCollection, noted]);
 
   const baseItems = useMemo(() => {
     return data.items
@@ -235,6 +248,17 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       })
       .map((it) => (arranged.has(it.id) ? { ...it, stackOrder: arranged.get(it.id)! } : it));
   }, [data.items, activeType, activeCollection, deletedIds, arranged]);
+
+  /** A collection's resources, listed under its designs. Type and kind are for designs, so choosing one leaves resources out. */
+  const ownResources = useMemo(
+    () => (activeCollection && !activeType && !filters.kind ? filed.filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
+    [activeCollection, activeType, filters.kind, filed, deletedIds],
+  );
+  /** All of the collection, whatever's filtered out: what its introduction can lead to. */
+  const members = useMemo(
+    () => (activeCollection ? [...data.items, ...filed].filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
+    [activeCollection, data.items, filed, deletedIds],
+  );
 
   const kindCounts = useMemo(() => {
     const counts = new Map<ItemKind, number>();
@@ -343,6 +367,12 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     });
     return [...plain.map((item) => ({ item, why: null as string | null })), ...found];
   }, [terms, filters, searchFilters, resources, smart, deferredQuery]);
+
+  /** The collection's own list, narrowed by the search like everything else. */
+  const listed = useMemo(
+    () => (searchFilters.length ? [] : ownResources.filter((it) => matchesAll(searchIndex.get(it.id), terms))),
+    [ownResources, searchFilters, terms, searchIndex],
+  );
 
   // ── Smart search ─────────────────────────────────────────
   const smartForQuery = smart && smart.query === deferredQuery.trim() ? smart : null;
@@ -935,6 +965,9 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       .forEach((c) =>
         out.push({ id: `col-${c.slug}`, group: 'Collections', label: c.name, keywords: `collection ${c.description ?? ''}`, hint: String(c.count), checked: filters.collection === c.slug, run: () => selectCollection(c.slug) }),
       );
+    if (activeCollection) {
+      out.push({ id: 'collection-page', group: 'View', label: `See “${activeCollection.name}” as a shared page`, keywords: 'share visitor preview welcome letter introduction', run: () => router.push(`/collections/${activeCollection.slug}`) });
+    }
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
@@ -993,6 +1026,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     selectType,
     openPreview,
     paletteOpen,
+    activeCollection,
     pinnedIds,
     previewId,
     canShuffle,
@@ -1062,12 +1096,24 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
   const gridCols = settings.columns || Math.max(1, Math.floor((gridWidth + settings.gap) / (settings.columnWidth + settings.gap)));
   const gridTileWidth = gridWidth ? (gridWidth - settings.gap * (gridCols - 1)) / gridCols : undefined;
 
+  /** The footnotes a tile answers to: its own, and those of anything stacked under it. */
+  const stackIds = (id: string) => stacked.stacks.get(id)?.map((it) => it.id) ?? [id];
+  const numbersOf = (id: string) =>
+    stackIds(id)
+      .flatMap((x) => notes.get(x) ?? [])
+      .sort((a, b) => a - b)
+      .join(' ') || undefined;
+  const hoveredNotes = (hoverId && notes.size ? stackIds(hoverId).filter((x) => notes.has(x)) : []).join(' ');
+  const litWords = useMemo(() => (hoveredNotes ? hoveredNotes.split(' ') : []), [hoveredNotes]);
+
   const renderTile = (it: LibraryItem, i: number, aspect?: number, displayWidth?: number) => (
     <LibraryTile
       item={it}
       index={i}
       selected={leadIdOf(previewId) === it.id}
-      cursor={leadIdOf(cursorId) === it.id}
+      cursor={leadIdOf(litId ?? cursorId) === it.id}
+      notes={notes.size ? numbersOf(it.id) : undefined}
+      noteLit={litId !== null && leadIdOf(litId) === it.id}
       stack={stacked.stacks.get(it.id)?.length}
       pinned={pinnedIds.includes(it.id)}
       canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
@@ -1219,13 +1265,22 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
               </button>
             )}
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
-              {visibleItems.length.toLocaleString()}
+              {(visibleItems.length + listed.length).toLocaleString()}
             </span>
             {canShuffle && (
               <ShuffleButton
                 shuffled={Boolean(seed)}
                 onPrepare={() => prepareShuffle(seed ? null : newSeed())}
                 onClick={() => rearrange(seed ? null : newSeed())}
+              />
+            )}
+            {activeCollection && (
+              <CollectionShareButton
+                collection={{ ...activeCollection, shared: isShared(activeCollection) }}
+                onChanged={(on) => {
+                  setSharedHere((m) => new Map(m).set(activeCollection.id, on));
+                  refreshLibrary();
+                }}
               />
             )}
             {toReview > 0 && (
@@ -1328,7 +1383,22 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
 
         {/* Items */}
         <div className="px-4 md:px-6 pt-2 pb-16">
-          {visibleItems.length === 0 && resourceHits.length === 0 ? (
+          {activeCollection && !terms.length && !searchFilters.length && (
+            <div className="mb-7 mt-2">
+              <IntroEditor
+                key={activeCollection.id}
+                collectionId={activeCollection.id}
+                intro={introsHere.current.get(activeCollection.id) ?? activeCollection.intro}
+                items={members}
+                lit={litWords}
+                onChange={(intro) => introsHere.current.set(activeCollection.id, intro)}
+                onNotes={setNoted}
+                onOpen={openPreview}
+                onPeek={setLitId}
+              />
+            </div>
+          )}
+          {visibleItems.length === 0 && resourceHits.length === 0 && listed.length === 0 ? (
             <div className="py-24 text-center text-muted">
               <p>Nothing here{query ? <> for “{query}”</> : null}.</p>
               {terms.length > 0 &&
@@ -1358,7 +1428,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
             >
               {sections ? (
                 <>
-                  {!sections.length && smartForQuery?.status !== 'loading' && <p className="mt-2 text-muted">Nothing in the library, but {resourceHits.length === 1 ? 'a resource fits' : 'some resources fit'}.</p>}
+                  {!sections.length && !listed.length && smartForQuery?.status !== 'loading' && <p className="mt-2 text-muted">Nothing in the library, but {resourceHits.length === 1 ? 'a resource fits' : 'some resources fit'}.</p>}
                   {sections.map((sec, si) => {
                     const offset = stacked.parts.slice(0, si).reduce((n, x) => n + x.leads.length, 0);
                     return (
@@ -1371,13 +1441,14 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
                       </section>
                     );
                   })}
+                  <CollectionResources items={listed} heading={sections.length > 0} lit={litId ?? hoverId} notes={notes} onOpen={openPreview} onHover={onHover} />
                   <ResourceHits hits={resourceHits} />
                   {smartForQuery?.status === 'loading' && <SmartLooking className="mt-10" />}
                 </>
               ) : (
                 <>
-                  {settings.layout !== 'reel' && renderItems(stacked.leads, 0, true)}
-                  {settings.layout === 'reel' && (
+                  {settings.layout !== 'reel' && stacked.leads.length > 0 && renderItems(stacked.leads, 0, true)}
+                  {settings.layout === 'reel' && reelItems.length > 0 && (
                     <>
                       <RecentReel
                         items={reelItems}
@@ -1402,6 +1473,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
                       )}
                     </>
                   )}
+                  <CollectionResources items={listed} heading={visibleItems.length > 0} lit={litId ?? hoverId} notes={notes} onOpen={openPreview} onHover={onHover} />
                 </>
               )}
             </motion.div>
@@ -1502,71 +1574,6 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       {DEV && settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>
-  );
-}
-
-// ── Chips ───────────────────────────────────────────────────
-
-/** A row of filter pills, with the active outline sliding along it. `active` names the active pill. */
-function ChipRow({ children, active }: { children: React.ReactNode; active: string | null | undefined }) {
-  return (
-    <div
-      className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]"
-    >
-      <PillOutline active={active} />
-      {children}
-    </div>
-  );
-}
-
-/** Filter pill: near-invisible fill, hairline border; the active outline slides between pills. */
-function Chip({
-  label,
-  count,
-  active,
-  onClick,
-  group,
-  title,
-  dismissible,
-  hoverProps,
-}: {
-  label: string;
-  count?: number;
-  active: boolean;
-  onClick: () => void;
-  /** Kept for the row's grouping; the sliding outline belongs to the row. */
-  group: string;
-  title?: string;
-  dismissible?: boolean;
-  /** Hover/focus handlers that show the definition card. */
-  hoverProps?: React.HTMLAttributes<HTMLElement>;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      {...hoverProps}
-      aria-pressed={active}
-      // A dismissible pill (the open collection) keeps its own outline; others share the row's sliding one.
-      data-active={active && !dismissible ? 'true' : undefined}
-      data-group={group}
-      className={`relative shrink-0 h-7 whitespace-nowrap rounded-box px-2.5 border transition-colors duration-150 ease-out ${
-        active
-          ? dismissible
-            ? 'border-ink/50 bg-black/[0.025] text-ink'
-            : 'border-transparent text-ink'
-          : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
-      }`}
-    >
-      <span className="relative">
-        {label}
-        {typeof count === 'number' && (
-          <span className="ml-1.5 tabular-nums text-black/30">{count}</span>
-        )}
-        {dismissible && <span className="ml-1.5 text-black/30">×</span>}
-      </span>
-    </button>
   );
 }
 

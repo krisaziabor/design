@@ -130,6 +130,7 @@ export function SidebarItem({
   label,
   count,
   waiting,
+  shared,
   active,
   onClick,
   href,
@@ -140,6 +141,8 @@ export function SidebarItem({
   count?: number;
   /** The count is of things waiting for you: a dot leads it. */
   waiting?: boolean;
+  /** Someone outside can see it: a green dot follows its name. */
+  shared?: boolean;
   active: boolean;
   onClick?: () => void;
   href?: string;
@@ -153,6 +156,7 @@ export function SidebarItem({
   const inner = (
     <>
       <span className="truncate">{label}</span>
+      {shared && <span role="img" aria-label="Shared" title="Shared: anyone with the link can see it" className="h-[7px] w-[7px] shrink-0 self-center rounded-full bg-green-500" />}
       {count !== undefined && (
         <span className={`ml-auto flex items-center gap-1.5 tabular-nums ${waiting ? 'text-ink' : 'text-black/30'}`}>
           {waiting && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-yellow-400" />}

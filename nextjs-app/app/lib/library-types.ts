@@ -1,3 +1,4 @@
+import type { Intro } from './collection-page';
 import type { Creator } from './creator';
 
 export type ItemKind = 'image' | 'video' | 'link' | 'pdf' | 'gif' | 'other';
@@ -69,7 +70,12 @@ export type LibraryCollection = {
   name: string;
   description: string | null;
   kind: 'theme' | 'project';
+  /** Everything in it, resources included. */
   count: number;
+  /** What it says at the top, to the owner and to anyone it's shared with. */
+  intro: Intro;
+  /** It has a link that works. */
+  shared: boolean;
 };
 
 /** What the home page needs to find a resource and link to it. */

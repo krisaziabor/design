@@ -2,6 +2,7 @@
 
 import React, { memo, useCallback, useState } from 'react';
 import type { LibraryItem } from '@/app/lib/library-types';
+import { FootnoteNumber } from '@/app/components/collection/Footnote';
 import { tileAspect } from './MasonryGrid';
 
 /** Only the first screenful animates in; the rest just appear (fast > fancy). */
@@ -43,8 +44,14 @@ function LibraryTile({
   onTogglePin,
   onHover,
   stack,
+  notes,
+  noteLit,
 }: {
   item: LibraryItem;
+  /** Its footnote numbers in a collection's introduction, with spaces between (a stack can have several). */
+  notes?: string;
+  /** The words that lead here are being pointed at. */
+  noteLit?: boolean;
   /** How many items share this one's source (it leads the stack). */
   stack?: number;
   index: number;
@@ -152,22 +159,25 @@ function LibraryTile({
         </p>
       )}
 
-      {/* Pin: top-right on hover; stays visible once pinned. */}
-      {(pinned || canPin) && (
-        <button
-          type="button"
-          onClick={() => onTogglePin(item.id)}
-          className={`absolute top-2 right-2 h-6 px-2 rounded-box border backdrop-blur-sm transition-opacity duration-150 ease-out ${
-            pinned
-              ? 'opacity-100 border-black/[0.16] bg-off-white/90 text-ink'
-              : 'touch:hidden opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-black/[0.08] bg-off-white/85 text-muted hover:text-ink'
-          }`}
-          aria-label={pinned ? 'Unpin' : 'Pin to top'}
-          title={pinned ? 'Unpin  p' : 'Pin to top  p'}
-        >
-          {pinned ? 'Pinned' : 'Pin'}
-        </button>
-      )}
+      {/* Top right: Pin on hover (it stays once pinned), then its footnote numbers. */}
+      <div className="pointer-events-none absolute right-2 top-2 flex items-start gap-1">
+        {(pinned || canPin) && (
+          <button
+            type="button"
+            onClick={() => onTogglePin(item.id)}
+            className={`pointer-events-auto h-6 px-2 rounded-box border backdrop-blur-sm transition-opacity duration-150 ease-out ${
+              pinned
+                ? 'opacity-100 border-black/[0.16] bg-off-white/90 text-ink'
+                : 'touch:hidden opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-black/[0.08] bg-off-white/85 text-muted hover:text-ink'
+            }`}
+            aria-label={pinned ? 'Unpin' : 'Pin to top'}
+            title={pinned ? 'Unpin  p' : 'Pin to top  p'}
+          >
+            {pinned ? 'Pinned' : 'Pin'}
+          </button>
+        )}
+        {notes?.split(' ').map((n) => <FootnoteNumber key={n} n={Number(n)} lit={noteLit || hovered} />)}
+      </div>
     </div>
   );
 }
