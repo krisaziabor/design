@@ -3,33 +3,33 @@
 /* ─────────────────────────────────────────────────────────
  * A SHARED COLLECTION
  *
- * What someone with a collection's link sees: a welcome that looks like the
- * sign-in page, then the collection itself. The owner's version (/collections/<slug>)
+ * What someone with a collection's link sees: the sign-in page's own wall with a welcome in
+ * place of the form, then the collection itself. The owner's version (/collections/<slug>)
  * is this same page with its words editable, so the two can't differ.
  *
- *   welcome    the wall settles in, the line, the signature, Open
+ *   welcome    the wall settles in, the line, the signature, Open to view shared collection
  *   Open       the welcome clears (220ms)
- *   +0ms       the name and introduction settle
+ *   +0ms       the letter settles, then the name and introduction
+ *   +200ms     the signature writes itself under the letter
  *   +0ms…      the designs settle one after another, as in the library
- *   the foot   the signature writes itself once it's in view
  * ───────────────────────────────────────────────────────── */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { AnimatePresence, motion, MotionConfig, useInView } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import ElementDetail from '@/app/components/element/ElementDetail';
 import { Chip, ChipRow } from '@/app/components/library/Chips';
 import LibraryTile from '@/app/components/library/LibraryTile';
 import MasonryGrid, { MIN_COLUMN_WIDTH } from '@/app/components/library/MasonryGrid';
 import { Signature } from '@/app/components/shell/Signature';
-import { arrange, collectionTitle, WELCOME, type CollectionLayout, type CollectionPage, type Show } from '@/app/lib/collection-page';
+import { collectionTitle, footnotes, WELCOME, type CollectionPage } from '@/app/lib/collection-page';
 import { KIND_LABELS, type ItemKind, type LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { stackBySource } from '@/app/lib/source-group';
 import { SigninFrame } from '@/app/signin/SigninFrame';
 import { action } from '@/app/signin/PasswordForm';
-import { toColumns, type WallDesign } from '@/app/signin/wall-layout';
+import type { WallTileData } from '@/app/signin/wall-layout';
 import { Wall } from '@/app/signin/Wall';
 import CollectionResources from './CollectionResources';
 import IntroText from './IntroText';
@@ -38,33 +38,21 @@ const loadItem = () => import('./SharedItem');
 const SharedItem = dynamic(loadItem, { ssr: false });
 
 const KIND_ORDER: ItemKind[] = ['image', 'video', 'link', 'gif', 'pdf'];
-const WALL_MAX = 18;
+const SIGNATURE_WAIT = 200;
 const noop = () => {};
 
 /** The owner's editors, in place of the words. */
 export type Editing = {
-  layout: CollectionLayout;
   welcome: React.ReactNode;
-  intro: (open: (id: string) => void) => React.ReactNode;
-  footer: React.ReactNode;
+  letter: React.ReactNode;
+  intro: (slots: { lit: string[]; onNotes: (ids: string[]) => void; onOpen: (id: string) => void; onPeek: (id: string | null) => void }) => React.ReactNode;
 };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const countOf = (page: CollectionPage) =>
-  [page.designs.length && plural(page.designs.length, 'design'), page.resources.length && plural(page.resources.length, 'resource')].filter(Boolean).join(', ');
+  [page.designs.length && plural(page.designs.length, 'design'), page.resources.length && plural(page.resources.length, 'resource')].filter(Boolean).join(' and ');
 
-/** The wall takes pictures only: the newest ones, whatever they're a picture of. */
-function wallOf(page: CollectionPage) {
-  const designs: WallDesign[] = [];
-  for (const it of [...page.designs, ...page.resources]) {
-    const file = it.image?.split('/').pop();
-    if (file && it.aspect && /\.(jpe?g|png|webp)$/.test(file)) designs.push({ id: it.id, title: '', file, aspect: it.aspect });
-    if (designs.length === WALL_MAX) break;
-  }
-  return toColumns(designs);
-}
-
-export default function SharedCollection({ page, media, editing }: { page: CollectionPage; media: string; editing?: Editing }) {
+export default function SharedCollection({ page, wall, editing }: { page: CollectionPage; /** The sign-in page's designs. */ wall: WallTileData[][]; editing?: Editing }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const open = params.has('open');
@@ -95,8 +83,8 @@ export default function SharedCollection({ page, media, editing }: { page: Colle
         ) : (
           <motion.div key="welcome" exit={{ opacity: 0, filter: 'blur(3px)' }} transition={{ duration: DURATION.standard, ease: EASE_OUT }}>
             <Welcome
-              page={page}
-              media={media}
+              wall={wall}
+              message={page.welcome || WELCOME}
               welcome={editing?.welcome}
               arriving={arrived.current}
               onOpen={() => {
@@ -111,38 +99,31 @@ export default function SharedCollection({ page, media, editing }: { page: Colle
   );
 }
 
-function Welcome({ page, media, welcome, arriving, onOpen }: { page: CollectionPage; media: string; welcome?: React.ReactNode; arriving: boolean; onOpen: () => void }) {
-  const columns = useMemo(() => wallOf(page), [page]);
-  const opening = arriving && columns.length > 0;
+function Welcome({ wall, message, welcome, arriving, onOpen }: { wall: WallTileData[][]; message: string; welcome?: React.ReactNode; arriving: boolean; onOpen: () => void }) {
+  const opening = arriving && wall.length > 0;
   return (
     <SigninFrame
-      wall={columns.length > 0 && <Wall columns={columns} opening={opening} source={{ images: `${media}/images`, files: `${media}/files`, query: '&fit=max&auto=format&q=90' }} />}
+      wall={wall.length > 0 && <Wall columns={wall} opening={opening} />}
       opening={opening}
       write={arriving}
-      welcome={welcome ?? <span className="whitespace-pre-line">{page.welcome || WELCOME}</span>}
+      welcome={welcome ?? <span className="whitespace-pre-line">{message}</span>}
     >
-      <div className="animate-tile-in mt-6 flex flex-col items-start gap-3">
-        <div>
-          <p className="font-content">{collectionTitle(page.name)}</p>
-          <p className="text-muted">{countOf(page)}</p>
-        </div>
-        <button type="button" onClick={onOpen} onPointerEnter={() => void loadItem()} className={action}>
-          Open
-        </button>
-      </div>
+      <button type="button" onClick={onOpen} onPointerEnter={() => void loadItem()} className={`animate-tile-in mt-4 ${action}`}>
+        Open to view shared collection
+      </button>
     </SigninFrame>
   );
 }
 
 function Collection({ page, editing, itemId, go }: { page: CollectionPage; editing?: Editing; itemId: string | null; go: (patch: Record<string, string | null>, how: 'push' | 'replace') => void }) {
-  const layout = editing?.layout ?? page.layout;
-  const [show, setShow] = useState<Show>(null);
   const [type, setType] = useState<string | null>(null);
   const [kind, setKind] = useState<ItemKind | null>(null);
   const [lit, setLit] = useState<string | null>(null);
 
   const byId = useMemo(() => new Map([...page.designs, ...page.resources].map((it) => [it.id, it])), [page]);
-  const { grid, list, active } = arrange({ layout, show, designs: page.designs, resources: page.resources, narrowed: Boolean(type || kind) });
+  const grid = page.designs;
+  // Type and kind are for designs, so choosing one leaves resources out.
+  const list = type || kind ? [] : page.resources;
 
   // The pills count what the grid could show, so a type counts within the kind chosen and the other way round.
   const ofType = useMemo(() => grid.filter((it) => !type || it.typeId === type), [grid, type]);
@@ -152,11 +133,15 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
   const shown = useMemo(() => ofType.filter((it) => !kind || it.kind === kind), [ofType, kind]);
   const stacked = useMemo(() => stackBySource(shown), [shown]);
 
-  const choose = (next: Show) => {
-    setShow(next);
-    setType(null);
-    setKind(null);
-  };
+  // ── Footnotes ──
+  /** What the introduction leads to, in order: an item's place in it is its number. */
+  const [noted, setNoted] = useState<string[]>(() => [...footnotes(page.intro).keys()]);
+  const notes = useMemo(() => new Map(noted.map((id, i) => [id, i + 1])), [noted]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  /** A tile answers for everything stacked under it. */
+  const notedIn = (id: string) => (stacked.stacks.get(id)?.map((it) => it.id) ?? [id]).filter((x) => notes.has(x));
+  const hoveredNotes = (hovered ? notedIn(hovered) : []).join(' ');
+  const litWords = useMemo(() => (hoveredNotes ? hoveredNotes.split(' ') : []), [hoveredNotes]);
 
   // ── The open item ──
   const item = itemId ? byId.get(itemId) ?? null : null;
@@ -211,13 +196,6 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
   }, [covered]);
 
   const pills = [
-    active && (
-      <ChipRow key="show" active={active}>
-        {layout === 'mixed' && <Chip label="All" count={page.designs.length + page.resources.length} active={active === 'all'} onClick={() => choose(null)} group="show" />}
-        <Chip label="Designs" count={page.designs.length} active={active === 'designs'} onClick={() => choose('designs')} group="show" />
-        <Chip label="Resources" count={page.resources.length} active={active === 'resources'} onClick={() => choose('resources')} group="show" />
-      </ChipRow>
-    ),
     grid.length > 0 && (types.length > 1 || type) && (
       <ChipRow key="type" active={type ?? 'all'}>
         <Chip label="All" count={ofKind.length} active={!type} onClick={() => setType(null)} group="type" />
@@ -237,20 +215,26 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
 
   return (
     <div className="flex min-h-dvh flex-col bg-off-white text-[14px] leading-[1.4] text-ink">
+      {(editing || page.letter) && <Letter>{editing ? editing.letter : <p className="whitespace-pre-line">{page.letter}</p>}</Letter>}
+
       <header className="animate-tile-in flex flex-col gap-5 px-4 pb-6 pt-8 md:px-6 md:pt-10">
         <div>
           <h1 className="font-content">{collectionTitle(page.name)}</h1>
           <p className="tabular-nums text-muted">{countOf(page)}</p>
         </div>
-        {editing ? editing.intro(openItem) : <IntroText intro={page.intro} byId={byId} onOpen={openItem} onPeek={setLit} />}
+        {editing ? (
+          editing.intro({ lit: litWords, onNotes: setNoted, onOpen: openItem, onPeek: setLit })
+        ) : (
+          <IntroText intro={page.intro} byId={byId} lit={litWords} onOpen={openItem} onPeek={setLit} />
+        )}
       </header>
 
       {pills.length > 0 && <div className="sticky top-0 z-20 flex flex-col gap-2 bg-off-white/90 px-4 py-3 backdrop-blur-md md:px-6">{pills}</div>}
 
-      <div className="flex-1 px-4 pb-20 pt-1 md:px-6">
+      <div className={`flex-1 px-4 pt-1 md:px-6 ${editing ? 'pb-28' : 'pb-20'}`}>
         {!grid.length && !list.length && <p className="py-16 text-muted">Nothing here yet.</p>}
         {grid.length > 0 && (
-          <motion.div key={`${active}|${type}|${kind}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.fast, ease: EASE_OUT }}>
+          <motion.div key={`${type}|${kind}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.fast, ease: EASE_OUT }}>
             <MasonryGrid
               items={stacked.leads}
               minColumnWidth={MIN_COLUMN_WIDTH}
@@ -261,23 +245,22 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
                   selected={false}
                   cursor={Boolean(lit) && (stacked.leadOf.get(lit!) ?? lit) === it.id}
                   stack={stacked.stacks.get(it.id)?.length}
-                  tag={it.resourceGroup}
+                  notes={notedIn(it.id).map((x) => notes.get(x)!).sort((a, b) => a - b).join(' ') || undefined}
+                  noteLit={lit !== null && (stacked.leadOf.get(lit) ?? lit) === it.id}
                   pinned={false}
                   canPin={false}
                   caption={false}
                   displayWidth={width}
                   onOpen={openItem}
                   onTogglePin={noop}
-                  onHover={noop}
+                  onHover={setHovered}
                 />
               )}
             />
           </motion.div>
         )}
-        <CollectionResources items={list} heading={grid.length > 0} lit={lit} onOpen={openItem} />
+        <CollectionResources items={list} heading={grid.length > 0} lit={lit ?? hovered} notes={notes} onOpen={openItem} onHover={setHovered} />
       </div>
-
-      <Foot room={Boolean(editing)}>{editing ? editing.footer : page.footer && <p className="whitespace-pre-line">{page.footer}</p>}</Foot>
 
       <ElementDetail openId={item?.id ?? null} onClose={close}>
         {item && (
@@ -295,19 +278,12 @@ function Collection({ page, editing, itemId, go }: { page: CollectionPage; editi
   );
 }
 
-/** The foot of the page: a few words, and whose it is. */
-function Foot({ children, room }: { children: React.ReactNode; /** For the owner's bar, which floats over the end of the page. */ room: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
+/** What every shared collection opens with: a few words, signed. */
+function Letter({ children }: { children: React.ReactNode }) {
   return (
-    <footer className={`flex flex-col gap-10 border-t border-hairline bg-foot px-4 pt-10 md:px-6 ${room ? 'pb-24' : 'pb-10'}`}>
-      {children && <div className="max-w-[560px] leading-[1.55]">{children}</div>}
-      <div ref={ref} className="w-[72px]">
-        {/* Not drawn until it's looked at, so it's seen being written. */}
-        <div className={seen ? undefined : 'invisible'}>
-          <Signature key={String(seen)} write={seen} weight={4} />
-        </div>
-      </div>
-    </footer>
+    <section aria-label="Letter" className="animate-tile-in border-b border-hairline bg-letter px-4 py-8 md:px-6 md:py-10">
+      <div className="max-w-[560px] leading-[1.55]">{children}</div>
+      <Signature write wait={SIGNATURE_WAIT} weight={4} className="mt-4 w-[72px]" />
+    </section>
   );
 }

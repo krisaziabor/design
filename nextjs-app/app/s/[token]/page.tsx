@@ -6,6 +6,7 @@ import { AskForm, TimeLeft } from '@/app/components/share/Access';
 import KeepLooking from '@/app/components/share/KeepLooking';
 import { accessOf, canAsk, findShare, sharedItem, shareStatus, VIEW_HOURS, VIEWER_COOKIE, type SharedItem } from '@/app/lib/share';
 import { sharedCollection } from '@/app/lib/share-collection';
+import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
 import { sharedResearch } from '@/app/lib/share-research';
 import SharedCollection from '@/app/components/collection/SharedCollection';
 
@@ -43,7 +44,7 @@ function Notice({ title, body, children }: { title: string; body: string; childr
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const [share, collection] = await Promise.all([findShare(token), sharedCollection(token)]);
-  if (collection) return <SharedCollection page={collection} media={`/s/${token}/media`} />;
+  if (collection) return <SharedCollection page={collection} wall={visitorWall(await getSigninDesigns())} />;
   const status = share ? shareStatus(share) : null;
 
   const unavailable = (

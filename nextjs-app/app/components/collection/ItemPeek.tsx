@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { hostOf } from '@/app/lib/related';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
+import { FootnoteNumber } from './Footnote';
 
 const OPEN_MS = 90;
 /** Long enough to reach the card from the words. */
@@ -23,10 +24,10 @@ const lineAt = (el: HTMLElement, y: number | null) => {
 
 /**
  * An item's picture beside the words that lead to it, while they're pointed at. It's the
- * picture alone, and pressing it opens the item. On a touch screen there's nothing to point
+ * picture and its number, and pressing it opens the item. On a touch screen there's nothing to point
  * with, so the words open it straight away.
  */
-export function usePeek(byId: Map<string, LibraryItem>, onOpen: (id: string) => void) {
+export function usePeek(byId: Map<string, LibraryItem>, notes: Map<string, number>, onOpen: (id: string) => void) {
   const [at, setAt] = useState<At | null>(null);
   const timer = useRef<number>(undefined);
 
@@ -60,6 +61,7 @@ export function usePeek(byId: Map<string, LibraryItem>, onOpen: (id: string) => 
     <PeekCard
       at={item && at}
       item={item}
+      note={item ? notes.get(item.id) : undefined}
       onKeep={() => window.clearTimeout(timer.current)}
       onLeave={hide}
       onOpen={() => {
@@ -71,7 +73,7 @@ export function usePeek(byId: Map<string, LibraryItem>, onOpen: (id: string) => 
   return { peeking: item?.id ?? null, show, hide, close, card };
 }
 
-function PeekCard({ at, item, onKeep, onLeave, onOpen }: { at: At | null; item: LibraryItem | null; onKeep: () => void; onLeave: () => void; onOpen: () => void }) {
+function PeekCard({ at, item, note, onKeep, onLeave, onOpen }: { at: At | null; item: LibraryItem | null; note?: number; onKeep: () => void; onLeave: () => void; onOpen: () => void }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
@@ -116,6 +118,11 @@ function PeekCard({ at, item, onKeep, onLeave, onOpen }: { at: At | null; item: 
             <img src={item.thumb} alt="" draggable={false} className={`h-full w-full ${item.fileType === 'svg' ? 'object-contain p-4' : 'object-cover'}`} />
           ) : (
             <span className="block truncate px-2.5 text-left font-content">{hostOf(item.url) ?? item.title}</span>
+          )}
+          {note !== undefined && (
+            <span className="absolute right-1.5 top-1.5">
+              <FootnoteNumber n={note} lit />
+            </span>
           )}
         </motion.button>
       )}

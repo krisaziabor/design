@@ -1,8 +1,7 @@
 import type { LibraryItem } from './library-types';
 
 /**
- * What a collection page says and how it's laid out, for the owner's page and the shared
- * one alike. Runs on both sides, so nothing here reads or writes.
+ * What a collection page says, for the owner's page and the shared one alike. Runs on both sides, so nothing here reads or writes.
  */
 
 // ── The introduction ──
@@ -85,52 +84,20 @@ export function introFromBlocks(blocks: unknown): Intro {
   );
 }
 
-// ── Designs and resources on one page ──
+// ── Footnotes ──
 
-/**
- * together: the designs, then the resources as a list under them
- * tabs:     one or the other
- * mixed:    one grid, newest first, that can be narrowed to either
- */
-export const COLLECTION_LAYOUTS = ['together', 'tabs', 'mixed'] as const;
-export type CollectionLayout = (typeof COLLECTION_LAYOUTS)[number];
-export const COLLECTION_LAYOUT_LABELS: Record<CollectionLayout, string> = { together: 'Together', tabs: 'Tabs', mixed: 'Mixed' };
-export const isCollectionLayout = (x: unknown): x is CollectionLayout => COLLECTION_LAYOUTS.includes(x as CollectionLayout);
-
-/** Which half of the collection is asked for; null is whatever the layout opens on. */
-export type Show = 'designs' | 'resources' | null;
-
-/**
- * What goes in the grid and what goes in the list. Type and kind are for designs, so
- * while either is chosen (`narrowed`) resources are only there when asked for.
- */
-export function arrange({
-  layout,
-  show,
-  designs,
-  resources,
-  narrowed,
-}: {
-  layout: CollectionLayout;
-  show: Show;
-  designs: LibraryItem[];
-  resources: LibraryItem[];
-  narrowed: boolean;
-}): { grid: LibraryItem[]; list: LibraryItem[]; /** Which pill is on, when there are pills. */ active: 'all' | 'designs' | 'resources' | null } {
-  const both = designs.length > 0 && resources.length > 0;
-  if (layout === 'together' || !both) return { grid: designs, list: narrowed ? [] : resources, active: null };
-  if (layout === 'tabs') return show === 'resources' ? { grid: [], list: resources, active: 'resources' } : { grid: designs, list: [], active: 'designs' };
-  if (show === 'designs') return { grid: designs, list: [], active: 'designs' };
-  if (show === 'resources') return { grid: resources, list: [], active: 'resources' };
-  const grid = [...designs, ...resources].sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''));
-  return { grid, list: [], active: 'all' };
+/** Each item the words lead to, numbered in the order it's first mentioned. The same item keeps its number. */
+export function footnotes(intro: Intro): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of intro.flat()) if (s.item && !out.has(s.item)) out.set(s.item, out.size + 1);
+  return out;
 }
 
 // ── Words ──
 
 export const WELCOME = 'Welcome to my design library';
 export const MAX_WELCOME = 400;
-export const MAX_FOOTER = 1200;
+export const MAX_LETTER = 1200;
 
 /** Projects carry “(project)” when a theme has the same name; that's for the sidebar only. */
 export const collectionTitle = (name: string) => name.replace(/ \(project\)$/, '');
@@ -154,8 +121,8 @@ export type CollectionPage = {
   name: string;
   welcome: string | null;
   intro: Intro;
-  footer: string | null;
-  layout: CollectionLayout;
+  /** What every shared collection opens with. */
+  letter: string | null;
   designs: LibraryItem[];
   resources: LibraryItem[];
   types: { id: string; name: string }[];

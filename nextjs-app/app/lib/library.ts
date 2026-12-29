@@ -1,6 +1,6 @@
 import 'server-only';
 import { clientNoCdn as client } from '@/sanity/lib/client-no-cdn';
-import { introFromBlocks, isCollectionLayout } from './collection-page';
+import { introFromBlocks } from './collection-page';
 import type { LibraryData, LibraryItem, ItemKind } from './library-types';
 
 /**
@@ -39,8 +39,7 @@ const QUERY = `{
   "collections": *[_type == "collection"] | order(name asc) {
     _id, name, "slug": slug.current, description, kind, intro, "shared": defined(share.tokenHash),
     "count": count(*[${IN} && references(^._id)])
-  },
-  "pages": *[_type == "collectionPages" && _id == "collectionPages"][0]{ layout }
+  }
 }`;
 
 const RESOURCES_QUERY = `*[${RESOURCES_FILTER}] | order(dateAdded desc) {${ITEM_FIELDS}}`;
@@ -157,7 +156,6 @@ export async function getLibraryData(): Promise<LibraryData> {
       intro: introFromBlocks(c.intro),
       shared: c.shared === true,
     })),
-    collectionLayout: isCollectionLayout(raw.pages?.layout) ? raw.pages.layout : 'together',
   };
 }
 

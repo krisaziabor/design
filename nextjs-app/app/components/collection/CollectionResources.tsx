@@ -3,6 +3,7 @@
 import React from 'react';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { hostOf } from '@/app/lib/related';
+import { FootnoteNumber } from './Footnote';
 
 /**
  * A collection's resources, as rows: a small picture, the name, what kind of resource it is
@@ -12,13 +13,18 @@ export default function CollectionResources({
   items,
   heading,
   lit,
+  notes,
   onOpen,
+  onHover,
 }: {
   items: LibraryItem[];
   /** “Resources” over them, when there's something else on the page. */
   heading?: boolean;
   /** One to pick out, while the words that lead to it are pointed at. */
   lit?: string | null;
+  /** Footnote numbers, by item. */
+  notes?: Map<string, number>;
+  onHover?: (id: string | null) => void;
   /** For the few with nowhere to go. */
   onOpen: (id: string) => void;
 }) {
@@ -35,6 +41,7 @@ export default function CollectionResources({
       )}
       <ul className="border-t border-hairline">
         {items.map((it) => {
+          const note = notes?.get(it.id);
           const inner = (
             <>
               <span className="relative block h-10 w-16 overflow-hidden rounded-tile bg-well shadow-[inset_0_0_0_1px_rgb(var(--tint)/0.07)]">
@@ -43,7 +50,10 @@ export default function CollectionResources({
                   <img src={it.thumb} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                 )}
               </span>
-              <span className="truncate font-content text-ink">{it.title}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate font-content text-ink">{it.title}</span>
+                {note !== undefined && <FootnoteNumber n={note} lit={lit === it.id} />}
+              </span>
               <span className="flex items-baseline gap-4 text-muted">
                 <span className="hidden max-w-[220px] truncate sm:inline">{hostOf(it.url)}</span>
                 <span className="hidden w-[80px] text-right md:inline">{it.resourceGroup}</span>
@@ -56,7 +66,7 @@ export default function CollectionResources({
             </>
           );
           return (
-            <li key={it.id} data-item-id={it.id} className={`border-b border-hairline transition-colors duration-150 ease-out ${lit === it.id ? 'bg-black/[0.05]' : ''}`}>
+            <li key={it.id} data-item-id={it.id} onMouseEnter={() => onHover?.(it.id)} onMouseLeave={() => onHover?.(null)} className={`border-b border-hairline transition-colors duration-150 ease-out ${lit === it.id ? 'bg-black/[0.05]' : ''}`}>
               {it.url ? (
                 <a href={it.url} target="_blank" rel="noopener noreferrer" className={row}>
                   {inner}

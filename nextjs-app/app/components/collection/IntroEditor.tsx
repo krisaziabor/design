@@ -9,13 +9,13 @@
  * The browser's own editing does the work (so undo, spelling and dictation all behave);
  * this only keeps it to paragraphs and links, and reads the words back out to save.
  * A link is an <a href="#item-…">, which the browser knows to end when typing goes on
- * past it.
+ * past it. Its number is an attribute drawn by the stylesheet, so it's never part of the words.
  * ───────────────────────────────────────────────────────── */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { spokenTitle, tidyIntro, type Intro, type IntroSpan } from '@/app/lib/collection-page';
+import { footnotes, spokenTitle, tidyIntro, type Intro, type IntroSpan } from '@/app/lib/collection-page';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
 import { hostOf } from '@/app/lib/related';
@@ -24,7 +24,7 @@ import { INTRO } from './IntroText';
 import { usePeek } from './ItemPeek';
 
 const HREF = '#item-';
-const LINKS = `[&_a]:cursor-pointer [&_a]:underline [&_a]:decoration-black/25 [&_a]:decoration-1 [&_a]:underline-offset-[3px] hover:[&_a:hover]:decoration-ink`;
+const NONE: string[] = [];
 const idOf = (a: Element | null) => (a?.getAttribute('href')?.startsWith(HREF) ? decodeURIComponent(a.getAttribute('href')!.slice(HREF.length)) : null);
 
 function fill(root: HTMLElement, intro: Intro) {
@@ -84,7 +84,9 @@ export default function IntroEditor({
   collectionId,
   intro,
   items,
+  lit = NONE,
   onChange,
+  onNotes,
   onOpen,
   onPeek,
 }: {
@@ -92,6 +94,10 @@ export default function IntroEditor({
   intro: Intro;
   /** What words can lead to: everything in the collection. */
   items: LibraryItem[];
+  /** Items being pointed at elsewhere on the page: their words are marked. */
+  lit?: string[];
+  /** What the words lead to, in order, whenever that changes: the footnotes' numbers. */
+  onNotes?: (ids: string[]) => void;
   /** As it's written, so the page keeps it while the save is on its way. */
   onChange?: (intro: Intro) => void;
   onOpen: (id: string) => void;
@@ -105,7 +111,9 @@ export default function IntroEditor({
   const [picking, setPicking] = useState<{ range: Range; rect: DOMRect } | null>(null);
   const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const { push, flush, state } = useAutosave<Intro>((value, leaving) => patchJson('/api/library-collections', { id: collectionId, intro: value }, leaving));
-  const { peeking, show, hide, close, card } = usePeek(byId, onOpen);
+  const [noted, setNoted] = useState<string[]>(() => [...footnotes(intro).keys()].filter((id) => byId.has(id)));
+  const notes = useMemo(() => new Map(noted.map((id, i) => [id, i + 1])), [noted]);
+  const { peeking, show, hide, close, card } = usePeek(byId, notes, onOpen);
   useEffect(() => onPeek?.(peeking), [peeking, onPeek]);
 
   // Filled once: from then on the browser owns it, and React must not redraw over the caret.
@@ -114,13 +122,39 @@ export default function IntroEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collectionId]);
 
+  /** Number the links again: one may have come, gone or moved. */
+  const number = useCallback(
+    (now: Intro) => {
+      const ids = [...footnotes(now).keys()].filter((id) => byId.has(id));
+      setNoted((was) => (was.join() === ids.join() ? was : ids));
+      root.current?.querySelectorAll('a').forEach((a) => {
+        const n = ids.indexOf(idOf(a) ?? '') + 1;
+        a.classList.toggle('footnote', n > 0);
+        if (n) a.dataset.note = String(n);
+        else delete a.dataset.note;
+      });
+    },
+    [byId],
+  );
+  useEffect(() => {
+    if (root.current) number(read(root.current));
+  }, [number, collectionId]);
+  useEffect(() => onNotes?.(noted), [noted, onNotes]);
+  useEffect(() => {
+    root.current?.querySelectorAll('a').forEach((a) => {
+      const id = idOf(a);
+      a.toggleAttribute('data-lit', id !== null && (id === peeking || lit.includes(id)));
+    });
+  }, [lit, peeking, noted]);
+
   const changed = useCallback(() => {
     if (!root.current) return;
     const next = read(root.current);
+    number(next);
     setEmpty(!next.length && root.current.childNodes.length < 2);
     onChange?.(next);
     push(next);
-  }, [onChange, push]);
+  }, [number, onChange, push]);
 
   // Words and links only: no bold, no lists, nothing dropped in with its own styling.
   // (React's onBeforeInput isn't the browser's, and doesn't say what kind of change it is.)
@@ -160,7 +194,11 @@ export default function IntroEditor({
     if (!spot) return;
     const range = document.createRange();
     if (spot.link) range.selectNodeContents(spot.link);
-    else range.setStart(...edge(window.getSelection()!.getRangeAt(0), 'start')), range.setEnd(...edge(window.getSelection()!.getRangeAt(0), 'end'));
+    else {
+      const chosen = window.getSelection()!.getRangeAt(0);
+      range.setStart(...edge(chosen, 'start'));
+      range.setEnd(...edge(chosen, 'end'));
+    }
     close();
     setPicking({ range, rect: spot.rect });
   }, [spot, close]);
@@ -211,7 +249,7 @@ export default function IntroEditor({
       <div className="-mx-2 -my-1 rounded-box px-2 py-1 transition-colors duration-150 ease-out focus-within:bg-black/[0.03] hover:bg-black/[0.03]">
         <div className="relative">
           {empty && (
-            <p aria-hidden className="pointer-events-none absolute inset-0 truncate font-content leading-[1.55] text-muted">
+            <p aria-hidden className="pointer-events-none absolute inset-0 truncate leading-[1.55] text-muted">
               Write an introduction…
             </p>
           )}
@@ -223,7 +261,7 @@ export default function IntroEditor({
             aria-multiline
             aria-label="Introduction"
             spellCheck
-            className={`${INTRO} ${LINKS} min-h-[1.55em] outline-none`}
+            className={`${INTRO} min-h-[1.55em] outline-none`}
             onFocus={() => {
               setFocused(true);
               document.execCommand('defaultParagraphSeparator', false, 'p');
@@ -282,7 +320,23 @@ export default function IntroEditor({
   );
 }
 
-const edge = (r: Range, which: 'start' | 'end'): [Node, number] => (which === 'start' ? [r.startContainer, r.startOffset] : [r.endContainer, r.endOffset]);
+const WORD = /[\p{L}\p{N}’']/u;
+/** Where the chosen words start or end: whole words, without the spaces around them, however roughly they were selected. */
+function edge(r: Range, which: 'start' | 'end'): [Node, number] {
+  const start = which === 'start';
+  const node = start ? r.startContainer : r.endContainer;
+  let at = start ? r.startOffset : r.endOffset;
+  if (node.nodeType !== Node.TEXT_NODE) return [node, at];
+  const text = node.textContent ?? '';
+  if (start) {
+    while (at < text.length && /\s/.test(text[at])) at++;
+    while (at > 0 && at < text.length && WORD.test(text[at]) && WORD.test(text[at - 1])) at--;
+  } else {
+    while (at > 0 && /\s/.test(text[at - 1])) at--;
+    while (at > 0 && at < text.length && WORD.test(text[at - 1]) && WORD.test(text[at])) at++;
+  }
+  return [node, at];
+}
 
 const CARD = 'fixed z-[70] rounded-[8px] border border-black/[0.08] bg-off-white text-[14px] leading-[1.4] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_16px_40px_-16px_rgba(0,0,0,0.3)]';
 const pill = 'h-7 rounded-box px-2 text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink';

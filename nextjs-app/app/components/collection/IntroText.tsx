@@ -1,19 +1,18 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import type { Intro } from '@/app/lib/collection-page';
 import type { LibraryItem } from '@/app/lib/library-types';
-import { spokenTitle } from '@/app/lib/collection-page';
+import { footnotes, spokenTitle } from '@/app/lib/collection-page';
 import { usePeek } from './ItemPeek';
 
 /** The introduction's type, for reading and for writing alike. */
-export const INTRO = 'max-w-[560px] whitespace-pre-wrap break-words font-content leading-[1.55] text-ink [&>p+p]:mt-[0.8em]';
-export const INTRO_LINK =
-  'cursor-pointer underline decoration-black/25 decoration-1 underline-offset-[3px] transition-colors duration-150 ease-out hover:decoration-ink';
+export const INTRO = 'max-w-[560px] whitespace-pre-wrap break-words leading-[1.55] text-ink [&>p+p]:mt-[0.8em]';
 
-/** The introduction as a visitor reads it. Words that lead to an item show its picture, and open it. */
-export default function IntroText({ intro, byId, onOpen, onPeek }: { intro: Intro; byId: Map<string, LibraryItem>; onOpen: (id: string) => void; /** The item being pointed at, so its tile can answer. */ onPeek?: (id: string | null) => void }) {
-  const { peeking, show, hide, close, card } = usePeek(byId, onOpen);
+/** The introduction as a visitor reads it. Words that lead to an item carry its number, show its picture, and open it. */
+export default function IntroText({ intro, byId, lit, onOpen, onPeek }: { intro: Intro; /** Items being pointed at elsewhere on the page: their words are marked. */ lit: string[]; byId: Map<string, LibraryItem>; onOpen: (id: string) => void; /** The item being pointed at, so its tile can answer. */ onPeek?: (id: string | null) => void }) {
+  const notes = useMemo(() => footnotes(intro), [intro]);
+  const { peeking, show, hide, close, card } = usePeek(byId, notes, onOpen);
   useEffect(() => onPeek?.(peeking), [peeking, onPeek]);
 
   // Ready before they're pointed at.
@@ -43,7 +42,9 @@ export default function IntroText({ intro, byId, onOpen, onPeek }: { intro: Intr
                 role="button"
                 tabIndex={0}
                 aria-label={`${s.text}: open ${spokenTitle(item.title) ?? 'the design'}`}
-                className={`${INTRO_LINK} rounded-[2px] outline-none focus-visible:bg-black/[0.06]`}
+                data-note={notes.get(item.id)}
+                data-lit={peeking === item.id || lit.includes(item.id) || undefined}
+                className="footnote"
                 onPointerEnter={(e) => show(e.currentTarget, item.id, e.clientY)}
                 onPointerLeave={hide}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && show(e.currentTarget, item.id)}

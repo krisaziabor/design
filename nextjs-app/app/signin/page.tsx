@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { safeNextPath } from '@/app/lib/auth/safeNext';
-import { getSigninDesigns } from '@/app/lib/signin-designs';
+import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
 import { MFA_COOKIE, verifyMfaTicket } from '@/app/lib/auth/session';
 import { action, input, PasswordForm } from './PasswordForm';
 import { SigninFrame } from './SigninFrame';
 import { Wall } from './Wall';
-import { toColumns } from './wall-layout';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -41,11 +40,8 @@ export default async function SignInPage({
   const arriving = !ticket && !message;
   const opening = arriving && designs.length > 0;
 
-  // Only what a visitor may know: no titles, no ids.
-  const columns = toColumns(designs).map((c) => c.map(({ file, aspect, video }) => ({ file, aspect, video })));
-
   return (
-    <SigninFrame wall={designs.length > 0 && <Wall columns={columns} opening={opening} />} opening={opening} write={arriving}>
+    <SigninFrame wall={designs.length > 0 && <Wall columns={visitorWall(designs)} opening={opening} />} opening={opening} write={arriving}>
       {ticket ? (
         <div key="code" className="animate-tile-in mt-6 flex flex-col items-start gap-3">
           <form method="post" action="/api/auth/login" className="flex w-full flex-col items-start gap-3">

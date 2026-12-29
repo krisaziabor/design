@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
 import { writeClient } from '@/sanity/lib/write-client';
-import { introFromBlocks, isCollectionLayout, type CollectionPage } from './collection-page';
+import { introFromBlocks, type CollectionPage } from './collection-page';
 import { FETCH_OPTS, IN, ITEM_FIELDS, toItem } from './library';
 import type { LibraryItem } from './library-types';
 import { newSecret, sha256, TOKEN_RE } from './share';
@@ -68,14 +68,15 @@ type Raw = {
   intro: unknown;
   items: RawItem[];
   types: { _id: string; name: string }[];
-  pages: { layout?: string; footer?: string } | null;
+  letter: string | null;
 } | null;
 
 const page = (which: string) => `*[_type == "collection" && ${which}][0]{
   _id, "slug": slug.current, name, welcome, intro,
   "items": *[${IN} && ^._id in collections[]._ref] | order(dateAdded desc) { section, ${ITEM_FIELDS} },
   "types": *[_type == "libraryType"] | order(order asc) { _id, name },
-  "pages": *[_type == "collectionPages" && _id == "collectionPages"][0]{ layout, footer }
+  // It was called the footer at first, before it moved to the top.
+  "letter": *[_type == "collectionPages" && _id == "collectionPages"][0]{ "t": coalesce(letter, footer) }.t
 }`;
 
 /** Cached like the library is; every change made on the site clears it, turning a link off included. */
@@ -118,8 +119,7 @@ function shape(r: NonNullable<Raw>, media: string, item = (x: RawItem) => forVis
     welcome: r.welcome || null,
     // Words that led to something since taken out are only words now.
     intro: introFromBlocks(r.intro).map((p) => p.map((s) => (s.item && !here.has(s.item) ? { ...s, item: null } : s))),
-    footer: r.pages?.footer || null,
-    layout: isCollectionLayout(r.pages?.layout) ? r.pages.layout : 'together',
+    letter: r.letter || null,
     designs: items.filter((x) => !x.resource).map((x) => x.item),
     resources: items.filter((x) => x.resource).map((x) => x.item),
     types: r.types.filter((t) => used.has(t._id)).map((t) => ({ id: t._id, name: t.name })),

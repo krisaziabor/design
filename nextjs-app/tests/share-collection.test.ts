@@ -4,8 +4,7 @@ import { NextRequest } from 'next/server';
 import { DELETE, GET, POST } from '@/app/api/library-collections/share/route';
 import { PATCH as patchCollection } from '@/app/api/library-collections/route';
 import { PATCH as patchPages } from '@/app/api/collection-pages/route';
-import { arrange, introFromBlocks, introToBlocks, readIntro, spokenTitle, type Intro } from '@/app/lib/collection-page';
-import type { LibraryItem } from '@/app/lib/library-types';
+import { footnotes, introFromBlocks, introToBlocks, readIntro, spokenTitle, type Intro } from '@/app/lib/collection-page';
 import { newSecret } from '@/app/lib/share';
 import { collectionLink, collectionPreview, shareCollection, sharedCollection, unshareCollection } from '@/app/lib/share-collection';
 import { GET as media } from '@/app/s/[token]/media/[...path]/route';
@@ -106,7 +105,7 @@ test('only the owner can share or write', async () => {
   assert.equal((await POST(req('POST', { id: C }))).status, 401);
   assert.equal((await DELETE(req('DELETE', { id: C }))).status, 401);
   assert.equal((await patchCollection(req('PATCH', { id: C, welcome: 'Hi' }))).status, 401);
-  assert.equal((await patchPages(req('PATCH', { footer: 'Hi' }))).status, 401);
+  assert.equal((await patchPages(req('PATCH', { letter: 'Hi' }))).status, 401);
   assert.equal(JSON.stringify([...store.values()]), before);
 });
 
@@ -118,21 +117,19 @@ test('an introduction survives being saved, and only an introduction can be', ()
   for (const bad of [null, 'words', [['words']], [[{ text: 1, item: null }]], [[{ text: 'a', item: 'javascript:alert(1)' }]], [[{ text: 'a'.repeat(12_001), item: null }]]]) assert.equal(readIntro(bad), null);
 });
 
-test('designs and resources are placed by the layout', () => {
-  const item = (id: string, dateAdded: string) => ({ id, dateAdded }) as LibraryItem;
-  const designs = [item('d2', '3'), item('d1', '1')];
-  const resources = [item('r1', '2')];
-  const ids = (o: Partial<Parameters<typeof arrange>[0]>) => {
-    const a = arrange({ layout: 'together', show: null, designs, resources, narrowed: false, ...o });
-    return [a.grid.map((x) => x.id).join(), a.list.map((x) => x.id).join(), a.active];
-  };
-  assert.deepEqual(ids({}), ['d2,d1', 'r1', null]);
-  assert.deepEqual(ids({ narrowed: true }), ['d2,d1', '', null]);
-  assert.deepEqual(ids({ layout: 'tabs' }), ['d2,d1', '', 'designs']);
-  assert.deepEqual(ids({ layout: 'tabs', show: 'resources' }), ['', 'r1', 'resources']);
-  assert.deepEqual(ids({ layout: 'mixed' }), ['d2,r1,d1', '', 'all']);
-  assert.deepEqual(ids({ layout: 'mixed', show: 'resources' }), ['r1', '', 'resources']);
-  assert.deepEqual(ids({ layout: 'tabs', designs: [] }), ['', 'r1', null], 'no pills when there’s only one kind');
+test('footnotes are numbered as they’re first mentioned, and one design keeps one number', () => {
+  const to = (item: string | null) => ({ text: 'x', item });
+  assert.deepEqual([...footnotes([[to(null), to('b'), to('a')], [to('b'), to('c')]])], [['b', 1], ['a', 2], ['c', 3]]);
+  assert.equal(footnotes([[to(null)]]).size, 0);
+});
+
+test('every shared collection opens with the letter, and keeps what was written while it was the footer', async () => {
+  const letter = async () => (await collectionPreview('for-a-friend'))!.letter;
+  assert.equal(await letter(), null);
+  seed(...structuredClone([collection, { _id: 'collectionPages', _type: 'collectionPages', footer: 'Warmly,' }]));
+  assert.equal(await letter(), 'Warmly,');
+  store.get('collectionPages')!.letter = '';
+  assert.equal(await letter(), null, 'an emptied letter stays empty');
 });
 
 test('names nobody gave aren’t shown to visitors', () => {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import CollectionEditor from '@/app/components/collection/CollectionEditor';
+import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
 import { collectionLink, collectionPreview } from '@/app/lib/share-collection';
 
 export const metadata: Metadata = { title: 'Shared page' };
@@ -10,6 +11,6 @@ export const dynamic = 'force-dynamic';
 export default async function CollectionPreview({ params }: { params: Promise<{ slug: string }> }) {
   const page = await collectionPreview((await params).slug);
   if (!page) notFound();
-  const link = await collectionLink(page.id);
-  return <CollectionEditor page={page} shared={Boolean(link?.on)} />;
+  const [link, designs] = await Promise.all([collectionLink(page.id), getSigninDesigns()]);
+  return <CollectionEditor page={page} wall={visitorWall(designs)} shared={Boolean(link?.on)} />;
 }

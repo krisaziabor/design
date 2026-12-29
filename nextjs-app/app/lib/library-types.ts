@@ -1,4 +1,4 @@
-import type { CollectionLayout, Intro } from './collection-page';
+import type { Intro } from './collection-page';
 import type { Creator } from './creator';
 
 export type ItemKind = 'image' | 'video' | 'link' | 'pdf' | 'gif' | 'other';
@@ -85,8 +85,6 @@ export type LibraryData = {
   items: LibraryItem[];
   types: LibraryTypeDef[];
   collections: LibraryCollection[];
-  /** How every collection page places designs and resources. */
-  collectionLayout: CollectionLayout;
 };
 
 export const RESOURCE_GROUPS = ['Galleries', 'Tools', 'Reading', 'Learning', 'References', 'Docs'] as const;

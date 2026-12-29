@@ -2,36 +2,31 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { MAX_FOOTER, MAX_WELCOME, WELCOME, type CollectionPage } from '@/app/lib/collection-page';
+import type { WallTileData } from '@/app/signin/wall-layout';
+import { MAX_LETTER, MAX_WELCOME, WELCOME, type CollectionPage } from '@/app/lib/collection-page';
 import { patchJson } from './autosave';
 import { CollectionShareButton } from './CollectionShare';
 import EditableText from './EditableText';
 import IntroEditor from './IntroEditor';
-import LayoutSwitch from './LayoutSwitch';
 import SharedCollection from './SharedCollection';
 
 /**
  * A shared collection as a visitor sees it, for the owner: the same page, with its welcome,
- * introduction and footer written in place. The bar at the bottom is the only thing on it a
+ * letter and introduction written in place. The bar at the bottom is the only thing on it a
  * visitor doesn't get.
  */
-export default function CollectionEditor({ page, shared: initial }: { page: CollectionPage; shared: boolean }) {
-  const open = useSearchParams().has('open');
-  const [layout, setLayout] = useState(page.layout);
+export default function CollectionEditor({ page, wall, shared: initial }: { page: CollectionPage; wall: WallTileData[][]; shared: boolean }) {
   const [shared, setShared] = useState(initial);
   // Kept here, so going between the welcome and the collection doesn't lose what was just written.
-  const [words, setWords] = useState({ welcome: page.welcome ?? '', intro: page.intro, footer: page.footer ?? '' });
+  const [words, setWords] = useState({ welcome: page.welcome ?? '', intro: page.intro, letter: page.letter ?? '' });
   const items = React.useMemo(() => [...page.designs, ...page.resources], [page]);
-  const both = page.designs.length > 0 && page.resources.length > 0;
 
   return (
     <>
       <SharedCollection
         page={page}
-        media="/media"
+        wall={wall}
         editing={{
-          layout,
           welcome: (
             <EditableText
               label="Welcome message"
@@ -44,16 +39,16 @@ export default function CollectionEditor({ page, shared: initial }: { page: Coll
               }}
             />
           ),
-          intro: (onOpen) => <IntroEditor collectionId={page.id} intro={words.intro} items={items} onOpen={onOpen} onChange={(intro) => setWords((w) => ({ ...w, intro }))} />,
-          footer: (
+          intro: (slots) => <IntroEditor collectionId={page.id} intro={words.intro} items={items} {...slots} onChange={(intro) => setWords((w) => ({ ...w, intro }))} />,
+          letter: (
             <EditableText
-              label="Footer, on every shared collection"
-              placeholder="A few words for the foot of every shared collection…"
-              value={words.footer}
-              max={MAX_FOOTER}
-              save={(footer, leaving) => {
-                setWords((w) => ({ ...w, footer }));
-                return patchJson('/api/collection-pages', { footer }, leaving);
+              label="Letter, at the top of every shared collection"
+              placeholder="A letter, for the top of every shared collection…"
+              value={words.letter}
+              max={MAX_LETTER}
+              save={(letter, leaving) => {
+                setWords((w) => ({ ...w, letter }));
+                return patchJson('/api/collection-pages', { letter }, leaving);
               }}
             />
           ),
@@ -64,18 +59,6 @@ export default function CollectionEditor({ page, shared: initial }: { page: Coll
           <Link href={`/?collection=${encodeURIComponent(page.slug)}`} className="text-muted transition-colors duration-150 ease-out hover:text-ink">
             Back to the library
           </Link>
-          {open && both && (
-            <>
-              <span aria-hidden className="h-3 w-px shrink-0 bg-hairline" />
-              <LayoutSwitch
-                value={layout}
-                onChange={(next) => {
-                  setLayout(next);
-                  void patchJson('/api/collection-pages', { layout: next });
-                }}
-              />
-            </>
-          )}
           <CollectionShareButton collection={{ id: page.id, slug: page.slug, name: page.name, shared }} onChanged={setShared} page={false} />
         </div>
       </div>
