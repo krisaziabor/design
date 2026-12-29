@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { GAP, type WallTileData } from './wall-layout';
 import { OPENING } from './opening';
-import { WallTile } from './WallTile';
+import { WallTile, type WallSource } from './WallTile';
 
 /** On a phone the wall is a strip: designs starting further down than this (in column widths) are out of sight, so they aren't loaded. */
 const PHONE_DEPTH = 4;
@@ -32,7 +32,7 @@ export const WALL_FRAME =
   'h-[40dvh] w-full shrink-0 p-3 [container-type:inline-size] [mask-image:linear-gradient(to_bottom,black_62%,transparent)] lg:sticky lg:top-0 md:h-[50dvh] lg:h-dvh lg:w-auto lg:min-w-0 lg:flex-1 lg:shrink';
 
 /** A wall of chosen designs. Pictures and silent video only: nothing says what they are or where they're from. */
-export function Wall({ columns, opening }: { columns: WallTileData[][]; opening: boolean }) {
+export function Wall({ columns, opening, source }: { columns: WallTileData[][]; opening: boolean; source?: WallSource }) {
   const tiles = placed(columns);
   const order = [...tiles].sort((a, b) => a.above - b.above);
   return (
@@ -40,7 +40,7 @@ export function Wall({ columns, opening }: { columns: WallTileData[][]; opening:
       <div className="relative" style={{ '--col': columnWidth(columns.length) } as CSSProperties}>
         {tiles.map((t) => (
           <div key={`${t.column}-${t.row}`} className={`absolute ${t.above >= PHONE_DEPTH ? 'hidden lg:block' : ''}`} style={slot(t)}>
-            <WallTile design={t.design} turn={opening ? OPENING.firstDesign + order.indexOf(t) * OPENING.between : 0} />
+            <WallTile design={t.design} turn={opening ? OPENING.firstDesign + order.indexOf(t) * OPENING.between : 0} source={source} />
           </div>
         ))}
       </div>

@@ -114,6 +114,7 @@ export default function LibrarySidebar({
               key={c.id}
               label={c.name}
               count={c.count}
+              shared={c.shared}
               active={filters.collection === c.slug}
               onClick={() => onSelectCollection(filters.collection === c.slug ? null : c.slug)}
               hover={bindDefinition(note(c.name, c.description), 'right')}
@@ -129,6 +130,7 @@ export default function LibrarySidebar({
               key={c.id}
               label={c.name.replace(' (project)', '')}
               count={c.count}
+              shared={c.shared}
               active={filters.collection === c.slug}
               onClick={() => onSelectCollection(filters.collection === c.slug ? null : c.slug)}
               hover={bindDefinition(note(c.name, c.description), 'right')}

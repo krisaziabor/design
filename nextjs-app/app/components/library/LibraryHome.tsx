@@ -47,7 +47,13 @@ import ItemFiling from './ItemFiling';
 import { useAccessCount, useReviewCount } from '@/app/components/review/store';
 import { reviewCount } from '@/app/lib/capture-types';
 import SearchField from './SearchField';
-import PillOutline from '@/app/components/shell/PillOutline';
+import { Chip, ChipRow } from './Chips';
+import CollectionResources from '@/app/components/collection/CollectionResources';
+import { CollectionShareButton } from '@/app/components/collection/CollectionShare';
+import IntroEditor from '@/app/components/collection/IntroEditor';
+import LayoutSwitch from '@/app/components/collection/LayoutSwitch';
+import { patchJson } from '@/app/components/collection/autosave';
+import { arrange, COLLECTION_LAYOUT_LABELS, COLLECTION_LAYOUTS, type CollectionLayout, type Intro, type Show } from '@/app/lib/collection-page';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { buildIndexEntry, matchesAll, matchReason, SECTION_LABELS, SECTION_ORDER, type MatchSection, type SearchIndexEntry } from '@/app/lib/search-reasons';
@@ -75,6 +81,8 @@ type Filters = {
   type: string | null;
   collection: string | null;
   kind: ItemKind | null;
+  /** In a collection: its designs or its resources alone, where the layout offers that. */
+  show: Show;
 };
 
 function readFilters(params: URLSearchParams): Filters {
@@ -82,6 +90,7 @@ function readFilters(params: URLSearchParams): Filters {
     type: params.get('type'),
     collection: params.get('collection'),
     kind: (params.get('kind') as ItemKind | null) || null,
+    show: params.get('collection') ? ((['designs', 'resources'] as const).find((s) => s === params.get('show')) ?? null) : null,
   };
 }
 
@@ -98,7 +107,7 @@ function signOut() {
   form.submit();
 }
 
-export default function LibraryHome({ data, resources }: { data: LibraryData; resources: ResourceHit[] }) {
+export default function LibraryHome({ data, resources, filed }: { data: LibraryData; resources: ResourceHit[]; /** Resources that are in a collection, whole. */ filed: LibraryItem[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -164,7 +173,8 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
   );
 
   const selectType = useCallback((slug: string | null) => setParams({ type: slug }), [setParams]);
-  const selectCollection = useCallback((slug: string | null) => setParams({ collection: slug }), [setParams]);
+  const selectCollection = useCallback((slug: string | null) => setParams({ collection: slug, show: null }), [setParams]);
+  const selectShow = useCallback((show: Show) => setParams({ show, type: null, kind: null }), [setParams]);
   const selectKind = useCallback((k: ItemKind | null) => setParams({ kind: k }), [setParams]);
   const openPreview = useCallback(
     (id: string) => {
@@ -201,20 +211,20 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     return m;
   }, [data]);
 
-  const byId = useMemo(() => new Map(data.items.map((it) => [it.id, it])), [data.items]);
+  const byId = useMemo(() => new Map([...data.items, ...filed].map((it) => [it.id, it])), [data.items, filed]);
   const collectionById = useMemo(() => new Map(data.collections.map((c) => [c.id, c])), [data.collections]);
   const typeById = useMemo(() => new Map(data.types.map((t) => [t.id, t])), [data.types]);
 
   const searchIndex = useMemo(() => {
     const m = new Map<string, SearchIndexEntry>();
-    for (const it of data.items) {
+    for (const it of [...data.items, ...filed]) {
       m.set(
         it.id,
         buildIndexEntry(it, it.typeId ? names.get(it.typeId) ?? null : null, it.collectionIds.map((id) => collectionById.get(id))),
       );
     }
     return m;
-  }, [data.items, names, collectionById]);
+  }, [data.items, filed, names, collectionById]);
 
   // Deleted here: hidden at once, before the refreshed data arrives.
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
@@ -224,8 +234,20 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
   // ── Filtering ────────────────────────────────────────────
   const activeType = data.types.find((t) => t.slug === filters.type) ?? null;
   const activeCollection = data.collections.find((c) => c.slug === filters.collection) ?? null;
+  // What was just written or chosen here, until the library's own data catches up.
+  const [layoutHere, setLayoutHere] = useState<CollectionLayout | null>(null);
+  const collectionLayout = layoutHere ?? data.collectionLayout;
+  const chooseLayout = useCallback((next: CollectionLayout) => {
+    setLayoutHere(next);
+    void patchJson('/api/collection-pages', { layout: next });
+  }, []);
+  const introsHere = useRef(new Map<string, Intro>());
+  const [sharedHere, setSharedHere] = useState<Map<string, boolean>>(() => new Map());
+  const isShared = (c: LibraryCollection) => sharedHere.get(c.id) ?? c.shared;
+  /** The words of the introduction being pointed at lead to this one. */
+  const [litId, setLitId] = useState<string | null>(null);
 
-  const baseItems = useMemo(() => {
+  const designs = useMemo(() => {
     return data.items
       .filter((it) => {
         if (deletedIds.has(it.id)) return false;
@@ -235,6 +257,19 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       })
       .map((it) => (arranged.has(it.id) ? { ...it, stackOrder: arranged.get(it.id)! } : it));
   }, [data.items, activeType, activeCollection, deletedIds, arranged]);
+
+  /** A collection's resources, placed by the layout: in the grid with the designs, or listed on their own. */
+  const inCollection = useMemo(() => {
+    const own = activeCollection ? filed.filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : [];
+    const placed = arrange({ layout: collectionLayout, show: filters.show, designs, resources: activeType ? [] : own, narrowed: Boolean(filters.kind) });
+    return { ...placed, resources: own };
+  }, [activeCollection, activeType, filed, deletedIds, collectionLayout, filters.show, filters.kind, designs]);
+  const baseItems = inCollection.grid;
+  /** All of the collection, whatever's filtered out: what its introduction can lead to. */
+  const members = useMemo(
+    () => (activeCollection ? [...data.items, ...filed].filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
+    [activeCollection, data.items, filed, deletedIds],
+  );
 
   const kindCounts = useMemo(() => {
     const counts = new Map<ItemKind, number>();
@@ -343,6 +378,12 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     });
     return [...plain.map((item) => ({ item, why: null as string | null })), ...found];
   }, [terms, filters, searchFilters, resources, smart, deferredQuery]);
+
+  /** The collection's own list, narrowed by the search like everything else. */
+  const listed = useMemo(
+    () => (searchFilters.length ? [] : inCollection.list.filter((it) => matchesAll(searchIndex.get(it.id), terms))),
+    [inCollection.list, searchFilters, terms, searchIndex],
+  );
 
   // ── Smart search ─────────────────────────────────────────
   const smartForQuery = smart && smart.query === deferredQuery.trim() ? smart : null;
@@ -516,7 +557,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     [stacked, arrangeStack],
   );
 
-  const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${settings.layout}`;
+  const filterKey = `${filters.type}|${filters.collection}|${filters.kind}|${inCollection.active}|${settings.layout}`;
 
   /** Every item, each stack's members together: the order the detail view walks. */
   const walkItems = stacked.expanded;
@@ -935,6 +976,12 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       .forEach((c) =>
         out.push({ id: `col-${c.slug}`, group: 'Collections', label: c.name, keywords: `collection ${c.description ?? ''}`, hint: String(c.count), checked: filters.collection === c.slug, run: () => selectCollection(c.slug) }),
       );
+    if (activeCollection) {
+      out.push({ id: 'collection-page', group: 'View', label: `See “${activeCollection.name}” as a shared page`, keywords: 'share visitor preview welcome footer introduction', run: () => router.push(`/collections/${activeCollection.slug}`) });
+      COLLECTION_LAYOUTS.forEach((l) =>
+        out.push({ id: `collection-layout-${l}`, group: 'View', label: `Designs and resources: ${COLLECTION_LAYOUT_LABELS[l]}`, keywords: 'collection layout tabs mixed together', checked: collectionLayout === l, run: () => chooseLayout(l) }),
+      );
+    }
     KIND_ORDER.forEach((k) =>
       out.push({ id: `kind-${k}`, group: 'Filter', label: KIND_LABELS[k], keywords: 'type kind', checked: filters.kind === k, run: () => selectKind(filters.kind === k ? null : k) }),
     );
@@ -993,6 +1040,9 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
     selectType,
     openPreview,
     paletteOpen,
+    activeCollection,
+    collectionLayout,
+    chooseLayout,
     pinnedIds,
     previewId,
     canShuffle,
@@ -1067,7 +1117,8 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       item={it}
       index={i}
       selected={leadIdOf(previewId) === it.id}
-      cursor={leadIdOf(cursorId) === it.id}
+      cursor={leadIdOf(litId ?? cursorId) === it.id}
+      tag={it.resourceGroup}
       stack={stacked.stacks.get(it.id)?.length}
       pinned={pinnedIds.includes(it.id)}
       canPin={pinnedIds.includes(it.id) || pinnedIds.length < MAX_PINS}
@@ -1219,13 +1270,22 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
               </button>
             )}
             <span className="hidden sm:block text-muted tabular-nums whitespace-nowrap">
-              {visibleItems.length.toLocaleString()}
+              {(visibleItems.length + listed.length).toLocaleString()}
             </span>
             {canShuffle && (
               <ShuffleButton
                 shuffled={Boolean(seed)}
                 onPrepare={() => prepareShuffle(seed ? null : newSeed())}
                 onClick={() => rearrange(seed ? null : newSeed())}
+              />
+            )}
+            {activeCollection && (
+              <CollectionShareButton
+                collection={{ ...activeCollection, shared: isShared(activeCollection) }}
+                onChanged={(on) => {
+                  setSharedHere((m) => new Map(m).set(activeCollection.id, on));
+                  refreshLibrary();
+                }}
               />
             )}
             {toReview > 0 && (
@@ -1314,6 +1374,15 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
                   />
                 ))}
               </ChipRow>
+              {activeCollection && inCollection.active && (
+                <ChipRow active={inCollection.active}>
+                  {collectionLayout === 'mixed' && (
+                    <Chip label="All" count={designs.length + inCollection.resources.length} active={inCollection.active === 'all'} onClick={() => selectShow(null)} group="show" />
+                  )}
+                  <Chip label="Designs" count={designs.length} active={inCollection.active === 'designs'} onClick={() => selectShow('designs')} group="show" />
+                  <Chip label="Resources" count={inCollection.resources.length} active={inCollection.active === 'resources'} onClick={() => selectShow('resources')} group="show" />
+                </ChipRow>
+              )}
               {(activeCollection?.description || activeType?.summary) && (
                 <p className="font-content text-muted italic max-w-2xl pt-1">
                   {activeCollection?.description ?? activeType?.summary}
@@ -1328,7 +1397,23 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
 
         {/* Items */}
         <div className="px-4 md:px-6 pt-2 pb-16">
-          {visibleItems.length === 0 && resourceHits.length === 0 ? (
+          {activeCollection && !terms.length && !searchFilters.length && (
+            <div className="mb-7 mt-2 flex flex-col gap-x-10 gap-y-3 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 flex-1">
+                <IntroEditor
+                  key={activeCollection.id}
+                  collectionId={activeCollection.id}
+                  intro={introsHere.current.get(activeCollection.id) ?? activeCollection.intro}
+                  items={members}
+                  onChange={(intro) => introsHere.current.set(activeCollection.id, intro)}
+                  onOpen={openPreview}
+                  onPeek={setLitId}
+                />
+              </div>
+              {designs.length > 0 && inCollection.resources.length > 0 && <LayoutSwitch value={collectionLayout} onChange={chooseLayout} />}
+            </div>
+          )}
+          {visibleItems.length === 0 && resourceHits.length === 0 && listed.length === 0 ? (
             <div className="py-24 text-center text-muted">
               <p>Nothing here{query ? <> for “{query}”</> : null}.</p>
               {terms.length > 0 &&
@@ -1358,7 +1443,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
             >
               {sections ? (
                 <>
-                  {!sections.length && smartForQuery?.status !== 'loading' && <p className="mt-2 text-muted">Nothing in the library, but {resourceHits.length === 1 ? 'a resource fits' : 'some resources fit'}.</p>}
+                  {!sections.length && !listed.length && smartForQuery?.status !== 'loading' && <p className="mt-2 text-muted">Nothing in the library, but {resourceHits.length === 1 ? 'a resource fits' : 'some resources fit'}.</p>}
                   {sections.map((sec, si) => {
                     const offset = stacked.parts.slice(0, si).reduce((n, x) => n + x.leads.length, 0);
                     return (
@@ -1371,13 +1456,14 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
                       </section>
                     );
                   })}
+                  <CollectionResources items={listed} heading={sections.length > 0} lit={litId} onOpen={openPreview} />
                   <ResourceHits hits={resourceHits} />
                   {smartForQuery?.status === 'loading' && <SmartLooking className="mt-10" />}
                 </>
               ) : (
                 <>
-                  {settings.layout !== 'reel' && renderItems(stacked.leads, 0, true)}
-                  {settings.layout === 'reel' && (
+                  {settings.layout !== 'reel' && stacked.leads.length > 0 && renderItems(stacked.leads, 0, true)}
+                  {settings.layout === 'reel' && reelItems.length > 0 && (
                     <>
                       <RecentReel
                         items={reelItems}
@@ -1402,6 +1488,7 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
                       )}
                     </>
                   )}
+                  <CollectionResources items={listed} heading={visibleItems.length > 0} lit={litId} onOpen={openPreview} />
                 </>
               )}
             </motion.div>
@@ -1502,71 +1589,6 @@ export default function LibraryHome({ data, resources }: { data: LibraryData; re
       {DEV && settings.dials && <LibraryDials />}
     </div>
     </MotionConfig>
-  );
-}
-
-// ── Chips ───────────────────────────────────────────────────
-
-/** A row of filter pills, with the active outline sliding along it. `active` names the active pill. */
-function ChipRow({ children, active }: { children: React.ReactNode; active: string | null | undefined }) {
-  return (
-    <div
-      className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]"
-    >
-      <PillOutline active={active} />
-      {children}
-    </div>
-  );
-}
-
-/** Filter pill: near-invisible fill, hairline border; the active outline slides between pills. */
-function Chip({
-  label,
-  count,
-  active,
-  onClick,
-  group,
-  title,
-  dismissible,
-  hoverProps,
-}: {
-  label: string;
-  count?: number;
-  active: boolean;
-  onClick: () => void;
-  /** Kept for the row's grouping; the sliding outline belongs to the row. */
-  group: string;
-  title?: string;
-  dismissible?: boolean;
-  /** Hover/focus handlers that show the definition card. */
-  hoverProps?: React.HTMLAttributes<HTMLElement>;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      {...hoverProps}
-      aria-pressed={active}
-      // A dismissible pill (the open collection) keeps its own outline; others share the row's sliding one.
-      data-active={active && !dismissible ? 'true' : undefined}
-      data-group={group}
-      className={`relative shrink-0 h-7 whitespace-nowrap rounded-box px-2.5 border transition-colors duration-150 ease-out ${
-        active
-          ? dismissible
-            ? 'border-ink/50 bg-black/[0.025] text-ink'
-            : 'border-transparent text-ink'
-          : 'border-black/[0.08] bg-black/[0.012] text-muted hover:border-black/[0.16] hover:text-ink'
-      }`}
-    >
-      <span className="relative">
-        {label}
-        {typeof count === 'number' && (
-          <span className="ml-1.5 tabular-nums text-black/30">{count}</span>
-        )}
-        {dismissible && <span className="ml-1.5 text-black/30">×</span>}
-      </span>
-    </button>
   );
 }
 

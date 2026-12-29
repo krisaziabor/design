@@ -38,6 +38,7 @@ export default {
         muted: 'rgb(var(--muted) / <alpha-value>)',
         hairline: 'rgb(var(--hairline) / <alpha-value>)',
         well: 'rgb(var(--well) / <alpha-value>)', // empty media / card fill
+        foot: 'rgb(var(--foot) / <alpha-value>)', // the band a shared page ends on
         'default-dark': '#808080',   // light grey
         'selected-dark': '#ffffff',  // white
         cyan: {

@@ -43,8 +43,11 @@ function LibraryTile({
   onTogglePin,
   onHover,
   stack,
+  tag,
 }: {
   item: LibraryItem;
+  /** A word in the corner, for something that isn't a design: a resource among them. */
+  tag?: string | null;
   /** How many items share this one's source (it leads the stack). */
   stack?: number;
   index: number;
@@ -144,6 +147,10 @@ function LibraryTile({
           <StackIcon />
           {stack}
         </span>
+      )}
+
+      {tag && !(stack !== undefined && stack > 1) && (
+        <span className="pointer-events-none absolute left-2 top-2 flex h-6 items-center rounded-box border border-black/[0.08] bg-off-white/85 px-1.5 text-ink backdrop-blur-sm">{tag}</span>
       )}
 
       {caption && (

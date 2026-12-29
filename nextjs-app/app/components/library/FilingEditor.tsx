@@ -369,7 +369,14 @@ function CollectionSearch({
               }`}
             >
               <span className="truncate">{c.name}</span>
-              {c.kind === 'project' && <span className="text-muted">Project</span>}
+              {c.shared ? (
+                <span className="flex shrink-0 items-center gap-1.5 text-muted" title="Anyone with its link will see this item">
+                  <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-green-500" />
+                  Shared
+                </span>
+              ) : (
+                c.kind === 'project' && <span className="text-muted">Project</span>
+              )}
             </button>
           ))}
           {canCreate && (

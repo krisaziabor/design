@@ -4,6 +4,7 @@ import {post} from './documents/post'
 import {callToAction} from './objects/callToAction'
 import {infoSection} from './objects/infoSection'
 import {settings} from './singletons/settings'
+import {collectionPages} from './singletons/collectionPages'
 import {link} from './objects/link'
 import {blockContent} from './objects/blockContent'
 import elements from './documents/elements'
@@ -25,6 +26,7 @@ import capture from './documents/capture'
 export const schemaTypes = [
   // Singletons
   settings,
+  collectionPages,
   // Documents
   page,
   post,

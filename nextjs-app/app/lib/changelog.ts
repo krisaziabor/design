@@ -13,6 +13,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-29',
+    title: 'Collections can be shared',
+    changes: [
+      'Share, at the top of any collection or project, makes one link to it. It works for anyone who has it, on any device, until it’s turned off, and always shows the collection as it is now. A shared collection has a green dot in the sidebar and wherever things are filed.',
+      'A visitor gets a welcome that looks like the sign-in page, then the collection with its filters. Notes, the description and how things are filed stay private.',
+      'Collections show their resources as well as their designs. A small switch on the page tries three ways of placing them: Together, Tabs or Mixed. The choice applies to every collection, and to what visitors see.',
+      'A collection can open with an introduction, written right on its page. Select a few words and press Link to a design (or ⌘K): pointing at them shows its picture, and clicking opens it over the page.',
+      'See the page, in the share window, shows a collection as a visitor will see it. The welcome and the words at the foot are written there, in place, and save by themselves.',
+      'Ask Claude can pick a collection’s resources too.',
+    ],
+  },
+  {
     date: '2026-12-28',
     title: 'Search sees the pictures',
     changes: [

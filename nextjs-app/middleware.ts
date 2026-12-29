@@ -3,8 +3,9 @@ import { SESSION_COOKIE, verifySession } from '@/app/lib/auth/session';
 
 /**
  * Everything in the library requires a session. The only public surfaces are
- * the sign-in page (and the pictures chosen for it; see app/lib/signin-designs.ts), the login endpoint, robots.txt (which disallows all), and one-time
- * share links under /s/<token> (each checks its own link and viewer; see app/lib/share.ts).
+ * the sign-in page (and the pictures chosen for it; see app/lib/signin-designs.ts), the login endpoint, robots.txt (which disallows all), and
+ * share links under /s/<token>: one-time links to an item or research page (each checks its own link and viewer; see
+ * app/lib/share.ts), and collections, for anyone with the link while it's on (see app/lib/share-collection.ts).
  */
 const PUBLIC_PATHS = new Set(['/signin', '/api/auth/login', '/robots.txt']);
 
@@ -13,7 +14,7 @@ function withPrivacyHeaders(res: NextResponse, pathname = '') {
   // Other sites never learn where a visit came from. YouTube's player asks for the site's address on its own iframe.
   res.headers.set('Referrer-Policy', 'no-referrer');
   // The detail view embeds the library's own PDFs; nothing else may be framed, even by us.
-  const ownPdf = pathname.startsWith('/media/files/') && pathname.endsWith('.pdf');
+  const ownPdf = /^(\/s\/[^/]+)?\/media\/files\/[^/]+\.pdf$/.test(pathname);
   res.headers.set('X-Frame-Options', ownPdf ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('X-Content-Type-Options', 'nosniff');
   return res;
@@ -25,7 +26,8 @@ export async function middleware(req: NextRequest) {
 
   if (pathname.startsWith('/s/')) {
     const res = NextResponse.next();
-    res.headers.set('Cache-Control', 'private, no-store');
+    // Media sets its own: a one-time link's is never kept, a collection's is for a few minutes.
+    if (!/^\/s\/[^/]+\/media\//.test(pathname)) res.headers.set('Cache-Control', 'private, no-store');
     return withPrivacyHeaders(res, pathname);
   }
 

@@ -45,6 +45,7 @@
   --muted: 140 140 140;
   --hairline: 228 228 228;
   --well: 239 239 239;
+  --foot: 246 245 241;
   --tint: 13 14 18;
   color-scheme: light;
 }
@@ -56,6 +57,7 @@ html.dark {
   --muted: 128 128 128;
   --hairline: 44 44 46;
   --well: 32 32 34;
+  --foot: 25 25 26;
   --tint: 255 255 255;
   color-scheme: dark;
 }
@@ -361,4 +363,9 @@ html.dark {
   select {
     font-size: 16px !important;
   }
+}
+
+/* Words in a collection's introduction, while a design is chosen for them. */
+::highlight(intro-picking) {
+  background: rgba(139, 107, 90, 0.2);
 }

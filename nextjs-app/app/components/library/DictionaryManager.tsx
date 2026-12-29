@@ -87,7 +87,7 @@ export default function DictionaryManager({ types, collections }: { types: Libra
       async deleteCollection(c) {
         const ok = await confirm({
           title: `Delete the Collection “${c.name}”?`,
-          body: c.count ? `${plural(c.count, 'item')} will leave it. They stay in the library.` : 'Nothing is in it.',
+          body: [c.count ? `${plural(c.count, 'item')} will leave it. They stay in the library.` : 'Nothing is in it.', c.shared && 'Its share link stops working.'].filter(Boolean).join(' '),
           confirmLabel: 'Delete Collection',
           destructive: true,
         });

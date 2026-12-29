@@ -6,7 +6,10 @@ import { OPENING } from './opening';
 import type { WallTileData } from './wall-layout';
 
 const SIZES = '(min-width: 1024px) calc((100vw - 440px) / 3), 33vw';
-const media = (file: string) => `/signin/media/${file}`;
+
+/** Where the wall's media lives: the sign-in page's own route, or a shared collection's. */
+export type WallSource = { images: string; files: string; /** Added to every picture's address. */ query?: string };
+export const SIGNIN_SOURCE: WallSource = { images: '/signin/media', files: '/signin/media' };
 
 /** Even when pictures arrive late and together, they still come in one after another. */
 let lastStart = -Infinity;
@@ -16,8 +19,9 @@ let lastStart = -Infinity;
  * picture has arrived if that's later, so the wall never opens on empty boxes. A video plays
  * over its cover, silent and looping, while it's on screen.
  */
-export function WallTile({ design, turn, origin = 0 }: { design: WallTileData; turn: number; origin?: number }) {
+export function WallTile({ design, turn, origin = 0, source = SIGNIN_SOURCE }: { design: WallTileData; turn: number; origin?: number; source?: WallSource }) {
   const { file, aspect, video } = design;
+  const still = (w: number) => `${source.images}/${file}?w=${w}${source.query ?? ''}`;
   const img = useRef<HTMLImageElement>(null);
   const [delay, setDelay] = useState<number | null>(null);
   const settled = useRef(false);
@@ -45,8 +49,8 @@ export function WallTile({ design, turn, origin = 0 }: { design: WallTileData; t
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={img}
-        src={`${media(file)}?w=960`}
-        srcSet={SIGNIN_WIDTHS.map((w) => `${media(file)}?w=${w} ${w}w`).join(', ')}
+        src={still(960)}
+        srcSet={SIGNIN_WIDTHS.map((w) => `${still(w)} ${w}w`).join(', ')}
         sizes={SIZES}
         alt=""
         draggable={false}
@@ -56,7 +60,7 @@ export function WallTile({ design, turn, origin = 0 }: { design: WallTileData; t
         className="absolute inset-0 h-full w-full object-cover"
       />
       {/* After the cover, so the pictures come first. */}
-      {video && delay !== null && <SilentLoop src={media(video)} />}
+      {video && delay !== null && <SilentLoop src={`${source.files}/${video}`} />}
       <div className="absolute inset-0 rounded-tile shadow-[inset_0_0_0_1px_rgb(var(--tint)/0.08)]" />
     </div>
   );
