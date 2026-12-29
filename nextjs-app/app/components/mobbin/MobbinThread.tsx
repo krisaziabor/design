@@ -1,5 +1,6 @@
 'use client';
 
+import { LeapIcon } from '@/app/components/shell/LeapIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
@@ -680,17 +681,6 @@ function Activity({ events }: { events: MobbinEvent[] }) {
 /* ───────────────────────── Composer ───────────────────────── */
 
 export const FURTHER_TITLE = 'Break the reference into traits, and find each one in other fields and centuries';
-
-/** A hop from one dot to another. */
-export function LeapIcon({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden>
-      <path d="M2 7C2.6 1.6 9.4 1.6 10 6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="2" cy="9.4" r="1.5" fill="currentColor" />
-      <circle cx="10" cy="9.4" r="1.5" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function Composer({
   mode,

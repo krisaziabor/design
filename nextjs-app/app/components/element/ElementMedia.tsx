@@ -531,7 +531,7 @@ function VideoControls({
       </div>
       <div className="flex items-center justify-between gap-3 pt-0.5">
         <span className="flex min-w-0 items-center gap-1.5 tabular-nums text-muted">
-          <span>
+          <span className="shrink-0 whitespace-nowrap">
             <span className="text-ink">{clock(time)}</span> / {clock(duration)}
           </span>
           {range && (
@@ -546,7 +546,7 @@ function VideoControls({
                   className="-mx-1 flex items-center gap-1 truncate rounded-box px-1 transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
                   title="Stop looping"
                 >
-                  Looping {noteWhen({ time: range.start, end: range.end })} <span className="text-[13px] leading-none">×</span>
+                  Looping <span className="hidden sm:inline">{noteWhen({ time: range.start, end: range.end })}</span> <span className="text-[13px] leading-none">×</span>
                 </button>
               )}
             </>

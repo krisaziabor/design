@@ -131,7 +131,7 @@ function Body({ collection, page, onChanged, onClose }: { collection: Subject; p
       <div className="flex flex-col gap-1.5">
         <p className="font-content">Share “{collectionTitle(collection.name)}”</p>
         <p className="text-muted">
-          One link, for anyone who has it, until it’s turned off. It shows the introduction and everything in the collection, and keeps up as things are added or taken out. Notes and the description stay private.
+          One link, for anyone who has it, until it’s turned off. It shows the introduction and everything in the collection, with the notes on each design, and keeps up as anything changes. The description stays private.
         </p>
       </div>
 

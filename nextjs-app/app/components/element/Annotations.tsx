@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from '@/app/components/shell/toast';
-import Menu from '@/app/components/shell/Menu';
-import { LeapIcon } from '@/app/components/mobbin/MobbinThread';
+import { LeapIcon } from '@/app/components/shell/LeapIcon';
+import NoteList, { Swatch } from './NoteList';
 import { addToResearch, itemChip } from '@/app/components/research/store';
 import type { LibraryItem } from '@/app/lib/library-types';
 import { DURATION, EASE_OUT } from '@/app/lib/motion';
@@ -40,9 +40,12 @@ type MediaEl = HTMLImageElement | HTMLVideoElement;
 const isVideo = (el: MediaEl | null): el is HTMLVideoElement => el instanceof HTMLVideoElement;
 const sizeOf = (el: MediaEl) => (isVideo(el) ? [el.videoWidth, el.videoHeight] : [el.naturalWidth, el.naturalHeight]);
 
-/** Everything the media layer and the notes panel share for one item. */
-export function useAnnotate(item: LibraryItem) {
-  const [notes, setNotes] = useState<Note[] | null>(null);
+/**
+ * Everything the media layer and the notes panel share for one item. A shared page hands over
+ * the notes (`given`), since a visitor can't ask for them; otherwise they're loaded here.
+ */
+export function useAnnotate(item: LibraryItem, given?: Note[]) {
+  const [notes, setNotes] = useState<Note[] | null>(given ?? null);
   const [tool, setToolState] = useState<Tool>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   /** A saved note's clip, playing on a loop. */
@@ -59,12 +62,13 @@ export function useAnnotate(item: LibraryItem) {
 
   useEffect(() => {
     let live = true;
-    setNotes(null);
+    setNotes(given ?? null);
     setLoop(null);
     setToolState(null);
     setDraft(EMPTY);
     setFocusKey(null);
     canvas.current = null;
+    if (given) return;
     fetch(`/api/items/${encodeURIComponent(item.id)}`)
       .then((r) => (r.ok ? r.json() : { notes: [] }))
       .then((j) => live && setNotes(j.notes ?? []))
@@ -72,7 +76,7 @@ export function useAnnotate(item: LibraryItem) {
     return () => {
       live = false;
     };
-  }, [item.id]);
+  }, [item.id, given]);
 
   const setMediaEl = useCallback((el: MediaEl | null) => {
     mediaEl.current = el;
@@ -227,6 +231,9 @@ export function useAnnotate(item: LibraryItem) {
     (n: Pick<Note, 'time' | 'end'>) => {
       const el = mediaEl.current;
       if (n.time == null || !isVideo(el)) return;
+      // On a phone the video is usually scrolled away by the time a note is read.
+      const at = el.getBoundingClientRect();
+      if (at.top < 0 || at.bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (n.end == null) return seek(n.time);
       if (loop && loop.start === n.time && loop.end === n.end) {
         setLoop(null);
@@ -488,33 +495,6 @@ function AutoTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) 
   return <textarea ref={ref} rows={1} {...props} />;
 }
 
-export function Swatch({ hex, onClick, onRemove, title }: { hex: string; onClick?: () => void; onRemove?: () => void; title?: string }) {
-  const light = isLight(hex);
-  return (
-    <span className="group/sw relative inline-flex">
-      <button
-        type="button"
-        onClick={onClick}
-        title={title ?? hex}
-        className="flex h-6 items-center gap-1.5 rounded-full border border-black/[0.08] bg-surface/60 py-0.5 pl-0.5 pr-2 tabular-nums text-muted transition-colors duration-150 ease-out hover:border-black/[0.16] hover:text-ink"
-      >
-        <span className={`h-[18px] w-[18px] rounded-full ${light ? 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]' : ''}`} style={{ background: hex }} />
-        <span className="text-[12px]">{hex}</span>
-      </button>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`Remove ${hex}`}
-          className="-ml-1 flex h-6 w-5 items-center justify-center text-muted transition-colors duration-150 ease-out hover:text-ink"
-        >
-          ×
-        </button>
-      )}
-    </span>
-  );
-}
-
 /** Where notes will be while they load: as many rows as the item has notes (up to three). */
 function NotesSkeleton({ count }: { count: number }) {
   return (
@@ -547,22 +527,6 @@ function ClipIcon() {
   );
 }
 
-function PlayIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden>
-      <path d="M2.5 1.6v6.8a.4.4 0 0 0 .6.35l5.6-3.4a.4.4 0 0 0 0-.7L3.1 1.25a.4.4 0 0 0-.6.35Z" />
-    </svg>
-  );
-}
-
-function LoopIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M2 5.5V5a2 2 0 0 1 2-2h6M8.5 1.5 10 3 8.5 4.5M10 6.5V7a2 2 0 0 1-2 2H2M3.5 10.5 2 9l1.5-1.5" />
-    </svg>
-  );
-}
-
 function ToolButton({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: React.ReactNode; title: string }) {
   return (
     <button
@@ -590,12 +554,6 @@ const DropIcon = () => (
   </svg>
 );
 
-function formatShort(iso: string | null) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 /**
  * The Notes section: a composer that takes text, a marked area and colors, then the notes,
  * newest first, each numbered to match its marker on the media.
@@ -604,11 +562,14 @@ export function NotesPanel({
   a,
   inputId,
   context,
+  sharedIn,
   onFindColor,
   confirm,
 }: {
   a: Annotate;
   inputId: string;
+  /** Shared collections the item is in, whose visitors read these notes. */
+  sharedIn?: string[];
   context: NoteItemContext;
   onFindColor: (hex: string) => void;
   confirm: (o: { title: string; body?: string; confirmLabel?: string; destructive?: boolean }) => Promise<boolean>;
@@ -626,11 +587,6 @@ export function NotesPanel({
   }, [a.sent]);
 
   const hasDraft = Boolean(text.trim() || draft.region || draft.colors.length || draft.end != null);
-  const numberOf = useMemo(() => {
-    const m = new Map<string, number>();
-    [...(notes ?? [])].reverse().forEach((n, i) => m.set(n.key, i + 1));
-    return m;
-  }, [notes]);
 
   async function save() {
     if (!hasDraft || busy) return;
@@ -710,14 +666,21 @@ export function NotesPanel({
       : draft.end != null
         ? 'What about this clip?'
         : 'Add a note…';
-  const isLooping = (n: Note) => Boolean(a.loop && n.end != null && a.loop.start === n.time && a.loop.end === n.end);
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
-        <p className="text-muted">Notes</p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="flex min-w-0 items-baseline gap-2 text-muted">
+          Notes
+          {sharedIn && sharedIn.length > 0 && (
+            <span className="flex min-w-0 items-center gap-1.5" title={`Anyone with the link to ${sharedIn.join(' or ')} can read these notes`}>
+              <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-green-500" />
+              <span className="truncate">Shared in {sharedIn[0]}{sharedIn.length > 1 && ` +${sharedIn.length - 1}`}</span>
+            </span>
+          )}
+        </p>
         {(notes?.length ?? 0) > 1 && (
-          <button type="button" onClick={() => copy([...notes!].reverse())} className="text-muted transition-colors duration-150 ease-out hover:text-ink" title="Copy every note as a prompt">
+          <button type="button" onClick={() => copy([...notes!].reverse())} className="shrink-0 text-muted transition-colors duration-150 ease-out hover:text-ink" title="Copy every note as a prompt">
             Copy all
           </button>
         )}
@@ -873,110 +836,16 @@ export function NotesPanel({
 
       {notes === null && item.noteCount > 0 && <NotesSkeleton count={Math.min(item.noteCount, 3)} />}
 
-      <AnimatePresence initial={false}>
-        {(notes ?? []).map((n) => (
-          <motion.div
-            key={n.key}
-            id={`note-${n.key}`}
-            layout="position"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-            onMouseEnter={() => n.region && a.setFocusKey(n.key)}
-            onMouseLeave={() => a.setFocusKey(null)}
-            className={`-mx-2 flex gap-3 rounded-[8px] px-2 py-2 transition-colors duration-150 ease-out ${a.focusKey === n.key ? 'bg-black/[0.03]' : ''}`}
-          >
-            {n.region && (
-              <button
-                type="button"
-                onClick={() => {
-                  a.setFocusKey(a.focusKey === n.key ? null : n.key);
-                  a.playNote(n);
-                }}
-                className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[6px] bg-well shadow-[0_0_0_1px_rgba(0,0,0,0.06)]"
-                aria-label={`Show note ${numberOf.get(n.key)} on the ${item.video ? 'video' : 'image'}`}
-              >
-                <RegionThumb note={n} item={item} />
-              </button>
-            )}
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {n.end != null && (
-                <button
-                  type="button"
-                  onClick={() => a.playNote(n)}
-                  aria-pressed={isLooping(n)}
-                  title={isLooping(n) ? 'Stop looping' : 'Play this clip on a loop'}
-                  className={`inline-flex h-6 w-fit items-center gap-1.5 rounded-full pl-1.5 pr-2 tabular-nums transition-colors duration-150 ease-out ${
-                    isLooping(n) ? 'bg-ink text-off-white' : 'bg-well text-ink/80 hover:bg-black/[0.07]'
-                  }`}
-                >
-                  {isLooping(n) ? <LoopIcon /> : <PlayIcon />}
-                  {noteWhen(n)}
-                </button>
-              )}
-              {n.text && <p className="whitespace-pre-wrap font-content">{n.text}</p>}
-              {n.colors.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {n.colors.map((hex) => (
-                    <Swatch key={hex} hex={hex} onClick={() => onFindColor(hex)} title={`${hex}: find items in this color`} />
-                  ))}
-                </div>
-              )}
-              <div className="flex items-center gap-2 text-muted">
-                {n.region && <span className="tabular-nums text-black/30">{numberOf.get(n.key)}</span>}
-                <span>{formatShort(n.at)}</span>
-                {n.time != null && n.end == null && (
-                  <button type="button" onClick={() => a.playNote(n)} className="tabular-nums transition-colors duration-150 ease-out hover:text-ink" title="Go to this frame">
-                    {clock(n.time)}
-                  </button>
-                )}
-                <span className="flex-1" />
-                <Menu
-                  label="Note actions"
-                  triggerClassName="-my-1 flex h-7 w-7 items-center justify-center rounded-box text-muted transition-colors duration-150 ease-out hover:bg-black/[0.04] hover:text-ink"
-                  trigger={
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
-                      <circle cx="3" cy="7" r="1.1" />
-                      <circle cx="7" cy="7" r="1.1" />
-                      <circle cx="11" cy="7" r="1.1" />
-                    </svg>
-                  }
-                  items={[
-                    { label: 'Copy as prompt', onSelect: () => copy([n]) },
-                    { label: 'Research this…', onSelect: () => research(n) },
-                    { kind: 'divider' },
-                    { label: 'Delete…', onSelect: () => remove(n) },
-                  ]}
-                />
-              </div>
-            </div>
-          </motion.div>
-        ))}
-      </AnimatePresence>
+      <NoteList
+        a={a}
+        color={{ title: (hex) => `${hex}: find items in this color`, onClick: onFindColor }}
+        actions={(n) => [
+          { label: 'Copy as prompt', onSelect: () => copy([n]) },
+          { label: 'Research this…', onSelect: () => research(n) },
+          { kind: 'divider' },
+          { label: 'Delete…', onSelect: () => remove(n) },
+        ]}
+      />
     </section>
-  );
-}
-
-/** The saved snapshot of a note's area, or (for older notes without one) a live crop of the still. */
-function RegionThumb({ note, item }: { note: Note; item: LibraryItem }) {
-  if (note.snapshot) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`${note.snapshot}?w=224&auto=format`} alt="" className="h-full w-full object-cover" />;
-  }
-  const r = note.region!;
-  const src = item.image ? `${item.image}?w=800&auto=format` : item.thumb;
-  if (!src) return null;
-  // Scale the whole image so the area fills the square, then shift it into view.
-  const s = 1 / Math.max(r.w, r.h);
-  return (
-    <span
-      className="absolute inset-0 bg-no-repeat"
-      style={{
-        backgroundImage: `url(${src})`,
-        backgroundSize: `${s * 100}% auto`,
-        backgroundPosition: `${(r.x / Math.max(1e-6, 1 - r.w)) * 100}% ${(r.y / Math.max(1e-6, 1 - r.h)) * 100}%`,
-      }}
-    />
   );
 }

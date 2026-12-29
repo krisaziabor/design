@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { getSession } from '@/app/lib/auth/server';
 import { readMark, readSnapshot } from '@/app/lib/note-input';
 import { imageRefToUrl, type Note } from '@/app/lib/notes';
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest) {
     parentElement: { _type: 'reference', _ref: elementId },
   };
   await writeClient.patch(elementId).setIfMissing({ comments: [] }).insert('after', 'comments[-1]', [comment]).commit();
+  // Shared collections show notes, so what's added or deleted reaches them at once.
+  revalidateTag('library');
 
   const note: Note = { key, text, at, region, time, end, colors, snapshot: imageRefToUrl(snapshotRef) };
   return NextResponse.json({ note });
@@ -69,5 +72,6 @@ export async function DELETE(req: NextRequest) {
   const { elementId, commentKey } = await req.json().catch(() => ({}));
   if (!ID_RE.test(String(elementId ?? '')) || !KEY_RE.test(String(commentKey ?? ''))) return bad('Missing elementId or commentKey');
   await writeClient.patch(String(elementId)).unset([`comments[_key=="${commentKey}"]`]).commit();
+  revalidateTag('library');
   return NextResponse.json({ ok: true });
 }
