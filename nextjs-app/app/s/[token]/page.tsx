@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getSession } from '@/app/lib/auth/server';
 import SharedResearchView from '@/app/components/share/SharedResearchView';
@@ -11,8 +10,6 @@ import { sharedResearch } from '@/app/lib/share-research';
 import SharedCollection from '@/app/components/collection/SharedCollection';
 
 export const dynamic = 'force-dynamic';
-// Says nothing about the item, so a chat preview of the link shows nothing either.
-export const metadata: Metadata = { title: 'Shared reference', robots: { index: false, follow: false, nocache: true } };
 
 const youtubeId = (url: string | null) => url?.match(/(?:youtube\.com\/.*[?&]v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/)?.[1] ?? null;
 const VIDEO = new Set(['mp4', 'mov', 'webm']);

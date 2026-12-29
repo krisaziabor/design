@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import ResourcesView from '@/app/components/resources/ResourcesView';
 import { getLibraryData, getResourceItems } from '@/app/lib/library';
 import { RESOURCE_GROUPS } from '@/app/lib/library-types';
 import { RESOURCE_GROUP_DEFS } from '@/app/lib/dictionary';
 
-export const metadata: Metadata = { title: 'Resources' };
 export const revalidate = 60;
 
 /** Things you read or use rather than look at: grouped lists, opening the source directly. */

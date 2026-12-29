@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import CollectionEditor from '@/app/components/collection/CollectionEditor';
 import { getSigninDesigns, visitorWall } from '@/app/lib/signin-designs';
 import { collectionLink, collectionPreview } from '@/app/lib/share-collection';
 
-export const metadata: Metadata = { title: 'Shared page' };
 export const dynamic = 'force-dynamic';
 
 /** A collection's shared page, to see and to write. Only for the signed-in owner (see middleware.ts). */

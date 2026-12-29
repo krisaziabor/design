@@ -1,7 +1,4 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
-
-export const metadata: Metadata = { title: 'Not found' };
 
 /**
  * 404: a missing item or a mistyped address. Standalone, with none of the library's

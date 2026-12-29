@@ -1,9 +1,7 @@
-import type { Metadata } from 'next';
 import AppShell from '@/app/components/shell/AppShell';
 import { getLibraryData } from '@/app/lib/library';
 import DictionaryManager from '@/app/components/library/DictionaryManager';
 
-export const metadata: Metadata = { title: 'Dictionary' };
 export const revalidate = 60;
 
 export default async function DictionaryPage() {

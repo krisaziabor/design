@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import ElementPage from '@/app/components/element/ElementPage';
@@ -24,12 +23,6 @@ const load = cache(async (id: string) => {
   const item = inLibrary ?? resources.find((it) => it.id === id) ?? null;
   return { library, resources, item, isResource: !inLibrary };
 });
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  const { item } = await load(id);
-  return { title: item?.title ?? 'Item' };
-}
 
 /** One item on its own page. Prev / next walk the same filtered list the Library showed. */
 export default async function Page({ params, searchParams }: Props) {

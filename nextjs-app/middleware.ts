@@ -64,5 +64,6 @@ export async function middleware(req: NextRequest) {
 export const config = {
   // Gate everything except Next's own build assets. Fonts/images under /public
   // are gated too, so nothing from the library leaks to signed-out visitors.
-  matcher: ['/((?!_next/static|_next/image|_vercel|favicon.ico|icon.png|apple-icon.png).*)'],
+  // The icons and the picture for pasted links are only the signature.
+  matcher: ['/((?!_next/static|_next/image|_vercel|favicon.ico|icon.png|apple-icon.png|opengraph-image.png).*)'],
 };

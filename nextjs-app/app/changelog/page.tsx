@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
 import AppShell from '@/app/components/shell/AppShell';
 import { CHANGELOG } from '@/app/lib/changelog';
 
-export const metadata: Metadata = { title: 'Changelog' };
 
 function formatDate(day: string) {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });

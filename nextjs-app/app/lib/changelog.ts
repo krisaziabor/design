@@ -14,6 +14,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
+    title: 'Signed links and tabs',
+    changes: [
+      'A link pasted into a message shows the signature, small on a dark background, with “Kris’s design library”. It never says what’s behind the link.',
+      'The signature is the icon in browser tabs and on a phone’s home screen, and every tab is called Kris’s design library.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Collections can be shared',
     changes: [
       'Share, at the top of any collection or project, makes one link to it. It works for anyone who has it, on any device, until it’s turned off, and always shows the collection as it is now. A shared collection has a green dot in the sidebar and wherever things are filed.',
