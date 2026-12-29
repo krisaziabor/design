@@ -94,6 +94,24 @@ export function footnotes(intro: Intro): Map<string, number> {
   return out;
 }
 
+// ── Order ──
+
+export const MAX_ORDER = 5000;
+
+/** Items in the order they were arranged in. Anything not placed yet follows, in the order it came. */
+export function inOrder<T extends { id: string }>(items: T[], order: string[]): T[] {
+  if (!order.length) return items;
+  const place = new Map(order.map((id, i) => [id, i]));
+  const at = (it: T) => place.get(it.id) ?? order.length;
+  return [...items].sort((a, b) => at(a) - at(b));
+}
+
+/** An order as sent by a browser, or null when it isn't one. */
+export function readOrder(x: unknown): string[] | null {
+  if (!Array.isArray(x) || x.length > MAX_ORDER || new Set(x).size !== x.length) return null;
+  return x.every((id) => typeof id === 'string' && ITEM_ID.test(id)) ? x : null;
+}
+
 // ── Words ──
 
 export const WELCOME = 'Welcome to my design library';

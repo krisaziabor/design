@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { getSession } from '@/app/lib/auth/server';
 import { DOC_ID_RE, unlinkAndDelete, UnlinkError } from '@/app/lib/ingest/unlink';
-import { introToBlocks, MAX_WELCOME, readIntro } from '@/app/lib/collection-page';
+import { introToBlocks, MAX_WELCOME, readIntro, readOrder } from '@/app/lib/collection-page';
 import { slugify } from '@/app/lib/slugify';
 import { writeClient } from '@/sanity/lib/write-client';
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     });
     revalidateTag('library');
   }
-  return NextResponse.json({ collection: { id, slug, name, description: description || null, kind, count: 0, intro: [], shared: false } });
+  return NextResponse.json({ collection: { id, slug, name, description: description || null, kind, count: 0, intro: [], order: [], shared: false } });
 }
 
 async function exists(id: unknown): Promise<boolean> {
@@ -45,12 +45,13 @@ async function exists(id: unknown): Promise<boolean> {
   return Boolean(doc);
 }
 
-/** PATCH { id, name?, description?, kind?, intro?, welcome? } → edits a Collection. The slug stays, so links keep working. */
+/** PATCH { id, name?, description?, kind?, intro?, welcome?, order? } → edits a Collection. `order` is item ids, or null for newest first. The slug stays, so links keep working. */
 export async function PATCH(req: NextRequest) {
   if (!(await getSession())) return unauthorized();
   const body = await req.json().catch(() => ({}));
   if (!(await exists(body.id))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const set: Record<string, unknown> = {};
+  const unset: string[] = [];
   if (typeof body.name === 'string' && body.name.trim()) set.name = body.name.trim().slice(0, 60);
   if (typeof body.description === 'string') set.description = body.description.trim().slice(0, 300);
   if (body.kind === 'theme' || body.kind === 'project') set.kind = body.kind;
@@ -60,8 +61,14 @@ export async function PATCH(req: NextRequest) {
     if (!intro) return NextResponse.json({ error: 'The introduction is too long to save' }, { status: 400 });
     set.intro = introToBlocks(intro);
   }
-  if (!Object.keys(set).length) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
-  await writeClient.patch(body.id as string).set(set).commit();
+  if (body.order === null) unset.push('order');
+  else if (body.order !== undefined) {
+    const order = readOrder(body.order);
+    if (!order) return NextResponse.json({ error: 'That isn’t an order' }, { status: 400 });
+    set.order = order;
+  }
+  if (!Object.keys(set).length && !unset.length) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+  await writeClient.patch(body.id as string).set(set).unset(unset).commit();
   revalidateTag('library');
   return NextResponse.json({ ok: true });
 }
