@@ -37,7 +37,7 @@ const QUERY = `{
     "count": count(*[${LIBRARY_FILTER} && libraryType._ref == ^._id])
   },
   "collections": *[_type == "collection"] | order(name asc) {
-    _id, name, "slug": slug.current, description, kind, intro, "shared": defined(share.tokenHash),
+    _id, name, "slug": slug.current, description, kind, intro, "order": coalesce(order, []), "shared": defined(share.tokenHash),
     "count": count(*[${IN} && references(^._id)])
   }
 }`;
@@ -154,6 +154,7 @@ export async function getLibraryData(): Promise<LibraryData> {
       kind: c.kind === 'project' ? 'project' : 'theme',
       count: c.count,
       intro: introFromBlocks(c.intro),
+      order: c.order,
       shared: c.shared === true,
     })),
   };

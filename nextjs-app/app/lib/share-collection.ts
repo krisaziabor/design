@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import { clientNoCdn } from '@/sanity/lib/client-no-cdn';
 import { writeClient } from '@/sanity/lib/write-client';
-import { introFromBlocks, type CollectionPage } from './collection-page';
+import { inOrder, introFromBlocks, type CollectionPage } from './collection-page';
 import { FETCH_OPTS, IN, ITEM_FIELDS, toItem } from './library';
 import type { LibraryItem } from './library-types';
 import { NOTES_FIELD, toNotes, type RawNote } from './notes';
@@ -67,13 +67,14 @@ type Raw = {
   name: string;
   welcome: string | null;
   intro: unknown;
+  order: string[];
   items: RawItem[];
   types: { _id: string; name: string }[];
   letter: string | null;
 } | null;
 
 const page = (which: string) => `*[_type == "collection" && ${which}][0]{
-  _id, "slug": slug.current, name, welcome, intro,
+  _id, "slug": slug.current, name, welcome, intro, "order": coalesce(order, []),
   "items": *[${IN} && ^._id in collections[]._ref] | order(dateAdded desc) { section, ${ITEM_FIELDS}, "notes": ${NOTES_FIELD} },
   "types": *[_type == "libraryType"] | order(order asc) { _id, name },
   // It was called the footer at first, before it moved to the top.
@@ -117,7 +118,7 @@ const notesOn = (x: RawItem, media: string) =>
 
 /** The page, its media at `media` (`/media` for the owner, `/s/<token>/media` for a visitor). */
 function shape(r: NonNullable<Raw>, media: string, item = (x: RawItem) => forVisitor(x, media)): CollectionPage {
-  const items = r.items.map((x) => ({ resource: x.section === 'resources', item: item(x) }));
+  const items = inOrder(r.items.map((x) => ({ ...x, id: x._id as string })), r.order).map((x) => ({ resource: x.section === 'resources', item: item(x) }));
   const here = new Set(items.map((x) => x.item.id));
   const used = new Set(items.map((x) => x.item.typeId));
   return {

@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 import { DELETE, GET, POST } from '@/app/api/library-collections/share/route';
 import { PATCH as patchCollection } from '@/app/api/library-collections/route';
 import { PATCH as patchPages } from '@/app/api/collection-pages/route';
-import { footnotes, introFromBlocks, introToBlocks, readIntro, spokenTitle, type Intro } from '@/app/lib/collection-page';
+import { footnotes, introFromBlocks, introToBlocks, readIntro, readOrder, spokenTitle, type Intro } from '@/app/lib/collection-page';
 import { newSecret } from '@/app/lib/share';
 import { collectionLink, collectionPreview, shareCollection, sharedCollection, unshareCollection } from '@/app/lib/share-collection';
 import { GET as media } from '@/app/s/[token]/media/[...path]/route';
@@ -121,6 +121,23 @@ test('the notes on a design come with it, and nothing else’s do', async () => 
   }
 });
 
+test('a collection keeps the order it was arranged in, with new things after', async () => {
+  const more = ['a', 'b', 'c'].map((x, i) => ({ ...elsewhere, _id: `item-${x}`, fileName: x, dateAdded: `2026-02-0${i + 1}`, collections: [ref(C)] }));
+  for (const d of structuredClone(more)) store.set(d._id, d);
+  const token = (await shareCollection(C))!.token!;
+  const designs = async () => (await sharedCollection(token))!.designs.map((x) => x.id);
+  assert.deepEqual(await designs(), ['item-c', 'item-b', 'item-a', 'item-1'], 'newest first until it’s arranged');
+  store.get(C)!.order = ['item-1', 'gone', 'item-b'];
+  assert.deepEqual(await designs(), ['item-1', 'item-b', 'item-c', 'item-a']);
+  assert.ok(!JSON.stringify(await sharedCollection(token)).includes('gone'));
+});
+
+test('only a list of ids is an order', () => {
+  assert.deepEqual(readOrder(['b', 'a']), ['b', 'a']);
+  assert.deepEqual(readOrder([]), []);
+  for (const bad of ['a', [1], ['a', 'a'], [''], ['a b'], [['a']], {}, null]) assert.equal(readOrder(bad), null);
+});
+
 test('words that led to something taken out are only words', async () => {
   const intro: Intro = [[{ text: 'Start with ', item: null }, { text: 'this', item: 'item-1' }, { text: ' and ', item: null }, { text: 'that', item: 'item-3' }]];
   store.get(C)!.intro = introToBlocks(intro);
@@ -135,6 +152,7 @@ test('only the owner can share or write', async () => {
   assert.equal((await POST(req('POST', { id: C }))).status, 401);
   assert.equal((await DELETE(req('DELETE', { id: C }))).status, 401);
   assert.equal((await patchCollection(req('PATCH', { id: C, welcome: 'Hi' }))).status, 401);
+  assert.equal((await patchCollection(req('PATCH', { id: C, order: ['item-1'] }))).status, 401);
   assert.equal((await patchPages(req('PATCH', { letter: 'Hi' }))).status, 401);
   assert.equal(JSON.stringify([...store.values()]), before);
 });

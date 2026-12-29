@@ -59,6 +59,11 @@ export default function CollectionEditor({ page, wall, shared: initial }: { page
           <Link href={`/?collection=${encodeURIComponent(page.slug)}`} className="text-muted transition-colors duration-150 ease-out hover:text-ink">
             Back to the library
           </Link>
+          {items.length > 1 && (
+            <Link href={`/collections/${encodeURIComponent(page.slug)}/arrange?from=page`} className="text-muted transition-colors duration-150 ease-out hover:text-ink">
+              Arrange
+            </Link>
+          )}
           <CollectionShareButton collection={{ id: page.id, slug: page.slug, name: page.name, shared }} onChanged={setShared} page={false} />
         </div>
       </div>

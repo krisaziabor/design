@@ -74,6 +74,8 @@ export type LibraryCollection = {
   count: number;
   /** What it says at the top, to the owner and to anyone it's shared with. */
   intro: Intro;
+  /** Item ids in the order they were arranged in. Empty: newest first. */
+  order: string[];
   /** It has a link that works. */
   shared: boolean;
 };

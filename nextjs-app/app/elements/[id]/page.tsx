@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import ElementPage from '@/app/components/element/ElementPage';
+import { inOrder as asArranged } from '@/app/lib/collection-page';
 import { getLibraryData, getResourceItems } from '@/app/lib/library';
 import { KIND_LABELS, type ItemKind } from '@/app/lib/library-types';
 import { relatedFor } from '@/app/lib/related';
@@ -39,14 +40,18 @@ export default async function Page({ params, searchParams }: Props) {
 
   const list = isResource
     ? resources
-    : library.items.filter(
-        (it) =>
-          (!type || it.typeId === type.id) &&
-          (!collection || it.collectionIds.includes(collection.id)) &&
-          (!kind || it.kind === kind),
+    : asArranged(
+        library.items.filter(
+          (it) =>
+            (!type || it.typeId === type.id) &&
+            (!collection || it.collectionIds.includes(collection.id)) &&
+            (!kind || it.kind === kind),
+        ),
+        collection?.order ?? [],
       );
   // Items from one source sit together, so prev / next steps through a post's images in order.
-  const seed = isResource ? null : readSeed(one(sp.shuffle));
+  // A collection that's been arranged isn't shuffled.
+  const seed = isResource || collection?.order.length ? null : readSeed(one(sp.shuffle));
   const inOrder = (items: typeof list) => {
     const s = stackBySource(items);
     return seed ? shuffleStacked(s, seed).expanded : s.expanded;

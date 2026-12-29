@@ -41,6 +41,14 @@ export default {
     },
     {name: 'welcome', title: 'Welcome message', type: 'text', rows: 2, description: 'The first thing a visitor reads.'},
     {
+      name: 'order',
+      title: 'Order',
+      type: 'array',
+      of: [{type: 'string'}],
+      readOnly: true,
+      description: 'Item ids, in the order they were arranged in on the site. Empty: newest first.',
+    },
+    {
       name: 'share',
       title: 'Share link',
       type: 'object',

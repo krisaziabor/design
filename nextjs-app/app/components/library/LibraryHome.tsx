@@ -52,7 +52,7 @@ import CollectionResources from '@/app/components/collection/CollectionResources
 import AddResources, { ADD_RESOURCES_ID } from '@/app/components/collection/AddResources';
 import { CollectionShareButton } from '@/app/components/collection/CollectionShare';
 import IntroEditor from '@/app/components/collection/IntroEditor';
-import { sharedNames, type Intro } from '@/app/lib/collection-page';
+import { inOrder as asArranged, sharedNames, type Intro } from '@/app/lib/collection-page';
 import { COLOR_MATCH, colorScore, inRange, matchesName, parseDateRange, parseSearch, type SearchFilter } from '@/app/lib/search-query';
 import { normalizeHex } from '@/app/lib/color';
 import { buildIndexEntry, matchesAll, matchReason, SECTION_LABELS, SECTION_ORDER, type MatchSection, type SearchIndexEntry } from '@/app/lib/search-reasons';
@@ -240,7 +240,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
   const notes = useMemo(() => new Map(activeCollection ? noted.map((id, i) => [id, i + 1]) : []), [activeCollection, noted]);
 
   const baseItems = useMemo(() => {
-    return data.items
+    return asArranged(data.items, activeCollection?.order ?? [])
       .filter((it) => {
         if (deletedIds.has(it.id)) return false;
         if (activeType && it.typeId !== activeType.id) return false;
@@ -252,7 +252,7 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
 
   /** A collection's resources, listed under its designs. Type and kind are for designs, so choosing one leaves resources out. */
   const ownResources = useMemo(
-    () => (activeCollection && !activeType && !filters.kind ? filed.filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)) : []),
+    () => (activeCollection && !activeType && !filters.kind ? asArranged(filed.filter((it) => it.collectionIds.includes(activeCollection.id) && !deletedIds.has(it.id)), activeCollection.order) : []),
     [activeCollection, activeType, filters.kind, filed, deletedIds],
   );
   /** Resources can be added where they're listed: on the whole collection, not on part of it. */
@@ -508,8 +508,8 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
     }
     return { parts, leads: parts.flatMap((x) => x.leads), expanded: parts.flatMap((x) => x.expanded), stacks, leadOf };
   }, [sections, visibleItems]);
-  // Search results keep the order that explains them, and the reel is always the newest.
-  const canShuffle = !sections && !byColor && settings.layout !== 'reel' && inOrder.leads.length > 1;
+  // Search results keep the order that explains them, an arranged collection keeps its own, and the reel is always the newest.
+  const canShuffle = !sections && !activeCollection?.order.length && !byColor && settings.layout !== 'reel' && inOrder.leads.length > 1;
   const stacked = useMemo(() => (seed && canShuffle ? { ...inOrder, ...shuffleStacked(inOrder, seed) } : inOrder), [inOrder, seed, canShuffle]);
   // Every stack in full (a filter can hide some of one), so arranging keeps hidden members in place.
   const allStacks = useMemo(
@@ -971,6 +971,9 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
       );
     if (activeCollection) {
       out.push({ id: 'collection-page', group: 'View', label: `See “${activeCollection.name}” as a shared page`, keywords: 'share visitor preview welcome letter introduction', run: () => router.push(`/collections/${activeCollection.slug}`) });
+      if (activeCollection.count > 1) {
+        out.push({ id: 'arrange-collection', group: 'View', label: `Arrange “${activeCollection.name}”`, keywords: 'order sort reorder move first drag collection', run: () => router.push(`/collections/${activeCollection.slug}/arrange`) });
+      }
       if (canAddResources) {
         out.push({
           id: 'add-resources',
@@ -1292,6 +1295,15 @@ export default function LibraryHome({ data, resources, filed }: { data: LibraryD
                 onPrepare={() => prepareShuffle(seed ? null : newSeed())}
                 onClick={() => rearrange(seed ? null : newSeed())}
               />
+            )}
+            {activeCollection && activeCollection.count > 1 && (
+              <Link
+                href={`/collections/${activeCollection.slug}/arrange`}
+                className="hidden h-7 shrink-0 items-center rounded-box border border-black/[0.08] px-2 text-muted transition-colors duration-150 ease-out hover:border-black/[0.16] hover:text-ink sm:flex"
+                title="Choose what comes first"
+              >
+                Arrange
+              </Link>
             )}
             {activeCollection && (
               <CollectionShareButton

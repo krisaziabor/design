@@ -21,7 +21,20 @@ export function tileAspect(item: LibraryItem): number {
   return Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, a));
 }
 
-function columnCountFor(width: number, minCol: number, gap: number) {
+/** Which column each item goes in: whichever is shortest when its turn comes. */
+export function intoColumns<T extends LibraryItem>(items: T[], columns: number, colWidth: number, gap = GAP, captionPx = 0): { item: T; index: number; top: number }[][] {
+  const cols: { item: T; index: number; top: number }[][] = Array.from({ length: columns }, () => []);
+  const heights = new Array<number>(columns).fill(0);
+  items.forEach((item, index) => {
+    let target = 0;
+    for (let c = 1; c < columns; c++) if (heights[c] < heights[target] - 1) target = c;
+    cols[target].push({ item, index, top: heights[target] });
+    heights[target] += colWidth / tileAspect(item) + captionPx + gap;
+  });
+  return cols;
+}
+
+export function columnCountFor(width: number, minCol: number, gap: number) {
   return Math.max(2, Math.min(8, Math.floor((width + gap) / (minCol + gap))));
 }
 
@@ -59,17 +72,7 @@ export default function MasonryGrid<T extends LibraryItem>({
   const columns = fixedColumns || (width ? columnCountFor(width, minColumnWidth, gap) : 4);
   const colWidth = width ? (width - gap * (columns - 1)) / columns : minColumnWidth;
 
-  const layout = useMemo(() => {
-    const cols: { item: T; index: number }[][] = Array.from({ length: columns }, () => []);
-    const heights = new Array(columns).fill(0);
-    items.forEach((item, index) => {
-      let target = 0;
-      for (let c = 1; c < columns; c++) if (heights[c] < heights[target] - 1) target = c;
-      cols[target].push({ item, index });
-      heights[target] += colWidth / tileAspect(item) + captionPx + gap;
-    });
-    return cols;
-  }, [items, columns, colWidth, captionPx, gap]);
+  const layout = useMemo(() => intoColumns(items, columns, colWidth, gap, captionPx), [items, columns, colWidth, captionPx, gap]);
 
   return (
     <div ref={ref} className="flex items-start" style={{ gap }}>
